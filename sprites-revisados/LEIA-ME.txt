@@ -1,0 +1,17 @@
+VALE DO AMANHECER — PACOTE DE SPRITES REVISADOS
+
+Conteúdo:
+- 22 poses individuais do cavaleiro (linhas 1, 2 e 3 da prancha).
+- 6 NPCs nomeados pela aparência.
+- 6 monstros nomeados pela aparência.
+- Todos os PNGs usam canal RGBA com fundo transparente e canvas padronizado por categoria.
+
+Dimensões:
+- Cavaleiro: 220 x 220 px.
+- NPCs: 240 x 240 px.
+- Monstros: 260 x 220 px.
+
+Observações:
+- Os recortes foram revisados visualmente, centralizados e alinhados pela base.
+- As poses do cavaleiro são imagens individuais. Ainda não constituem uma animação contínua validada em jogo; a sequência e a velocidade devem ser ajustadas na integração.
+- Nenhum código do jogo foi alterado. Nada foi enviado ao GitHub.
