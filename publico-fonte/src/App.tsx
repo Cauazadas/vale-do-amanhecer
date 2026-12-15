@@ -987,6 +987,26 @@ const attributeAttackBonus = (hero: Hero | null | undefined) =>
   heroAttributesOf(hero).atk * ATTRIBUTE_BONUS.atk;
 const attributeDefenseBonus = (hero: Hero | null | undefined) =>
   heroAttributesOf(hero).def * ATTRIBUTE_BONUS.def;
+
+/* Treinamento de combate: cada golpe básico concede 1 XP e cada
+   habilidade usada com sucesso concede 2 XP. A cada 25 XP, o
+   domínio sobe um grau, até 10. Saves antigos começam no grau 0. */
+const TRAINING_XP_PER_LEVEL = 25;
+const MAX_TRAINING_LEVEL = 10;
+type CombatTraining = { basicXp: number; skillXp: number };
+const combatTrainingOf = (hero: Hero | null | undefined): CombatTraining => ({
+  basicXp: clampCount(hero?.combatTraining?.basicXp),
+  skillXp: clampCount(hero?.combatTraining?.skillXp),
+});
+const trainingLevelOf = (xp: number) =>
+  Math.min(MAX_TRAINING_LEVEL, Math.floor(clampCount(xp) / TRAINING_XP_PER_LEVEL));
+const trainingProgressOf = (xp: number) => {
+  const level = trainingLevelOf(xp);
+  return level >= MAX_TRAINING_LEVEL ? 100 : (clampCount(xp) % TRAINING_XP_PER_LEVEL) / TRAINING_XP_PER_LEVEL * 100;
+};
+const trainingXpToNextOf = (xp: number) =>
+  trainingLevelOf(xp) >= MAX_TRAINING_LEVEL ? 0 : TRAINING_XP_PER_LEVEL - (clampCount(xp) % TRAINING_XP_PER_LEVEL);
+
 /** Defesa de verdade: equipamentos + atributo Defesa. */
 const defenseTotalOf = (hero: Hero | null | undefined) =>
   equipBonuses(hero).def + attributeDefenseBonus(hero);
@@ -1091,6 +1111,9 @@ interface Hero extends Appearance {
       Defesa), todos 0 no começo; maxHp/maxMp já incluem o bônus
       de HP/Mana, ataque/defesa somam o bônus nas contas */
   attributes?: HeroAttributes;
+  /** Progresso de treino: golpes básicos e habilidades usados em combate.
+      Campo opcional para manter compatibilidade com saves antigos. */
+  combatTraining?: { basicXp: number; skillXp: number };
   hp: number; maxHp: number; mp: number; maxMp: number;
   gold: number; potions: number;
   /** poções de mana (azuis, drop dos slimes do Vilarejo da Paz):
@@ -6626,11 +6649,24 @@ export function App() {
     if (!h || !m.alive) return;
     const v = VOCATIONS[h.vocation];
     const crit = Math.random() < 0.12;
+    const training = combatTrainingOf(h);
+    const masteryLevel = trainingLevelOf(skill ? training.skillXp : training.basicXp);
+    const masteryMultiplier = 1 + masteryLevel * 0.01;
     let dmg = Math.round(
       (v.atk + (h.level - 1) * 2 + equipBonuses(h).atk + attributeAttackBonus(h) + irand(0, 5))
-      * (skill ? 1.85 : 1) * (crit ? 1.6 : 1),
+      * (skill ? 1.85 * masteryMultiplier : masteryMultiplier) * (crit ? 1.6 : 1),
     );
     dmg = Math.max(3, dmg);
+    updateHero((cur) => {
+      const current = combatTrainingOf(cur);
+      return {
+        ...cur,
+        combatTraining: {
+          basicXp: current.basicXp + (skill ? 0 : 1),
+          skillXp: current.skillXp + (skill ? 2 : 0),
+        },
+      };
+    });
     const c = combatRef.current;
     const now = performance.now();
     c.attackCount += 1;
@@ -12245,8 +12281,15 @@ export function App() {
   const attrPointsSpent = attributePointsSpent(attrs);
   const defenseTotal = bonuses.def + attrs.def * ATTRIBUTE_BONUS.def;
   const attackTotal = v.atk + (hero.level - 1) * 2 + bonuses.atk + attrs.atk * ATTRIBUTE_BONUS.atk;
-  const skillMin = Math.round(attackTotal * 1.85);
-  const skillMax = Math.round((attackTotal + 5) * 1.85);
+  const combatTraining = combatTrainingOf(hero);
+  const basicTrainingLevel = trainingLevelOf(combatTraining.basicXp);
+  const skillTrainingLevel = trainingLevelOf(combatTraining.skillXp);
+  const basicTrainingMultiplier = 1 + basicTrainingLevel * 0.01;
+  const skillTrainingMultiplier = 1 + skillTrainingLevel * 0.01;
+  const trainedAttackMin = Math.round(attackTotal * basicTrainingMultiplier);
+  const trainedAttackMax = Math.round((attackTotal + 5) * basicTrainingMultiplier);
+  const skillMin = Math.round(attackTotal * 1.85 * skillTrainingMultiplier);
+  const skillMax = Math.round((attackTotal + 5) * 1.85 * skillTrainingMultiplier);
   /* linhas da tela de Atributos, igual ao print: HP, Mana, Ataque
      e Defesa com o nível de cada um e o bônus que ele dá */
   const attributeRows: { key: AttributeKey; label: string; level: number; sub: string }[] = [
@@ -13654,7 +13697,7 @@ export function App() {
                         <p className="text-lg font-black text-white">Ataque básico</p>
                         <p className="text-sm font-semibold text-[#e6ddc4]">Golpe com {weaponDef?.name ?? "sua arma"}. Sem custo de mana, com 12% de chance de acerto crítico.</p>
                       </div>
-                      <b className="shrink-0 text-right text-[#ff8a70]">{attackTotal}–{attackTotal + 5}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
+                      <b className="shrink-0 text-right text-[#ff8a70]">{trainedAttackMin}–{trainedAttackMax}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
                     </div>
                     <div className="flex items-center gap-3 rounded-2xl border-2 border-[#9b5de5] bg-[#3d3350] p-3">
                       <span className="shrink-0 rounded-xl border-2 border-[#171008] bg-[#2b2118] p-1.5">
@@ -13674,6 +13717,35 @@ export function App() {
                       <b className="shrink-0 text-right text-[#c77dff]">{skillMin}–{skillMax}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
                     </div>
                   </div>
+                  <section className="mt-4 rounded-2xl border-2 border-[#c98a2d] bg-[#342a1d] p-3 shadow-[inset_0_1px_0_rgba(255,233,184,0.15)]">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h3 className="text-lg font-black text-[#ffe9b8]">Treinamento de combate</h3>
+                      <span className="rounded-full border border-[#c98a2d] bg-[#21190f] px-2 py-1 text-[10px] font-black uppercase tracking-wide text-[#ffd23e]">Até grau 10</span>
+                    </div>
+                    <p className="mb-3 text-xs font-semibold leading-relaxed text-[#d9c7a5]">Pratique lutando: cada golpe básico dá 1 XP de treino e cada habilidade usada com sucesso dá 2 XP. A cada 25 XP, o domínio aumenta e fortalece o dano.</p>
+                    <div className="space-y-3">
+                      <div>
+                        <div className="mb-1 flex items-center justify-between gap-2 text-sm">
+                          <b className="text-white">Ataque básico</b>
+                          <b className="text-[#ffb28f]">Grau {basicTrainingLevel}/10 · +{basicTrainingLevel}% dano</b>
+                        </div>
+                        <div className="h-2.5 overflow-hidden rounded-full border border-black/70 bg-[#17130f]">
+                          <div className="h-full rounded-full bg-gradient-to-r from-[#c65b36] to-[#ffb28f] transition-all" style={{ width: `${trainingProgressOf(combatTraining.basicXp)}%` }} />
+                        </div>
+                        <p className="mt-1 text-right text-[11px] font-bold text-[#d9c7a5]">{trainingXpToNextOf(combatTraining.basicXp) > 0 ? `${trainingXpToNextOf(combatTraining.basicXp)} XP para o próximo grau` : "Domínio máximo alcançado"}</p>
+                      </div>
+                      <div>
+                        <div className="mb-1 flex items-center justify-between gap-2 text-sm">
+                          <b className="text-white">{v.skill}</b>
+                          <b className="text-[#d9a8ff]">Grau {skillTrainingLevel}/10 · +{skillTrainingLevel}% dano</b>
+                        </div>
+                        <div className="h-2.5 overflow-hidden rounded-full border border-black/70 bg-[#17130f]">
+                          <div className="h-full rounded-full bg-gradient-to-r from-[#8545bd] to-[#d9a8ff] transition-all" style={{ width: `${trainingProgressOf(combatTraining.skillXp)}%` }} />
+                        </div>
+                        <p className="mt-1 text-right text-[11px] font-bold text-[#d9c7a5]">{trainingXpToNextOf(combatTraining.skillXp) > 0 ? `${trainingXpToNextOf(combatTraining.skillXp)} XP para o próximo grau` : "Domínio máximo alcançado"}</p>
+                      </div>
+                    </div>
+                  </section>
                   <p className="mt-3 text-center text-sm font-semibold text-[#e6ddc4]">Chegue perto de um monstro que você ataca sozinho, no mapa mesmo. Com mob perto, o botão de ação vira sua habilidade: toque nele para usar (gasta mana e tem recarga).</p>
                 </div>
               )}
