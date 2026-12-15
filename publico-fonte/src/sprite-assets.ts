@@ -1,22 +1,25 @@
 /**
- * Utilitários para carregar sprites PNG no Canvas.
- * Mantém compatibilidade com o desenho atual: o jogo só desenha
- * o sprite quando a imagem já terminou de carregar; caso contrário,
- * o chamador pode continuar usando o desenho atual como fallback.
+ * Carregamento compartilhado de sprites para o Canvas.
+ * As imagens são armazenadas em cache para evitar criar um Image
+ * novo a cada quadro de animação.
  */
+const spriteCache = new Map<string, HTMLImageElement>();
+
 export function loadCanvasSprite(url: string): HTMLImageElement {
-  const cache = loadCanvasSprite.cache;
-  const existing = cache.get(url);
-  if (existing) return existing;
+  const cached = spriteCache.get(url);
+  if (cached) return cached;
 
   const image = new Image();
   image.src = url;
-  cache.set(url, image);
+  spriteCache.set(url, image);
   return image;
 }
 
-loadCanvasSprite.cache = new Map<string, HTMLImageElement>();
-
+/**
+ * Desenha um quadro de uma spritesheet sem suavização.
+ * x é o centro horizontal e y é a linha inferior do quadro.
+ * Retorna false enquanto a imagem ainda não estiver pronta.
+ */
 export function drawCanvasSpriteFrame(
   ctx: CanvasRenderingContext2D,
   image: HTMLImageElement,
@@ -31,6 +34,8 @@ export function drawCanvasSpriteFrame(
 ): boolean {
   if (!image.complete || image.naturalWidth === 0) return false;
 
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
     image,
     frameX * frameWidth,
@@ -42,5 +47,6 @@ export function drawCanvasSpriteFrame(
     width,
     height,
   );
+  ctx.restore();
   return true;
 }
