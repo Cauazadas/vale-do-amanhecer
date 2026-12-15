@@ -1,0 +1,28 @@
+# Segredos — nunca versionar
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*secret*
+*token*
+credentials*
+codigo-criador.txt
+pedidos-key.txt
+
+# Saves / bancos de jogadores
+app.db
+app.db-*
+*.sqlite
+*.sqlite3
+
+# Dependências e builds temporários
+node_modules/
+dist/
+.next/
+.vercel/
+.turbo/
+.cache/
+*.log
+.DS_Store
+__MACOSX/

@@ -1,0 +1,19 @@
+{
+  "name": "vale-do-amanhecer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Vale do Amanhecer \u2014 RPG 2D p\u00fablico, site est\u00e1tico em public/.",
+  "scripts": {
+    "build:public": "bun build.mjs"
+  },
+  "dependencies": {
+    "react": "19.2.5",
+    "react-dom": "19.2.5",
+    "@vercel/blob": "^2.9.0"
+  },
+  "devDependencies": {
+    "bun-plugin-tailwind": "0.0.15",
+    "tailwindcss": "4.1.13"
+  }
+}

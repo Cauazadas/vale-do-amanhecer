@@ -1,0 +1,59 @@
+{
+ "tile": 128,
+ "frames": {
+  "canto_superior_esquerdo": {
+   "x": 0,
+   "y": 0,
+   "w": 128,
+   "h": 128
+  },
+  "borda_superior": {
+   "x": 128,
+   "y": 0,
+   "w": 128,
+   "h": 128
+  },
+  "canto_superior_direito": {
+   "x": 256,
+   "y": 0,
+   "w": 128,
+   "h": 128
+  },
+  "borda_esquerda": {
+   "x": 0,
+   "y": 128,
+   "w": 128,
+   "h": 128
+  },
+  "centro": {
+   "x": 128,
+   "y": 128,
+   "w": 128,
+   "h": 128
+  },
+  "borda_direita": {
+   "x": 256,
+   "y": 128,
+   "w": 128,
+   "h": 128
+  },
+  "canto_inferior_esquerdo": {
+   "x": 0,
+   "y": 256,
+   "w": 128,
+   "h": 128
+  },
+  "borda_inferior": {
+   "x": 128,
+   "y": 256,
+   "w": 128,
+   "h": 128
+  },
+  "canto_inferior_direito": {
+   "x": 256,
+   "y": 256,
+   "w": 128,
+   "h": 128
+  }
+ }
+}

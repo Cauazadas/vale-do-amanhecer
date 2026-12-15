@@ -1,0 +1,18 @@
+VALE DO AMANHECER — BACKUP COMPLETO — 2026-12-15
+
+Conteudo:
+- teste-jogo-2d-rpg/: codigo-fonte completo da versao de teste (cliente, servidor e migracoes),
+  incluindo a correcao do editor (botoes fixos) da versao v167.
+- publico-fonte/: codigo-fonte da versao publica do link reino-de-prisma.vercel.app
+  (ultima publicacao aprovada; a correcao do editor v167 ainda e so do teste).
+- publico-deploy/: pacote de deploy publicado (site + APIs).
+- assets-e-sprites/: pastas de sprites/assets e prototipos do projeto.
+- documentacao/: GOAL.md e schema das contas (sem dados).
+
+Excluido de proposito, por seguranca:
+- codigo do Traje do Criador (arquivo local), chave de Pedidos, senhas, tokens e .env;
+- saves/contas de jogadores e bancos de dados (app.db e copias de teste);
+- node_modules e pastas de build temporarias (reinstalaveis/geraveis a partir do fonte).
+
+Observacao: variaveis de ambiente do servidor (Neon/Vercel) nao vao no ZIP;
+para republicar, configure-as no provedor. Nenhum save de jogador esta neste arquivo.

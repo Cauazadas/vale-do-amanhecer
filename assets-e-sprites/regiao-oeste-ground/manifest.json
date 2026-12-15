@@ -1,0 +1,176 @@
+{
+  "Grass": [
+    {
+      "file": "grass-01.png",
+      "size": "64x64"
+    },
+    {
+      "file": "grass-02.png",
+      "size": "64x64"
+    },
+    {
+      "file": "grass-03.png",
+      "size": "64x64"
+    },
+    {
+      "file": "grass-04.png",
+      "size": "64x64"
+    },
+    {
+      "file": "grass-05.png",
+      "size": "64x64"
+    },
+    {
+      "file": "grass-06.png",
+      "size": "64x64"
+    },
+    {
+      "file": "grass-07.png",
+      "size": "64x64"
+    },
+    {
+      "file": "grass-08.png",
+      "size": "64x64"
+    },
+    {
+      "file": "grass-09.png",
+      "size": "64x64"
+    },
+    {
+      "file": "grass-10.png",
+      "size": "64x64"
+    }
+  ],
+  "Dirt": [
+    {
+      "file": "dirt-01.png",
+      "size": "64x64"
+    },
+    {
+      "file": "dirt-02.png",
+      "size": "64x64"
+    },
+    {
+      "file": "dirt-03.png",
+      "size": "64x64"
+    },
+    {
+      "file": "dirt-04.png",
+      "size": "64x64"
+    },
+    {
+      "file": "dirt-05.png",
+      "size": "64x64"
+    },
+    {
+      "file": "dirt-06.png",
+      "size": "64x64"
+    },
+    {
+      "file": "dirt-07.png",
+      "size": "64x64"
+    },
+    {
+      "file": "dirt-08.png",
+      "size": "64x64"
+    },
+    {
+      "file": "dirt-09.png",
+      "size": "64x64"
+    },
+    {
+      "file": "dirt-10.png",
+      "size": "64x64"
+    }
+  ],
+  "Stone": [
+    {
+      "file": "stone-01.png",
+      "size": "64x64"
+    },
+    {
+      "file": "stone-02.png",
+      "size": "64x64"
+    },
+    {
+      "file": "stone-03.png",
+      "size": "64x64"
+    },
+    {
+      "file": "stone-04.png",
+      "size": "64x64"
+    },
+    {
+      "file": "stone-05.png",
+      "size": "64x64"
+    }
+  ],
+  "Water": [
+    {
+      "file": "water-01.png",
+      "size": "64x64"
+    },
+    {
+      "file": "water-02.png",
+      "size": "64x64"
+    },
+    {
+      "file": "water-03.png",
+      "size": "64x64"
+    },
+    {
+      "file": "water-04.png",
+      "size": "64x64"
+    },
+    {
+      "file": "water-05.png",
+      "size": "64x64"
+    },
+    {
+      "file": "water-06.png",
+      "size": "64x64"
+    }
+  ],
+  "Transitions": [
+    {
+      "file": "transitions-01.png",
+      "size": "64x64"
+    },
+    {
+      "file": "transitions-02.png",
+      "size": "64x64"
+    },
+    {
+      "file": "transitions-03.png",
+      "size": "64x64"
+    },
+    {
+      "file": "transitions-04.png",
+      "size": "64x64"
+    },
+    {
+      "file": "transitions-05.png",
+      "size": "64x64"
+    },
+    {
+      "file": "transitions-06.png",
+      "size": "64x64"
+    },
+    {
+      "file": "transitions-07.png",
+      "size": "64x64"
+    },
+    {
+      "file": "transitions-08.png",
+      "size": "64x64"
+    },
+    {
+      "file": "transitions-09.png",
+      "size": "64x64"
+    },
+    {
+      "file": "transitions-10.png",
+      "size": "64x64"
+    }
+  ]
+}

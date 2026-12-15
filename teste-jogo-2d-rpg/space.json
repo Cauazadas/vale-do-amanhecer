@@ -1,0 +1,8 @@
+{
+  "description": "Um jogo 2D de RPG jogável para Cauã explorar um mapa, batalhar, cumprir missões e subir de nível.",
+  "entry": "client/dist/index.html",
+  "name": "Jogo 2D RPG",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "jogo-2d-rpg"
+}

@@ -1,0 +1,32 @@
+CREATE TABLE online_presence (
+  player_id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  level INTEGER NOT NULL,
+  area TEXT NOT NULL,
+  x INTEGER NOT NULL,
+  y INTEGER NOT NULL,
+  dir TEXT NOT NULL,
+  moving INTEGER NOT NULL DEFAULT 0,
+  run REAL NOT NULL DEFAULT 0,
+  gender TEXT NOT NULL,
+  hair TEXT NOT NULL,
+  outfit TEXT NOT NULL,
+  vocation TEXT NOT NULL,
+  style TEXT NOT NULL,
+  equipped TEXT NOT NULL DEFAULT '{}',
+  mounted INTEGER NOT NULL DEFAULT 0,
+  attacking INTEGER NOT NULL DEFAULT 0,
+  hp INTEGER NOT NULL DEFAULT 1,
+  max_hp INTEGER NOT NULL DEFAULT 1,
+  updated_at INTEGER NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE online_chat (
+  id TEXT PRIMARY KEY,
+  player_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  level INTEGER NOT NULL,
+  area TEXT NOT NULL,
+  text TEXT NOT NULL,
+  at INTEGER NOT NULL
+);

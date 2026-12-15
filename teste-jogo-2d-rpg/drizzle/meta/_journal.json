@@ -1,0 +1,62 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797185039221,
+      "tag": "0001_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797185039221,
+      "tag": "0002_game_save",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797188291171,
+      "tag": "0003_pedidos_de_alteracao_do_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797265917545,
+      "tag": "0004_conta_do_jogador_login_e_save",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797287666288,
+      "tag": "0005_online_presenca_e_chat",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797337595643,
+      "tag": "0006_casamento_inventario_compartilhado",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797338665055,
+      "tag": "0007_amizade_entre_jogadores",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797357597262,
+      "tag": "0008_casamento_gold_sincronizado_sem_duplicar",
+      "breakpoints": true
+    }
+  ]
+}
