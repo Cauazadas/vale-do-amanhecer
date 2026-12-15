@@ -12281,11 +12281,15 @@ export function App() {
   const attrPointsSpent = attributePointsSpent(attrs);
   const defenseTotal = bonuses.def + attrs.def * ATTRIBUTE_BONUS.def;
   const attackTotal = v.atk + (hero.level - 1) * 2 + bonuses.atk + attrs.atk * ATTRIBUTE_BONUS.atk;
-  const skillMin = Math.round(attackTotal * 1.85);
-  const skillMax = Math.round((attackTotal + 5) * 1.85);
   const combatTraining = combatTrainingOf(hero);
   const basicTrainingLevel = trainingLevelOf(combatTraining.basicXp);
   const skillTrainingLevel = trainingLevelOf(combatTraining.skillXp);
+  const basicTrainingMultiplier = 1 + basicTrainingLevel * 0.01;
+  const skillTrainingMultiplier = 1 + skillTrainingLevel * 0.01;
+  const trainedAttackMin = Math.round(attackTotal * basicTrainingMultiplier);
+  const trainedAttackMax = Math.round((attackTotal + 5) * basicTrainingMultiplier);
+  const skillMin = Math.round(attackTotal * 1.85 * skillTrainingMultiplier);
+  const skillMax = Math.round((attackTotal + 5) * 1.85 * skillTrainingMultiplier);
   /* linhas da tela de Atributos, igual ao print: HP, Mana, Ataque
      e Defesa com o nível de cada um e o bônus que ele dá */
   const attributeRows: { key: AttributeKey; label: string; level: number; sub: string }[] = [
@@ -13693,7 +13697,7 @@ export function App() {
                         <p className="text-lg font-black text-white">Ataque básico</p>
                         <p className="text-sm font-semibold text-[#e6ddc4]">Golpe com {weaponDef?.name ?? "sua arma"}. Sem custo de mana, com 12% de chance de acerto crítico.</p>
                       </div>
-                      <b className="shrink-0 text-right text-[#ff8a70]">{attackTotal}–{attackTotal + 5}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
+                      <b className="shrink-0 text-right text-[#ff8a70]">{trainedAttackMin}–{trainedAttackMax}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
                     </div>
                     <div className="flex items-center gap-3 rounded-2xl border-2 border-[#9b5de5] bg-[#3d3350] p-3">
                       <span className="shrink-0 rounded-xl border-2 border-[#171008] bg-[#2b2118] p-1.5">
