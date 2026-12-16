@@ -15,7 +15,7 @@
    cavaleiro e ficam guardados no atlas. */
 
 import atlasMontariaUrl from "./assets/atlas-montaria.png";
-import type { Dir } from "./game";
+import { walkCycleIndex, type Dir } from "./game";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -132,6 +132,10 @@ export interface MountOpts {
   run?: number;
   /** desenha o herói sentado: recebe centro, pés, unidade e direção */
   drawRider?: (cx: number, feetY: number, u: number, dir: Dir) => void;
+  /** fase das patas amarrada na distância realmente percorrida
+      (passada da raposa, maior que a do herói: quem chama
+      converte os pixels andados); sem ela, relógio da prévia */
+  walkPhase?: number;
 }
 
 /** Desenha a Raposa de Fogo com o herói na sela, patas em
@@ -176,7 +180,9 @@ export function drawMount(
   /* herói sentado atrás da raposa (ela cobre as pernas dele) */
   if (opts.drawRider) {
     const spot = riderSpot(dir, idle);
-    const bob = moving ? Math.abs(Math.sin(frame * (Math.PI / 2))) * 2.2 * u : Math.sin(time * 2.4) * 0.5 * u;
+    const bob = moving
+      ? Math.abs(Math.sin((opts.walkPhase ?? frame) * (Math.PI / 2))) * 2.2 * u
+      : Math.sin(time * 2.4) * 0.5 * u;
     opts.drawRider(cx + spot.dx * u, feetY - spot.feetUp * u - bob, u * 0.96, dir);
   }
 
@@ -196,13 +202,17 @@ export function drawMount(
 
   if (running && (dir === "left" || dir === "right")) {
     const group = GROUPS.corrida;
-    const name = group[Math.floor(frame) % group.length] ?? "corrida_0";
+    const name = group[opts.walkPhase !== undefined
+      ? walkCycleIndex(opts.walkPhase, group.length)
+      : Math.floor(frame) % group.length] ?? "corrida_0";
     drawMountFrame(ctx, name, cx, feetY, RUN_HEIGHT * u, dir === "left");
     return;
   }
 
   const group = DIR_GROUP[dir];
-  const name = group[Math.floor(frame) % group.length] ?? group[0] ?? "sul_0";
+  const name = group[opts.walkPhase !== undefined
+    ? walkCycleIndex(opts.walkPhase, group.length)
+    : Math.floor(frame) % group.length] ?? group[0] ?? "sul_0";
   drawMountFrame(ctx, name, cx, feetY, POSE_HEIGHT[dir] * u);
 }
 

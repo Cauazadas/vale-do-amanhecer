@@ -11,11 +11,27 @@
 
 import atlasNpcsUrl from "./assets/atlas-npcs.png";
 import atlasNpcMocaUrl from "./assets/atlas-npc-moca.png";
-import type { Dir } from "./game";
+/* Sprites revisadas do ZIP de Cauã (2026-12-15, só teste):
+   uma pose de frente por NPC, convertidas para quadros
+   64x64 com a sola em y≈61,3, sem distorcer, nos NPCs
+   correspondentes —
+   Lume na moça do Vilarejo, mago encapuzado no Ancião,
+   mercador na Lina da loja, ferreiro no Tobé, pesquisador
+   no Sábio Lino e guarda no Pai. Tom e Mika seguem na
+   folha antiga. Como a pose é só de frente, andando ele
+   balança nos pés e espelha para a esquerda, sem inventar
+   costas que o ZIP não trouxe. */
+import npcLumeUrl from "./assets/revisado-npc_01_lume.png";
+import npcMagoUrl from "./assets/revisado-npc_02_mago_encapuzado.png";
+import npcMercadorUrl from "./assets/revisado-npc_03_mercador.png";
+import npcFerreiroUrl from "./assets/revisado-npc_04_ferreiro.png";
+import npcPesquisadorUrl from "./assets/revisado-npc_05_pesquisador.png";
+import npcGuardaUrl from "./assets/revisado-npc_06_guarda.png";
+import { walkCycleIndex, type Dir } from "./game";
 
 type Ctx = CanvasRenderingContext2D;
 
-export type NpcArtId = "lina" | "tom" | "mika" | "anciao" | "moca";
+export type NpcArtId = "lina" | "tom" | "mika" | "anciao" | "moca" | "pai" | "tobe" | "lino";
 
 /* Moça do Vilarejo da Paz: folha própria que Cauã mandou
    (cabelo castanho, vestido marrom e avental branco, com
@@ -122,7 +138,34 @@ const REF_HEIGHT: Record<NpcArtId, number> = {
   mika: 112,
   anciao: 108,
   moca: 145,
+  /* pai/tobe/lino desenham pela sprite revisada; a referência
+     aqui é só para o tipo fechar */
+  pai: 50.93,
+  tobe: 50.4,
+  lino: 47.2,
 };
+
+/* NPCs com sprite revisada do ZIP: url e altura do corpo no
+   quadro 64x64 (cabelo até a sola), para todos desenharem
+   nas mesmas ~66 unidades de grade do elenco */
+const REVISADO_NPC: Partial<Record<NpcArtId, { url: string; refH: number }>> = {
+  moca: { url: npcLumeUrl, refH: 51.2 },
+  anciao: { url: npcMagoUrl, refH: 49.6 },
+  lina: { url: npcMercadorUrl, refH: 47.73 },
+  tobe: { url: npcFerreiroUrl, refH: 50.4 },
+  lino: { url: npcPesquisadorUrl, refH: 47.2 },
+  pai: { url: npcGuardaUrl, refH: 50.93 },
+};
+const revisadoImages = new Map<string, HTMLImageElement>();
+function revisadoImage(url: string): HTMLImageElement {
+  let img = revisadoImages.get(url);
+  if (!img) {
+    img = new Image();
+    img.src = url;
+    revisadoImages.set(url, img);
+  }
+  return img;
+}
 
 let atlas: HTMLImageElement | null = null;
 function atlasImage(): HTMLImageElement {
@@ -144,7 +187,34 @@ function frameOf(name: string): [number, number, number, number] | null {
 export function drawNpc(
   ctx: Ctx, id: NpcArtId, cx: number, feetY: number, u: number,
   dir: Dir, frame: number, moving: boolean, time = 0,
+  walkPhase?: number,
 ) {
+  const revisado = REVISADO_NPC[id];
+  if (revisado) {
+    const scale = (u * 66) / revisado.refH;
+    ctx.fillStyle = "rgba(20,12,6,0.3)";
+    ctx.beginPath();
+    ctx.ellipse(cx, feetY + 0.9 * u, 13.5 * u, 2.9 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const img = revisadoImage(revisado.url);
+    if (!img.complete || img.naturalWidth === 0) return;
+    const dw = 64 * scale;
+    const squash = moving ? 1 : 1 + Math.sin(time * 2.4) * 0.008;
+    const dh = 64 * scale * squash;
+    const lift = moving
+      ? Math.abs(Math.sin((walkPhase ?? frame) * Math.PI)) * 1.7 * u : 0;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (dir === "left") {
+      ctx.translate(cx, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(img, -dw / 2, feetY - lift - 61.33 * scale * squash, dw, dh);
+    } else {
+      ctx.drawImage(img, cx - dw / 2, feetY - lift - 61.33 * scale * squash, dw, dh);
+    }
+    ctx.restore();
+    return;
+  }
   const scale = (u * 66) / REF_HEIGHT[id];
   ctx.fillStyle = "rgba(20,12,6,0.3)";
   ctx.beginPath();
@@ -154,7 +224,8 @@ export function drawNpc(
   const name = id === "moca"
     ? `moca_parado_${dir}`
     : moving
-      ? `${id}_andando_${dir}_${Math.floor(frame) % 3}`
+      ? `${id}_andando_${dir}_${walkPhase !== undefined
+        ? walkCycleIndex(walkPhase, 3) : Math.floor(frame) % 3}`
       : `${id}_parado_${dir}`;
   const f = (id === "moca" ? MOCA_FRAMES[name] : frameOf(name))
     ?? (id === "moca" ? MOCA_FRAMES.moca_parado_down : frameOf(`${id}_parado_down`));
@@ -167,7 +238,8 @@ export function drawNpc(
   /* moça andando: balancinho nos pés, já que a folha dela só
      tem o quadro parado de cada direção */
   const lift = moving
-    ? (id === "moca" ? Math.abs(Math.sin(frame * Math.PI)) * 1.6 * u : 0)
+    ? (id === "moca"
+      ? Math.abs(Math.sin((walkPhase ?? frame) * Math.PI)) * 1.6 * u : 0)
     : Math.sin(time * 2.4) * 0.45 * u;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -180,6 +252,22 @@ export function drawNpc(
 export function drawNpcPortrait(
   ctx: Ctx, id: NpcArtId, cx: number, cy: number, size: number,
 ) {
+  const revisado = REVISADO_NPC[id];
+  if (revisado) {
+    const img = revisadoImage(revisado.url);
+    if (!img.complete || img.naturalWidth === 0) return;
+    const scale = size / revisado.refH;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      img,
+      cx - (64 * scale) / 2,
+      cy + size / 2 - 61.33 * scale,
+      64 * scale, 64 * scale,
+    );
+    ctx.restore();
+    return;
+  }
   const f = id === "moca" ? MOCA_FRAMES.moca_retrato : frameOf(`${id}_retrato`);
   if (!f) return;
   const img = id === "moca" ? mocaAtlasImage() : atlasImage();

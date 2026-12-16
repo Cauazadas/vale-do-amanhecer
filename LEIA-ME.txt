@@ -1,10 +1,10 @@
-VALE DO AMANHECER — BACKUP COMPLETO — 2026-12-15
+VALE DO AMANHECER — ATUALIZACAO — 2026-12-16
 
 Conteudo:
 - teste-jogo-2d-rpg/: codigo-fonte completo da versao de teste (cliente, servidor e migracoes),
-  incluindo a correcao do editor (botoes fixos) da versao v167.
+  incluindo nome so com letras, casamento so com jogadores e vampiros do Oeste (sem lobisomem).
 - publico-fonte/: codigo-fonte da versao publica do link reino-de-prisma.vercel.app
-  (ultima publicacao aprovada; a correcao do editor v167 ainda e so do teste).
+  (publicacao de 2026-12-16: personagem principal novo, 3 trajes, vampiros do Oeste).
 - publico-deploy/: pacote de deploy publicado (site + APIs).
 - assets-e-sprites/: pastas de sprites/assets e prototipos do projeto.
 - documentacao/: GOAL.md e schema das contas (sem dados).

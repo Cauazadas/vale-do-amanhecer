@@ -10,7 +10,7 @@
    (cx, feetY) é o centro dos pés: colisão e profundidade continuam nos
    pés, mesmo com o corpo bem maior. */
 
-import { shade, type Appearance, type Dir } from "./game";
+import { isHeroPackStyle, shade, type Appearance, type Dir } from "./game";
 import { drawGolden, type GoldenAnim } from "./golden";
 import { drawCoelho, type CoelhoAnim } from "./coelho";
 import { drawPrateado, type PrateadoAnim } from "./prateado";
@@ -22,6 +22,13 @@ import { drawCavaleiro } from "./cavaleiro";
 import { drawCapaVermelha } from "./capa-vermelha";
 import { drawPreto } from "./preto";
 import { drawCapaAzul } from "./capa-azul";
+import { drawCavaleiroPreto } from "./cavaleiro-preto";
+import { drawHeroPack } from "./hero-pack";
+import { drawLeon } from "./leon";
+import { drawAbobora } from "./abobora";
+import { drawMusculoso } from "./musculoso";
+import { drawGato } from "./gato";
+import { drawPrincipalLpc } from "./principal-lpc";
 
 export interface PersonOpts {
   beard?: boolean;
@@ -66,9 +73,11 @@ export interface PersonOpts {
   principalProgress?: number;
   /** sem a sombra dos pés (herói sentado na montaria) */
   hideShadow?: boolean;
-  /** fase do andar do Principal amarrada na distância
-      deslizada no bloco (principalWalkPhase); outros trajes
-      ignoram e seguem pelo relógio `frame` */
+  /** fase do andar amarrada na distância realmente
+      percorrida no mapa (1 unidade = 1 pose, ciclo de 4
+      poses a cada 64px): TODOS os trajes e o personagem
+      genérico leem a mesma fase, então nenhum desliza.
+      Sem ela (prévia/batalha) vale o relógio `frame` */
   walkPhase?: number;
 }
 
@@ -105,9 +114,9 @@ export function drawPerson(
     });
     return;
   }
-  /* Cavaleiro (teste da internet): folha grátis do pacote,
-     4 direções retas e ataque de lado (ver cavaleiro.ts);
-     usa o mesmo canal de animação do Principal */
+  /* Cavaleiro das sprites revisadas do ZIP de Cauã:
+     4 direções retas e ataque de frente/lado (ver
+     cavaleiro.ts); usa o mesmo canal de animação do Principal */
   if (app.style === "cavaleiro") {
     drawCavaleiro(ctx, cx, feetY, u, dir, frame, moving, {
       time: opts.time,
@@ -165,6 +174,124 @@ export function drawPerson(
     });
     return;
   }
+  /* Cavaleiro Preto: recortes das duas folhas de
+     protótipo de Cauã, 4 direções retas, ataque/dano/
+     morte das folhas, sem correr (ver cavaleiro-preto.ts);
+     traje opcional do Status no teste — o Cavaleiro segue
+     o principal/padrão. Usa o mesmo canal de animação do
+     Principal, igual aos cavaleiros */
+  if (app.style === "cavaleiro-preto") {
+    drawCavaleiroPreto(ctx, cx, feetY, u, dir, frame, moving, {
+      time: opts.time,
+      anim: opts.principalAnim,
+      animProgress: opts.principalProgress,
+      attack: opts.attack !== undefined && opts.attack > 0 ? opts.attack : undefined,
+      hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
+    });
+    return;
+  }
+  /* Leon: recortes da folha gerada de Cauã, caminhando
+     nas 4 direções com 8 quadros por direção, sem correr
+     (ver leon.ts); traje opcional do Status no teste — o
+     Cavaleiro segue o principal/padrão. Usa o mesmo canal
+     de animação do Principal, igual aos cavaleiros */
+  if (app.style === "leon") {
+    drawLeon(ctx, cx, feetY, u, dir, frame, moving, {
+      time: opts.time,
+      anim: opts.principalAnim,
+      animProgress: opts.principalProgress,
+      attack: opts.attack !== undefined && opts.attack > 0 ? opts.attack : undefined,
+      hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
+    });
+    return;
+  }
+  /* Jogador Principal novo: folhas LPC do ZIP de Cauã —
+     parado (idle) e caminhando (walk, espada na mão) nas
+     4 direções retas, sem correr, corte de espada da folha
+     na luta, dano/morte da folha hurt e sentado da folha
+     sit (ver principal-lpc.ts); é o personagem principal/
+     padrão agora. Usa o mesmo canal de animação do
+     Principal, igual aos cavaleiros */
+  if (app.style === "principal-lpc") {
+    drawPrincipalLpc(ctx, cx, feetY, u, dir, frame, moving, {
+      time: opts.time,
+      anim: opts.principalAnim,
+      animProgress: opts.principalProgress,
+      attack: opts.attack !== undefined && opts.attack > 0 ? opts.attack : undefined,
+      hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
+    });
+    return;
+  }
+  /* Cabeça de Abóbora: folhas LPC do ZIP de Cauã, só o
+     básico por enquanto — parado (idle) e caminhando
+     (walk) nas 4 direções retas, sem correr e sem emote
+     (ver abobora.ts); traje opcional do Status no teste —
+     o Cavaleiro segue o principal/padrão. Usa o mesmo
+     canal de animação do Principal, igual aos cavaleiros */
+  if (app.style === "abobora") {
+    drawAbobora(ctx, cx, feetY, u, dir, frame, moving, {
+      time: opts.time,
+      anim: opts.principalAnim,
+      animProgress: opts.principalProgress,
+      attack: opts.attack !== undefined && opts.attack > 0 ? opts.attack : undefined,
+      walkPhase: opts.walkPhase,
+    });
+    return;
+  }
+  /* Musculoso: folhas LPC do ZIP de Cauã, só o básico —
+     parado (idle) e caminhando (walk, machado na mão) nas
+     4 direções retas, sem correr (ver musculoso.ts); traje
+     opcional do Status no teste — o Cavaleiro segue o
+     principal/padrão. Usa o mesmo canal de animação do
+     Principal, igual aos cavaleiros */
+  if (app.style === "musculoso") {
+    drawMusculoso(ctx, cx, feetY, u, dir, frame, moving, {
+      time: opts.time,
+      anim: opts.principalAnim,
+      animProgress: opts.principalProgress,
+      attack: opts.attack !== undefined && opts.attack > 0 ? opts.attack : undefined,
+      hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
+    });
+    return;
+  }
+  /* Orelha de Gato: recorte da folha que Cauã mandou —
+     parado (idle) e caminhando (walk) nas 4 direções
+     retas, sem correr, e o corte de katana da folha na
+     luta (ver gato.ts); traje
+     opcional do Status no teste — o Cavaleiro segue o
+     principal/padrão. Usa o mesmo canal de animação do
+     Principal, igual aos cavaleiros */
+  if (app.style === "gato") {
+    drawGato(ctx, cx, feetY, u, dir, frame, moving, {
+      time: opts.time,
+      anim: opts.principalAnim,
+      animProgress: opts.principalProgress,
+      attack: opts.attack !== undefined && opts.attack > 0 ? opts.attack : undefined,
+      hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
+    });
+    return;
+  }
+  /* Trajes do 64x64 Hero Pack: os 16 heróis do ZIP de Cauã,
+     uma pose de frente 64x64 cada, sem redesenho (ver
+     hero-pack.ts); trajes opcionais do Status no teste — o
+     Cavaleiro segue o principal/padrão. Usa o mesmo canal de
+     animação do Principal, igual aos cavaleiros */
+  if (isHeroPackStyle(app.style)) {
+    drawHeroPack(ctx, app.style, cx, feetY, u, dir, frame, moving, {
+      time: opts.time,
+      anim: opts.principalAnim,
+      animProgress: opts.principalProgress,
+      attack: opts.attack !== undefined && opts.attack > 0 ? opts.attack : undefined,
+      hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
+    });
+    return;
+  }
   /* Personagem base (começo do jogo): só recortes reais da folha
      de Cauã, masculino ou feminino conforme o sexo escolhido na
      criação, nas quatro direções (ver base.ts) */
@@ -174,6 +301,7 @@ export function drawPerson(
       run: opts.run,
       attack: opts.attack,
       hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
     });
     return;
   }
@@ -186,6 +314,7 @@ export function drawPerson(
       anim: opts.criadorAnim,
       animProgress: opts.criadorProgress,
       hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
     });
     return;
   }
@@ -198,6 +327,7 @@ export function drawPerson(
       anim: opts.sombrioAnim,
       animProgress: opts.sombrioProgress,
       hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
     });
     return;
   }
@@ -210,6 +340,7 @@ export function drawPerson(
       anim: opts.prateadoAnim,
       animProgress: opts.prateadoProgress,
       hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
     });
     return;
   }
@@ -222,6 +353,7 @@ export function drawPerson(
       anim: opts.coelhoAnim,
       animProgress: opts.coelhoProgress,
       hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
     });
     return;
   }
@@ -234,6 +366,7 @@ export function drawPerson(
       anim: opts.goldenAnim,
       animProgress: opts.goldenProgress,
       hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
     });
     return;
   }
@@ -262,7 +395,12 @@ export function drawPerson(
      inclinado para a frente, como na folha de sprites de Cauã. */
   const runAmt = ninja && moving ? Math.max(0, Math.min(1, opts.run ?? 1)) : 0;
   const run = runAmt > 0.02;
-  const phase = moving ? frame * (Math.PI / 2) : 0;
+  /* com walkPhase, a passada vem da distância percorrida
+     (1 unidade = quarto de ciclo, igual aos trajes recortados);
+     sem ela, o relógio `frame` das prévias */
+  const phase = !moving ? 0
+    : opts.walkPhase !== undefined ? opts.walkPhase * (Math.PI / 2)
+    : frame * (Math.PI / 2);
   const swing = moving ? Math.sin(phase) : 0;
   const swingCos = moving ? Math.cos(phase) : 0;
   const bob = moving ? -Math.abs(swingCos) * (0.9 + runAmt * 1.3) : Math.sin(time * 2.4) * 0.35;

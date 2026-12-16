@@ -162,7 +162,7 @@ const DIRS = ['up', 'down', 'left', 'right'];
 const VOCATIONS = ['guerreiro', 'mago', 'arqueiro', 'sacerdote'];
 /* trajes conforme a fase teste: base (começo), sombrio (Manto
    Sombrio) e os demais; 'manto' de cliente antigo vira 'sombrio' */
-const STYLES = ['padrao', 'principal', 'base', 'ninja', 'casaco', 'dourado', 'coelho', 'prateado', 'criador', 'sombrio', 'cavaleiro', 'capa-vermelha', 'preto', 'capa-azul'];
+const STYLES = ['padrao', 'principal', 'base', 'ninja', 'casaco', 'dourado', 'coelho', 'prateado', 'criador', 'sombrio', 'cavaleiro', 'capa-vermelha', 'preto', 'capa-azul', 'principal-lpc', 'abobora', 'musculoso'];
 const EQUIP_IDS = new Set([
   'espada-amanhecer', 'cajado-cristal', 'arco-floresta', 'cajado-sagrado',
   'espada-ferro', 'arco-longo', 'cajado-arcano', 'espada-gelo',
@@ -232,6 +232,10 @@ const MONSTERS = {
   /* Fantasma da Trilha (oeste): mob original em layers, mesmos
      numeros do cliente */
   'fantasma-oeste': { name: 'Fantasma da Trilha', hp: 64, atk: 12, xp: 28, gold: 26 },
+  /* Vampiros do Oeste: mesmos números do cliente (game.ts) */
+  'vampiro-verde': { name: 'Vampiro de Capa Verde', hp: 88, atk: 16, xp: 44, gold: 52 },
+  'vampiro-azul': { name: 'Vampiro de Capa Azul', hp: 88, atk: 16, xp: 44, gold: 52 },
+  'vampiro-vermelho': { name: 'Vampiro de Capa Vermelha', hp: 88, atk: 16, xp: 44, gold: 52 },
 };
 const isMamacoMonster = (type) => String(type ?? '').startsWith('mamaco-');
 const monsterDef = (type) => MONSTERS[type] ?? {};

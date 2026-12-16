@@ -181,3 +181,650 @@ body { font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; }
   animation: none !important;
   transition: none !important;
 }
+
+/* Interface deitada da foto de Cauã (2026-12-15, só teste):
+   HUD no topo esquerdo, minimapa emoldurado no topo direito,
+   Online embaixo à esquerda, Ação embaixo à direita e uma
+   faixa inferior única — Herói/Menu/Missões + joystick à
+   esquerda, pergaminho da missão no centro, ATQ/DEF, ouro,
+   party, atalhos e bag de mão à direita. É só reorganização
+   visual: todos os números, itens e botões continuam os reais
+   do personagem. Em pé, o painel de duas fileiras fica igual. */
+@media (orientation: landscape) and (min-width: 560px) {
+  .vale-top-hud {
+    left: 0.55rem;
+    top: 0.45rem;
+    width: clamp(13.5rem, 25vw, 19rem);
+  }
+  .vale-top-hud span { font-size: 11px; }
+
+  .vale-minimap { right: 0.55rem; top: 0.45rem; align-items: flex-start; }
+  .vale-minimap-toggle { margin-top: 0.65rem; }
+  .vale-minimap-frame {
+    border-color: #d9a441;
+    border-radius: 3px;
+    padding-bottom: 1.72rem;
+    background: #050505;
+  }
+  .vale-minimap-canvas {
+    width: clamp(7.5rem, 17vw, 11.5rem);
+    height: clamp(7.5rem, 17vw, 11.5rem);
+    max-height: 34vh;
+  }
+  .vale-minimap-label {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: none;
+    border-radius: 0;
+    background: #050505;
+    padding: 0.38rem 0.25rem 0.42rem;
+    text-align: center;
+    font-size: 12px;
+    color: #fff;
+  }
+
+  .vale-online-pill {
+    left: 0.8rem;
+    bottom: 0.8rem;
+    padding: 0.5rem 0.85rem;
+    font-size: 13px;
+  }
+  .vale-action-button {
+    right: 0.9rem;
+    bottom: 0.9rem;
+    width: clamp(4.6rem, 13vh, 5.9rem);
+    height: clamp(4.6rem, 13vh, 5.9rem);
+  }
+  .vale-action-button {
+    border-color: rgba(255, 255, 255, 0.62);
+    background: rgba(22, 30, 26, 0.48);
+    color: #fff;
+    backdrop-filter: blur(1px);
+  }
+  .vale-action-button:not(:disabled) { border-color: #ffe9b8; }
+
+  .vale-bottom-panel {
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+    padding-top: 0.45rem;
+    background: linear-gradient(to bottom, #4b4a47, #383735 58%, #2b2a28);
+  }
+  .vale-bottom-inner {
+    display: grid;
+    grid-template-columns:
+      3.45rem
+      clamp(6.2rem, 10.5vw, 7.7rem)
+      minmax(10rem, 1fr)
+      3.65rem
+      clamp(9.6rem, 15vw, 13.2rem)
+      clamp(10.2rem, 16vw, 13.8rem);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0.55rem;
+    max-width: none;
+    height: clamp(7.4rem, 27vh, 11.4rem);
+    padding-bottom: 0.15rem;
+  }
+  .vale-bottom-row { display: contents; }
+
+  .vale-bottom-nav { grid-row: 1; grid-column: 1; gap: 0.35rem; min-height: 0; }
+  .vale-bottom-nav > button {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  .vale-bottom-nav svg { width: 1.55rem; height: 1.55rem; }
+  .vale-bottom-nav span { font-size: 9px; }
+
+  .vale-joystick-wrap {
+    grid-row: 1;
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .vale-joystick-label { display: none; }
+  .vale-joystick {
+    width: clamp(6.1rem, 21vh, 7.55rem);
+    height: clamp(6.1rem, 21vh, 7.55rem);
+    margin-top: 0;
+  }
+
+  .vale-quest-scroll {
+    grid-row: 1;
+    grid-column: 3;
+    min-height: 0;
+    padding: 0.55rem 1rem;
+    overflow: hidden;
+  }
+  .vale-quest-scroll > p:first-child { font-size: 12px; }
+  .vale-quest-scroll > p:nth-child(2) {
+    font-size: clamp(14px, 2.15vh, 19px);
+    line-height: 1.28;
+  }
+  .vale-quest-scroll > p:last-child { font-size: 11px; }
+
+  .vale-bottom-stats {
+    grid-row: 1;
+    grid-column: 4;
+    width: auto;
+    padding-top: 0;
+    gap: 0.45rem;
+    min-height: 0;
+  }
+  .vale-bottom-stats > div {
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  .vale-bottom-stats > div > span:first-child {
+    order: 1;
+    font-size: 0;
+    color: rgba(255, 233, 184, 0.82);
+  }
+  .vale-bottom-stats > div:first-child > span:first-child::after {
+    content: "ATQ";
+    font-size: 10px;
+  }
+  .vale-bottom-stats > div:last-child > span:first-child::after {
+    content: "DEF";
+    font-size: 10px;
+  }
+  .vale-bottom-stats > div > span:nth-child(2) {
+    order: 2;
+    font-size: 21px;
+  }
+  .vale-bottom-stats > div:first-child > span:nth-child(3) { display: none; }
+  .vale-bottom-stats > div:last-child > span:nth-child(3) {
+    order: 3;
+    font-size: 9px;
+  }
+
+  .vale-bottom-side {
+    grid-row: 1;
+    grid-column: 5;
+    width: auto;
+    min-height: 0;
+    gap: 0.4rem;
+  }
+  .vale-bottom-side > div:first-child {
+    min-height: 1.9rem;
+    padding: 0.25rem 0.55rem;
+  }
+  .vale-bottom-side > div:nth-child(2) {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0.35rem 0.55rem;
+  }
+  .vale-bottom-side > div:last-child { flex: 0 0 3.15rem; }
+  .vale-bottom-side > div:last-child > button {
+    height: auto;
+    min-height: 0;
+  }
+
+  .vale-bottom-bag {
+    grid-row: 1;
+    grid-column: 6;
+    display: flex;
+    width: auto;
+    min-height: 0;
+    flex-direction: column;
+  }
+  .vale-bag-header {
+    height: 1.65rem;
+    margin-bottom: 0.3rem;
+    flex: 0 0 auto;
+  }
+  .vale-bag-grid,
+  .vale-armor-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+  .vale-bag-grid > *,
+  .vale-armor-grid > * {
+    width: auto;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* Correção 2026-12-15 ("Não tá mudando"): a interface da foto só
+   aparecia deitado com tela larga, e em pé nada mudava — Cauã
+   joga em pé no celular e não viu diferença nenhuma. Agora a
+   mesma interface vale em pé também, adaptada em duas faixas
+   na ordem da foto: Herói/Menu/Missões + joystick à esquerda,
+   pergaminho da missão no centro e ATQ/DEF à direita na faixa
+   de cima; ouro/party/atalhos e bag de mão na faixa de baixo.
+   Minimapa ganha a moldura dourada com o nome da área embaixo,
+   igual à foto, e o botão Ação fica translúcido. Só
+   reorganização visual: números, itens e botões são os reais. */
+@media (orientation: portrait) and (max-width: 699px) {
+  .vale-bottom-panel {
+    background: linear-gradient(to bottom, #4b4a47, #383735 58%, #2b2a28);
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+  }
+  .vale-bottom-inner {
+    display: grid;
+    grid-template-columns: 3rem 6.1rem minmax(0, 1fr) 2.95rem;
+    grid-template-rows: auto auto;
+    align-items: stretch;
+    gap: 0.45rem;
+    max-width: none;
+  }
+  .vale-bottom-row { display: contents; }
+
+  .vale-bottom-nav { grid-row: 1; grid-column: 1; gap: 0.3rem; min-height: 0; }
+  .vale-bottom-nav > button {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  .vale-bottom-nav svg { width: 1.35rem; height: 1.35rem; }
+
+  .vale-joystick-wrap {
+    grid-row: 1;
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  .vale-joystick-label { display: none; }
+  .vale-joystick {
+    width: 6rem;
+    height: 6rem;
+    margin-top: 0;
+  }
+
+  .vale-quest-scroll {
+    grid-row: 1;
+    grid-column: 3;
+    min-height: 0;
+    padding: 0.45rem 0.55rem;
+    overflow: hidden;
+  }
+  .vale-quest-scroll > p:nth-child(2) { font-size: 12.5px; line-height: 1.3; }
+
+  .vale-bottom-stats {
+    grid-row: 1;
+    grid-column: 4;
+    width: auto;
+    padding-top: 0;
+    gap: 0.4rem;
+    min-height: 0;
+  }
+  .vale-bottom-stats > div {
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  .vale-bottom-stats > div > span:first-child {
+    order: 1;
+    font-size: 0;
+    color: rgba(255, 233, 184, 0.82);
+  }
+  .vale-bottom-stats > div:first-child > span:first-child::after {
+    content: "ATQ";
+    font-size: 10px;
+  }
+  .vale-bottom-stats > div:last-child > span:first-child::after {
+    content: "DEF";
+    font-size: 10px;
+  }
+  .vale-bottom-stats > div > span:nth-child(2) { order: 2; font-size: 19px; }
+  .vale-bottom-stats > div:first-child > span:nth-child(3) { display: none; }
+  .vale-bottom-stats > div:last-child > span:nth-child(3) {
+    order: 3;
+    font-size: 8.5px;
+  }
+
+  .vale-bottom-side {
+    grid-row: 2;
+    grid-column: 1 / span 2;
+    width: auto;
+    min-height: 0;
+    gap: 0.35rem;
+  }
+  .vale-bottom-side > div:nth-child(2) { flex: 1 1 auto; min-height: 0; }
+  .vale-bottom-side > div:last-child { flex: 0 0 2.6rem; }
+  .vale-bottom-side > div:last-child > button { height: auto; min-height: 0; }
+
+  .vale-bottom-bag {
+    grid-row: 2;
+    grid-column: 3 / span 2;
+    width: auto;
+    min-height: 0;
+  }
+  .vale-bag-header { height: 1.6rem; margin-bottom: 0.25rem; }
+  .vale-bag-grid > *,
+  .vale-armor-grid > * { width: auto; }
+
+  .vale-minimap-frame {
+    border-color: #d9a441;
+    border-radius: 3px;
+    padding-bottom: 1.55rem;
+    background: #050505;
+  }
+  .vale-minimap-label {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: none;
+    border-radius: 0;
+    background: #050505;
+    padding: 0.34rem 0.25rem 0.38rem;
+    text-align: center;
+    font-size: 11px;
+    color: #fff;
+  }
+  .vale-action-button {
+    border-color: rgba(255, 255, 255, 0.62);
+    background: rgba(22, 30, 26, 0.48);
+    color: #fff;
+    backdrop-filter: blur(1px);
+  }
+  .vale-action-button:not(:disabled) { border-color: #ffe9b8; }
+}
+
+/* Detecção real de paisagem (2026-12-15): Cauã girou o iPhone
+   deitado e a interface não mudou — dentro do app, a media
+   query de orientação nem sempre acompanha a rotação. O
+   main.tsx mede a viewport de verdade (largura > altura) a
+   cada resize/rotação e liga a classe vale-paisagem no html;
+   este bloco é a mesma interface deitada, valendo pela classe
+   mesmo se a media query não disparar. Em pé, a adaptação em
+   duas faixas acima continua valendo. */
+html.vale-paisagem .vale-top-hud {
+    left: 0.55rem;
+    top: 0.45rem;
+    width: clamp(13.5rem, 25vw, 19rem);
+  }
+  html.vale-paisagem .vale-top-hud span { font-size: 11px; }
+
+  html.vale-paisagem .vale-minimap { right: 0.55rem; top: 0.45rem; align-items: flex-start; }
+  html.vale-paisagem .vale-minimap-toggle { margin-top: 0.65rem; }
+  html.vale-paisagem .vale-minimap-frame {
+    border-color: #d9a441;
+    border-radius: 3px;
+    padding-bottom: 1.72rem;
+    background: #050505;
+  }
+  html.vale-paisagem .vale-minimap-canvas {
+    width: clamp(7.5rem, 17vw, 11.5rem);
+    height: clamp(7.5rem, 17vw, 11.5rem);
+    max-height: 34vh;
+  }
+  html.vale-paisagem .vale-minimap-label {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    max-width: none;
+    border-radius: 0;
+    background: #050505;
+    padding: 0.38rem 0.25rem 0.42rem;
+    text-align: center;
+    font-size: 12px;
+    color: #fff;
+  }
+
+  html.vale-paisagem .vale-online-pill {
+    left: 0.8rem;
+    bottom: 0.8rem;
+    padding: 0.5rem 0.85rem;
+    font-size: 13px;
+  }
+  html.vale-paisagem .vale-action-button {
+    right: 0.9rem;
+    bottom: 0.9rem;
+    width: clamp(4.6rem, 13vh, 5.9rem);
+    height: clamp(4.6rem, 13vh, 5.9rem);
+  }
+  html.vale-paisagem .vale-action-button {
+    border-color: rgba(255, 255, 255, 0.62);
+    background: rgba(22, 30, 26, 0.48);
+    color: #fff;
+    backdrop-filter: blur(1px);
+  }
+  html.vale-paisagem .vale-action-button:not(:disabled) { border-color: #ffe9b8; }
+
+  html.vale-paisagem .vale-bottom-panel {
+    padding-left: 0.55rem;
+    padding-right: 0.55rem;
+    padding-top: 0.45rem;
+    background: linear-gradient(to bottom, #4b4a47, #383735 58%, #2b2a28);
+  }
+  html.vale-paisagem .vale-bottom-inner {
+    display: grid;
+    grid-template-columns:
+      3.45rem
+      clamp(6.2rem, 10.5vw, 7.7rem)
+      minmax(10rem, 1fr)
+      3.65rem
+      clamp(9.6rem, 15vw, 13.2rem)
+      clamp(10.2rem, 16vw, 13.8rem);
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 0.55rem;
+    max-width: none;
+    height: clamp(7.4rem, 27vh, 11.4rem);
+    padding-bottom: 0.15rem;
+  }
+  html.vale-paisagem .vale-bottom-row { display: contents; }
+
+  html.vale-paisagem .vale-bottom-nav { grid-row: 1; grid-column: 1; gap: 0.35rem; min-height: 0; }
+  html.vale-paisagem .vale-bottom-nav > button {
+    width: 100%;
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  html.vale-paisagem .vale-bottom-nav svg { width: 1.55rem; height: 1.55rem; }
+  html.vale-paisagem .vale-bottom-nav span { font-size: 9px; }
+
+  html.vale-paisagem .vale-joystick-wrap {
+    grid-row: 1;
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+  }
+  html.vale-paisagem .vale-joystick-label { display: none; }
+  html.vale-paisagem .vale-joystick {
+    width: clamp(6.1rem, 21vh, 7.55rem);
+    height: clamp(6.1rem, 21vh, 7.55rem);
+    margin-top: 0;
+  }
+
+  html.vale-paisagem .vale-quest-scroll {
+    grid-row: 1;
+    grid-column: 3;
+    min-height: 0;
+    padding: 0.55rem 1rem;
+    overflow: hidden;
+  }
+  html.vale-paisagem .vale-quest-scroll > p:first-child { font-size: 12px; }
+  html.vale-paisagem .vale-quest-scroll > p:nth-child(2) {
+    font-size: clamp(14px, 2.15vh, 19px);
+    line-height: 1.28;
+  }
+  html.vale-paisagem .vale-quest-scroll > p:last-child { font-size: 11px; }
+
+  html.vale-paisagem .vale-bottom-stats {
+    grid-row: 1;
+    grid-column: 4;
+    width: auto;
+    padding-top: 0;
+    gap: 0.45rem;
+    min-height: 0;
+  }
+  html.vale-paisagem .vale-bottom-stats > div {
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  html.vale-paisagem .vale-bottom-stats > div > span:first-child {
+    order: 1;
+    font-size: 0;
+    color: rgba(255, 233, 184, 0.82);
+  }
+  html.vale-paisagem .vale-bottom-stats > div:first-child > span:first-child::after {
+    content: "ATQ";
+    font-size: 10px;
+  }
+  html.vale-paisagem .vale-bottom-stats > div:last-child > span:first-child::after {
+    content: "DEF";
+    font-size: 10px;
+  }
+  html.vale-paisagem .vale-bottom-stats > div > span:nth-child(2) {
+    order: 2;
+    font-size: 21px;
+  }
+  html.vale-paisagem .vale-bottom-stats > div:first-child > span:nth-child(3) { display: none; }
+  html.vale-paisagem .vale-bottom-stats > div:last-child > span:nth-child(3) {
+    order: 3;
+    font-size: 9px;
+  }
+
+  html.vale-paisagem .vale-bottom-side {
+    grid-row: 1;
+    grid-column: 5;
+    width: auto;
+    min-height: 0;
+    gap: 0.4rem;
+  }
+  html.vale-paisagem .vale-bottom-side > div:first-child {
+    min-height: 1.9rem;
+    padding: 0.25rem 0.55rem;
+  }
+  html.vale-paisagem .vale-bottom-side > div:nth-child(2) {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0.35rem 0.55rem;
+  }
+  html.vale-paisagem .vale-bottom-side > div:last-child { flex: 0 0 3.15rem; }
+  html.vale-paisagem .vale-bottom-side > div:last-child > button {
+    height: auto;
+    min-height: 0;
+  }
+
+  html.vale-paisagem .vale-bottom-bag {
+    grid-row: 1;
+    grid-column: 6;
+    display: flex;
+    width: auto;
+    min-height: 0;
+    flex-direction: column;
+  }
+  html.vale-paisagem .vale-bag-header {
+    height: 1.65rem;
+    margin-bottom: 0.3rem;
+    flex: 0 0 auto;
+  }
+  html.vale-paisagem .vale-bag-grid,
+  html.vale-paisagem .vale-armor-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+  }
+  html.vale-paisagem .vale-bag-grid > *,
+  html.vale-paisagem .vale-armor-grid > * {
+    width: auto;
+    height: auto;
+    min-height: 0;
+  }
+
+/* Rotação própria (2026-12-15): Cauã gira o iPhone e quer o
+   jogo girando junto, mas dentro do app a viewport fica em pé
+   com o aparelho deitado. O rotacao.ts percebe o aparelho
+   deitado (sistema ou sensor) e liga vale-girado + vale-paisagem
+   no html, com --vale-vw/--vale-vh (medidas da viewport em pé)
+   e --vale-rotacao (±90deg). O palco então troca largura por
+   altura e gira inteiro: mapa, HUD, minimapa, painel inferior
+   e botões deitam juntos, na interface da foto. Os toques
+   acompanham (botão pelo hit-test do navegador; mapa e
+   joystick convertendo a coordenada no App). Em pé, o palco é
+   um bloco comum e nada muda. */
+.vale-palco { width: 100%; }
+html.vale-girado, html.vale-girado body { overflow: hidden; }
+html.vale-girado .vale-palco {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: var(--vale-vh, 100dvh);
+  height: var(--vale-vw, 100dvw);
+  transform: translate(-50%, -50%) rotate(var(--vale-rotacao, 90deg));
+  transform-origin: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #1d1408;
+  transition: transform 0.32s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  html.vale-girado .vale-palco { transition: none; }
+}
+/* Alturas de tela cheia miram a viewport em pé (dvh = lado
+   comprido): girado, a altura do jogo é o lado curto, que é
+   a altura do palco — então tela cheia vira 100% do palco e
+   teto de janela vira 100% também, sem cortar botão. */
+html.vale-girado .vale-palco [data-hatch-one-screen] {
+  height: 100% !important;
+}
+html.vale-girado .vale-palco .h-dvh { height: 100% !important; }
+html.vale-girado .vale-palco .min-h-dvh { min-height: 100% !important; }
+html.vale-girado .vale-palco [class*="max-h-["] {
+  max-height: 100% !important;
+}
+html.vale-girado .vale-palco [class*=" h-[min("] {
+  height: 100% !important;
+  max-height: 100% !important;
+}
+/* Safe-area é do aparelho em pé (notch em cima, barra embaixo):
+   girado, isso vira lateral do jogo e o palco já ocupa só a
+   área que o app entregou — padding de safe-area só comeria
+   altura do painel inferior. */
+html.vale-girado .vale-palco .pb-safe { padding-bottom: 0.35rem; }
+html.vale-girado .vale-palco .pt-safe { padding-top: 0.35rem; }
+/* A interface deitada foi dimensionada para viewport deitada
+   de verdade (vw = lado comprido, vh = lado curto). Girado por
+   conta própria é o contrário: vw é o lado curto (altura do
+   jogo) e a largura do jogo é a altura da viewport em pé, um
+   pouco menor que a tela deitada inteira por causa do app.
+   Estes ajustes trocam vh por vw onde a medida é de altura e
+   deixam a faixa inferior fluir em frações, para caber sem
+   estourar a largura do palco. */
+html.vale-girado .vale-top-hud { width: min(15rem, 62vw); }
+html.vale-girado .vale-minimap-canvas {
+  width: clamp(6.2rem, 29vw, 8.2rem);
+  height: clamp(6.2rem, 29vw, 8.2rem);
+  max-height: none;
+}
+html.vale-girado .vale-action-button {
+  width: clamp(4rem, 19vw, 5.2rem);
+  height: clamp(4rem, 19vw, 5.2rem);
+}
+html.vale-girado .vale-bottom-inner {
+  grid-template-columns:
+    3.2rem
+    minmax(5.4rem, 0.85fr)
+    minmax(0, 1.55fr)
+    3.4rem
+    minmax(7.2rem, 1.05fr)
+    minmax(7.8rem, 1.15fr);
+  gap: 0.45rem;
+  height: clamp(6.8rem, 31vw, 9.5rem);
+}
+html.vale-girado .vale-joystick {
+  width: clamp(5.6rem, 26vw, 7rem);
+  height: clamp(5.6rem, 26vw, 7rem);
+}
+html.vale-girado .vale-quest-scroll > p:nth-child(2) {
+  font-size: clamp(13px, 4.2vw, 17px);
+}

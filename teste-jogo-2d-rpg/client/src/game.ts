@@ -64,6 +64,26 @@ type TrailAddedObject, type TrailAreaId, type TrailCatalogKind,
    criado para testar o sistema de layers na Região Oeste sem
    usar arte de outro jogo. */
 import { drawFantasmaOeste } from "./fantasma-oeste";
+/* Vampiros do Oeste: folhas originais do ZIP de Cauã
+   (vampiro-oeste.ts), os três do pack nas quatro direções. */
+import { drawVampiroOeste } from "./vampiro-oeste";
+/* Monstros revisados do ZIP de Cauã (2026-12-15, só teste):
+   uma pose por monstro, convertidas para quadros 64x64
+   (arte encaixada sem distorcer, sola em y≈56,7) nos
+   monstros correspondentes — slime,
+   lobo, goblin e esqueleto trocam de arte onde já existiam
+   (inclusive as variantes do Mamaco; o Slime Azul é o mesmo
+   slime com a cor virada para azul) e assassino/orc, que
+   não existiam, entram como monstros novos nos Campos
+   Dourados. Morcego, aranha, javali, golems, Guardião,
+   Fantasma e os mobs especiais da masmorra seguem como
+   estavam. */
+import monstroSlimeUrl from "./assets/revisado-monstro_01_slime.png";
+import monstroLoboUrl from "./assets/revisado-monstro_02_lobo.png";
+import monstroAssassinoUrl from "./assets/revisado-monstro_03_assassino.png";
+import monstroGoblinUrl from "./assets/revisado-monstro_04_goblin.png";
+import monstroEsqueletoUrl from "./assets/revisado-monstro_05_esqueleto.png";
+import monstroOrcUrl from "./assets/revisado-monstro_06_orc.png";
 
 export type AreaId = "vila" | "oeste" | "aldeia" | "campos" | "vilarejo" | "calabouco" | "floresta-paz" | "floresta" | "caverna" | "taverna" | "mamaco" | "masmorra" | "masmorra2" | "masmorra3";
 
@@ -92,6 +112,35 @@ export type Gender = "masculino" | "feminino";
    cima, baixo, esquerda e direita — sem diagonal. */
 export type Dir = "down" | "up" | "left" | "right";
 
+/* Fase do andar amarrada na distância realmente percorrida:
+   1 unidade = 1 pose de um ciclo de 4 poses (contato ->
+   passagem -> outro contato -> passagem), ou seja, o ciclo
+   inteiro fecha a cada 64px andados no mapa. Quem desenha
+   recebe a fase acumulada dos pixels que a entidade de fato
+   deslizou (nunca de um relógio solto) e converte para o
+   quadro da folha dele com walkCycleIndex, tenha a folha 3,
+   4, 5, 7, 8 ou 13 quadros: todos fecham o ciclo na mesma
+   distância, então o pé não patina nem arrasta em nenhum
+   traje, direção ou velocidade. Sem fase (prévia/batalha),
+   cada traje segue no ritmo de relógio de sempre. */
+export const WALK_CYCLE_POSES = 4;
+export function walkCycleIndex(walkPhase: number, frameCount: number): number {
+  if (frameCount <= 0) return 0;
+  const cycle = ((walkPhase / WALK_CYCLE_POSES) % 1 + 1) % 1;
+  return Math.min(frameCount - 1, Math.floor(cycle * frameCount));
+}
+
+/** Trajes do 64x64 Hero Pack que Cauã mandou em 2026-12-15
+    (só teste): 16 heróis, uma pose de frente 64x64 cada, sem
+    quadros de andar/ataque no ZIP — ver hero-pack.ts. São
+    trajes opcionais da lista do Status: o Cavaleiro continua
+    o principal/padrão e ninguém nasce nem migra para eles. */
+export type HeroPackStyle =
+  | "hero-assassino" | "hero-barbaro" | "hero-ciborgue" | "hero-elfo"
+  | "hero-cacador" | "hero-cavaleiro-aco" | "hero-monge" | "hero-mosqueteiro"
+  | "hero-paladino" | "hero-pirata" | "hero-clerigo" | "hero-ceifador"
+  | "hero-samurai" | "hero-valquiria" | "hero-viking" | "hero-mago-anciao";
+
 export interface Appearance {
   gender: Gender;
   hair: string;
@@ -105,7 +154,7 @@ export interface Appearance {
       criador), "sombrio", "prateado", "coelho" e "dourado"
       (recortes das folhas), "ninja" (laranja, corre) ou
       "casaco" (branco) */
-  style?: "padrao" | "principal" | "base" | "ninja" | "casaco" | "dourado" | "coelho" | "prateado" | "criador" | "sombrio" | "cavaleiro" | "capa-vermelha" | "preto" | "capa-azul";
+  style?: "padrao" | "principal" | "base" | "ninja" | "casaco" | "dourado" | "coelho" | "prateado" | "criador" | "sombrio" | "cavaleiro" | "capa-vermelha" | "preto" | "capa-azul" | "cavaleiro-preto" | "leon" | "abobora" | "musculoso" | "gato" | "principal-lpc" | HeroPackStyle;
 }
 
 /** Traje Ninja Laranja: cabelo loiro espetado, bandana azul-marinho com
@@ -227,9 +276,9 @@ export const principalLook = (gender: Gender) => ({
   gender,
 });
 
-/** Cavaleiro (o que Cauã testou da internet): sprite grátis
-    "Free Knight" (ver client/src/cavaleiro.ts) — parado e
-    andando nas 4 direções retas, ataque de lado. Ele é o
+/** Cavaleiro das sprites revisadas do ZIP de Cauã (ver
+    client/src/cavaleiro.ts) — parado e andando nas 4
+    direções retas, ataque de frente e de lado. Ele é o
     personagem principal/padrão: personagem novo nasce com
     ele e save antigo migrou para ele. Na troca de traje do
     Status fica disponível também o Guerreiro da Capa Azul
@@ -292,6 +341,167 @@ export const CAPA_AZUL_LOOK = {
   style: "capa-azul" as const,
 };
 
+/** Cavaleiro Preto: o nosso Guerreiro de Preto (cabelo
+    espetado, roupa e capa pretas, escudo e espada) nas
+    duas folhas de protótipo que Cauã aprovou para testar
+    em 2026-12-15 (ver client/src/cavaleiro-preto.ts) —
+    parado e passo nas 4 direções retas, ataque de frente/
+    lado/cima, habilidade de espada erguida, dano, caindo
+    e morte são os recortes das folhas, sem redesenho e
+    sem as linhas de correr. Traje opcional da lista do
+    Status, só na versão de teste por enquanto: o
+    Cavaleiro continua o principal/padrão e ninguém nasce
+    nem migra para o Cavaleiro Preto; só veste quem
+    escolher na troca de traje, e a escolha fica salva.
+    Só anda, sem correr; arma/armadura equipadas não
+    mudam a imagem dele. */
+export const CAVALEIRO_PRETO_LOOK = {
+  gender: "masculino" as Gender,
+  hair: "#1c1c22",
+  outfit: "#23232b",
+  style: "cavaleiro-preto" as const,
+};
+
+/** Leon: sprite top-down de jaqueta marrom caminhando nas
+    4 direções (8 quadros por direção) da folha que Cauã
+    gerou e pediu para colocar no jogo para testar em
+    2026-12-15 (ver client/src/leon.ts) — recortes da folha
+    em células transparentes de 64x64, sem redesenho.
+    Traje opcional da lista do Status, só na versão de
+    teste por enquanto: o Cavaleiro continua o principal/
+    padrão e ninguém nasce nem migra para o Leon; só veste
+    quem escolher na troca de traje, e a escolha fica
+    salva. Só anda, sem correr; arma/armadura equipadas
+    não mudam a imagem dele. */
+export const LEON_LOOK = {
+  gender: "masculino" as Gender,
+  hair: "#c98a2d",
+  outfit: "#7a4a21",
+  style: "leon" as const,
+};
+
+/** Cabeça de Abóbora: personagem LPC de cabeça de abóbora
+    e cardigã azul-céu do ZIP que Cauã mandou em 2026-12-15
+    (ver client/src/abobora.ts) — por enquanto só o básico
+    de movimentação, parado (idle, 2 quadros) e caminhando
+    (walk, 8 quadros) nas 4 direções retas, sem correr. A
+    folha de emote do ZIP ficou guardada preparada, sem
+    opção no menu e sem uso no personagem por enquanto.
+    Traje opcional da lista Herói > Status, só na versão de
+    teste: o Cavaleiro continua o principal/padrão e
+    ninguém nasce nem migra para ele; só veste quem
+    escolher na troca de traje, e a escolha fica salva.
+    Arma/armadura equipadas não mudam a imagem dele. */
+export const ABOBORA_LOOK = {
+  gender: "masculino" as Gender,
+  hair: "#e8761a",
+  outfit: "#8fc7e8",
+  style: "abobora" as const,
+};
+
+/** Musculoso: personagem LPC de corpo musculoso, careca e
+    barba cinza do ZIP que Cauã mandou em 2026-12-15 (ver
+    client/src/musculoso.ts) — só o básico de movimentação,
+    parado (idle, 2 quadros) e caminhando (walk, 8 quadros,
+    machado na mão) nas 4 direções retas, sem correr.
+    Traje opcional da lista Herói > Status, só na versão de
+    teste: o Cavaleiro continua o principal/padrão e
+    ninguém nasce nem migra para ele; só veste quem
+    escolher na troca de traje, e a escolha fica salva.
+    Arma/armadura equipadas não mudam a imagem dele. */
+export const MUSCULOSO_LOOK = {
+  gender: "masculino" as Gender,
+  hair: "#8a8f98",
+  outfit: "#d9a066",
+  style: "musculoso" as const,
+};
+
+/** Orelha de Gato: personagem de pele clara e orelhas de
+    gato laranja da folha de sprites que Cauã mandou em
+    2026-12-15 (ver client/src/gato.ts) — recorte da folha:
+    parado (idle, 2 quadros) e caminhando (walk, 8 quadros)
+    nas 4 direções retas, sem correr, e na luta o corte de
+    katana da folha (6 quadros por direção). Traje opcional da lista Herói > Status, só
+    na versão de teste: o Cavaleiro continua o principal/
+    padrão e ninguém nasce nem migra para ele; só veste
+    quem escolher na troca de traje, e a escolha fica
+    salva. Arma/armadura equipadas não mudam a imagem
+    dele. */
+export const GATO_LOOK = {
+  gender: "masculino" as Gender,
+  hair: "#e8761a",
+  outfit: "#f2c9a8",
+  style: "gato" as const,
+};
+
+/** Jogador Principal novo: personagem LPC de cabelo branco,
+    roupa preta e espada prateada na mão do ZIP que Cauã
+    mandou em 2026-12-16 (ver client/src/principal-lpc.ts)
+    — parado (idle, 2 quadros) e caminhando (walk, 8
+    quadros) nas 4 direções retas, sem correr, corte de
+    espada da folha na luta, dano/morte da folha hurt e
+    sentado da folha sit. Ele é o jogador principal/padrão
+    agora, no lugar do Cavaleiro: personagem novo nasce com
+    ele e save antigo com traje retirado da lista migra
+    para ele; na troca de traje do Status só ficam ele, o
+    Cabeça de Abóbora e o Musculoso (e, escondido, o Traje
+    do Criador de quem desbloqueou). Arma/armadura
+    equipadas não mudam a imagem dele. */
+export const PRINCIPAL_LPC_LOOK = {
+  gender: "masculino" as Gender,
+  hair: "#e8e8f0",
+  outfit: "#23232b",
+  style: "principal-lpc" as const,
+};
+
+/** Os 16 trajes do 64x64 Hero Pack (ZIP de Cauã, só teste),
+    na ordem do pack: nome em português, descrição curta da
+    lista do Status e cores de cabelo/roupa que acompanham o
+    traje no save e no online (a imagem é a sprite do pack,
+    sem redesenho — ver hero-pack.ts). O ZIP traz uma pose
+    de frente por herói, sem costas/lado nem quadros de
+    andar/ataque: andando ele balança no ritmo do bloco e
+    atacando avança na direção do golpe, igual ao recurso do
+    Guerreiro de Preto. Arma/armadura equipadas não mudam a
+    imagem (só os números), igual aos outros trajes. */
+export interface HeroPackOutfit {
+  style: HeroPackStyle;
+  name: string;
+  sub: string;
+  hair: string;
+  outfit: string;
+}
+export const HERO_PACK_OUTFITS: HeroPackOutfit[] = [
+  { style: "hero-assassino", name: "Assassino", sub: "Traje opcional do pack: capuz escuro e adagas", hair: "#2b2b33", outfit: "#3a3f4a" },
+  { style: "hero-barbaro", name: "Bárbaro", sub: "Traje opcional do pack: barba ruiva e machado de guerra", hair: "#6b3a1a", outfit: "#8a5a2b" },
+  { style: "hero-ciborgue", name: "Ciborgue", sub: "Traje opcional do pack: armadura futurista e rifle", hair: "#1c1c22", outfit: "#148f8f" },
+  { style: "hero-elfo", name: "Elfo", sub: "Traje opcional do pack: manto verde e arco", hair: "#c98a2d", outfit: "#2ea86a" },
+  { style: "hero-cacador", name: "Caçador", sub: "Traje opcional do pack: besta e roupa de couro", hair: "#6b3a1a", outfit: "#8a5a2b" },
+  { style: "hero-cavaleiro-aco", name: "Cavaleiro de Aço", sub: "Traje opcional do pack: armadura prateada e espada", hair: "#c7d2e0", outfit: "#7d8aa0" },
+  { style: "hero-monge", name: "Monge", sub: "Traje opcional do pack: túnica laranja e bastão", hair: "#e8a06a", outfit: "#e08a1e" },
+  { style: "hero-mosqueteiro", name: "Mosqueteiro", sub: "Traje opcional do pack: mosquete e colete", hair: "#6b3a1a", outfit: "#7a4a21" },
+  { style: "hero-paladino", name: "Paladino", sub: "Traje opcional do pack: armadura dourada e martelo", hair: "#f2d16b", outfit: "#e8e3d5" },
+  { style: "hero-pirata", name: "Pirata", sub: "Traje opcional do pack: chapéu, casaco e sabre", hair: "#3a2410", outfit: "#2456c8" },
+  { style: "hero-clerigo", name: "Clérigo", sub: "Traje opcional do pack: manto branco e maça", hair: "#e8e8f0", outfit: "#f7f3e8" },
+  { style: "hero-ceifador", name: "Ceifador", sub: "Traje opcional do pack: armadura sombria e foice", hair: "#241f33", outfit: "#3a2a4a" },
+  { style: "hero-samurai", name: "Samurai", sub: "Traje opcional do pack: armadura vermelha e katana", hair: "#b03a2e", outfit: "#a4133c" },
+  { style: "hero-valquiria", name: "Valquíria", sub: "Traje opcional do pack: elmo alado, lança e escudo", hair: "#f2d16b", outfit: "#c7d2e0" },
+  { style: "hero-viking", name: "Viking", sub: "Traje opcional do pack: elmo de chifres e machado", hair: "#c98a2d", outfit: "#8a5a2b" },
+  { style: "hero-mago-anciao", name: "Mago Ancião", sub: "Traje opcional do pack: manto roxo e cajado", hair: "#e8e8f0", outfit: "#7d3fd1" },
+];
+export const heroPackOutfit = (style: unknown): HeroPackOutfit | undefined =>
+  HERO_PACK_OUTFITS.find((o) => o.style === style);
+export const isHeroPackStyle = (style: unknown): style is HeroPackStyle =>
+  heroPackOutfit(style) !== undefined;
+/** Visual salvo de um traje do pack (sexo do personagem é
+    preservado por quem veste, igual aos outros trajes). */
+export const heroPackLook = (style: unknown) => {
+  const o = heroPackOutfit(style);
+  return o
+    ? { gender: "masculino" as Gender, hair: o.hair, outfit: o.outfit, style: o.style }
+    : undefined;
+};
+
 /** Personagem base: liberado no começo do jogo (pedido de
     Cauã). O jogador escolhe o sexo na criação — masculino ou
     feminino, os dois só de cueca/calcinha, recortados da folha
@@ -307,9 +517,10 @@ export const baseLook = (gender: Gender) => ({
   style: "base" as const,
 });
 
-/** Herói novo começa como Cavaleiro, o personagem
-    principal/padrão (a Capa Azul é só traje opcional). */
-export const HERO_LOOK = CAVALEIRO_LOOK;
+/** Herói novo começa como o Jogador Principal novo, o
+    personagem principal/padrão (Cabeça de Abóbora e
+    Musculoso são só trajes opcionais do Status). */
+export const HERO_LOOK = PRINCIPAL_LPC_LOOK;
 
 export const MAP_W = 1600;
 export const MAP_H = 1120;
@@ -1429,6 +1640,7 @@ export const TRAIL_CATALOG: { kind: TrailCatalogKind; label: string }[] = [
   { kind: "goblin", label: "Goblin" },
   { kind: "esqueleto", label: "Esqueleto" },
   { kind: "fantasma", label: "Fantasma da Trilha" },
+  { kind: "vampiro", label: "Vampiro do Oeste" },
 ];
 export const trailCatalogLabel = (kind: TrailCatalogKind): string =>
   TRAIL_CATALOG.find((c) => c.kind === kind)?.label ?? "Objeto";
@@ -1554,7 +1766,8 @@ export function trailEditableScenery(area: TrailAreaId): TrailEditable[] {
   if (chest) push(trailChestId(area), "bau", "Baú do tesouro", chest.x, chest.y, 40, 56);
   for (const a of addedTrailObjects(area)) {
     if (a.kind === "galinha" || a.kind === "slime" || a.kind === "lobo"
-      || a.kind === "goblin" || a.kind === "esqueleto" || a.kind === "fantasma") continue; // entidade, pelo App
+      || a.kind === "goblin" || a.kind === "esqueleto" || a.kind === "fantasma"
+      || a.kind === "vampiro") continue; // entidade, pelo App
     const prop = trailCatalogProp(a.kind, area, a.x, a.y);
     const hitR = a.kind === "casa" ? 130 : prop ? Math.max(26, prop.w / 2)
       : a.kind === "arvore" ? 46 : a.kind === "cerca" ? 36 : 30;
@@ -2237,7 +2450,18 @@ export type MonsterType =
      nas quatro direções, para testar o sistema de layers na
      Região Oeste. Arte desenhada do zero para o Vale — nenhum
      JPG de outro jogo entra aqui. */
-  | "fantasma-oeste";
+  | "fantasma-oeste"
+  /* Assassino e Orc das sprites revisadas do ZIP: monstros
+     novos dos Campos Dourados, depois do esqueleto na
+     progressão da área final da trilha */
+  | "assassino" | "orc"
+  /* Vampiros do Oeste: os três do ZIP que Cauã mandou
+     (free-vampire-4-direction-pixel-character-sprite-pack,
+     folhas originais em vampiro-oeste.ts: idle/andar/ataque
+     com magia de sangue/dano/morte nas quatro direções) —
+     capa verde, capa azul e capa vermelha, um de cada na
+     Região Oeste */
+  | "vampiro-verde" | "vampiro-azul" | "vampiro-vermelho";
 
 /* Balanceamento de XP (pedido de Cauã: estava upando rápido
    demais): slime/lobo iniciais valem bem menos e os demais mobs
@@ -2304,6 +2528,18 @@ export const MONSTERS: Record<MonsterType, { name: string; hp: number; atk: numb
      flutua, persegue e ataca com as garras; drop comum de
      equipamento pela tabela de monstro comum. */
   "fantasma-oeste": { name: "Fantasma da Trilha", hp: 64, atk: 12, xp: 28, gold: 26 },
+  /* Assassino e Orc (sprites revisadas): degrau acima do
+     Esqueleto de Cristal dos Campos, abaixo dos monstros do
+     Mamaco — dano comum, sem crítico fixo */
+  assassino: { name: "Assassino", hp: 92, atk: 17, xp: 48, gold: 55 },
+  orc: { name: "Orc Brutamontes", hp: 150, atk: 20, xp: 75, gold: 80 },
+  /* Vampiros do Oeste: degrau acima do Fantasma da Trilha e
+     do Esqueleto, perto do Assassino dos Campos — a magia de
+     sangue bate forte, mas sem crítico fixo; drop pela tabela
+     forte (App.tsx), respawn de 15s como os outros do Oeste */
+  "vampiro-verde": { name: "Vampiro de Capa Verde", hp: 88, atk: 16, xp: 44, gold: 52 },
+  "vampiro-azul": { name: "Vampiro de Capa Azul", hp: 88, atk: 16, xp: 44, gold: 52 },
+  "vampiro-vermelho": { name: "Vampiro de Capa Vermelha", hp: 88, atk: 16, xp: 44, gold: 52 },
 };
 
 export interface MonsterSpawn { type: MonsterType; area: AreaId; x: number; y: number }
@@ -2488,6 +2724,32 @@ export const SPAWNS: MonsterSpawn[] = [
   { type: "fantasma-oeste", area: "oeste", x: 1240, y: 385 },
   { type: "fantasma-oeste", area: "oeste", x: 735, y: 860 },
   { type: "fantasma-oeste", area: "oeste", x: 350, y: 285 },
+  /* Assassino e Orc das sprites revisadas, nos Campos
+     Dourados: assassinos rondando o leste e o sul, orcs
+     guardando o norte e o sudoeste, longe do Sábio Lino
+     (1180,700) e sem bloquear o baú final. No FIM da lista,
+     igual ao Fantasma, para o editor da trilha não deslocar
+     o índice dos mobs antigos. */
+  { type: "assassino", area: "campos", x: 1240, y: 560 },
+  { type: "assassino", area: "campos", x: 520, y: 860 },
+  { type: "orc", area: "campos", x: 1120, y: 180 },
+  { type: "orc", area: "campos", x: 240, y: 820 },
+  /* Vampiros do Oeste (ZIP de Cauã): um de cada capa, em
+     centros de bloco livres — o de capa verde a nordeste,
+     perto da entrada (dá para ver logo ao chegar, sem
+     bloquear a trilha nem o acampamento do Ravi), o de capa
+     azul na ramificação norte e o de capa vermelha nos
+     campos do sul. Longe de árvore/pedra/prop/baú e dos
+     outros mobs, sem juntar monte no jogador. No FIM da
+     lista, igual ao Fantasma, para o editor da trilha não
+     deslocar o índice dos mobs antigos. Mesmo com as áreas
+     limpas (só o chão) eles aparecem, para o teste ser
+     visível sem restaurar o mapa — apagar/mover pelo editor
+     continua valendo (App.tsx/trail-editor.ts), e o catálogo
+     do editor adiciona mais vampiros onde Cauã quiser. */
+  { type: "vampiro-verde", area: "oeste", x: 1136, y: 368 },
+  { type: "vampiro-azul", area: "oeste", x: 624, y: 240 },
+  { type: "vampiro-vermelho", area: "oeste", x: 496, y: 816 },
 ];
 
 // ---------- desenho pixel art ----------
@@ -3101,9 +3363,107 @@ function drawLoboCinza(
   }
 }
 
+
+/* ---------- Monstros revisados do ZIP ---------- */
+/* Uma pose por monstro: altura do corpo no quadro 64x64 (refH) e
+   altura alvo em unidades u do drawMonster (u~2,9 no mapa,
+   herói com ~46px): slime baixinho, lobo comprido de lado,
+   goblin/esqueleto/assassino perto da altura do herói e o
+   orc grandão acima dele. Andando balança nos pés, atacando
+   avança na direção do golpe, apanhando clareia e achata;
+   nenhuma pose é redesenhada. */
+const REVISADO_MONSTRO: Partial<Record<MonsterType, {
+  url: string; refH: number; targetU: number; hue?: number;
+}>> = {
+  slime: { url: monstroSlimeUrl, refH: 27.57, targetU: 11.5 },
+  "slime-paz": { url: monstroSlimeUrl, refH: 27.57, targetU: 11.5 },
+  "slime-verde": { url: monstroSlimeUrl, refH: 27.57, targetU: 11.5 },
+  "slime-azul": { url: monstroSlimeUrl, refH: 27.57, targetU: 11.5, hue: 105 },
+  lobo: { url: monstroLoboUrl, refH: 33.72, targetU: 13.5 },
+  "lobo-mamaco": { url: monstroLoboUrl, refH: 33.72, targetU: 13.5 },
+  assassino: { url: monstroAssassinoUrl, refH: 42.83, targetU: 16 },
+  goblin: { url: monstroGoblinUrl, refH: 39.38, targetU: 15.5 },
+  "goblin-guerreiro": { url: monstroGoblinUrl, refH: 39.38, targetU: 15.5 },
+  esqueleto: { url: monstroEsqueletoUrl, refH: 41.6, targetU: 16 },
+  "esqueleto-mamaco": { url: monstroEsqueletoUrl, refH: 41.6, targetU: 16 },
+  orc: { url: monstroOrcUrl, refH: 46.03, targetU: 19 },
+};
+const revisadoMonstroImages = new Map<string, HTMLImageElement>();
+function revisadoMonstroImage(url: string): HTMLImageElement {
+  let img = revisadoMonstroImages.get(url);
+  if (!img) {
+    img = new Image();
+    img.src = url;
+    revisadoMonstroImages.set(url, img);
+  }
+  return img;
+}
+
+function drawMonstroRevisado(
+  ctx: Ctx, cx: number, feetY: number, u: number,
+  type: MonsterType, frame: number, dir: Dir, pose: MonsterPose, moving: boolean,
+) {
+  const art = REVISADO_MONSTRO[type];
+  if (!art) return;
+  let scale = (u * art.targetU) / art.refH;
+  scale = Math.min(scale, (ctx.canvas.width - 6) / 64, (ctx.canvas.height - 16) / 64);
+  const dw = 64 * scale;
+  /* poses: ataque avança e achata no auge, dano achata e
+     clareia, morte afunda achatando (frame vem 0..8), andando
+     balança nos pés e parado respira leve sem sair do chão */
+  const pulse = Math.abs(Math.sin(frame * 1.7));
+  const lunge = pose === "attack" ? pulse * u * 3.6 : 0;
+  const lx = dir === "left" ? -lunge : dir === "right" ? lunge : 0;
+  const ly = dir === "up" ? -lunge * 0.7 : dir === "down" ? lunge * 0.7 : 0;
+  const squash = pose === "die" ? Math.max(0.35, 1 - Math.max(0, frame) / 8 * 0.65)
+    : pose === "attack" ? 1 - pulse * 0.07
+    : pose === "hurt" ? 0.92
+    : moving ? 1 + Math.sin(frame * 2.8) * 0.02
+    : 1 + Math.sin(frame * 0.9) * 0.012;
+  const lift = moving && pose === "idle"
+    ? Math.abs(Math.sin(frame * 1.4)) * u * 0.8 : 0;
+  const dh = 64 * scale * squash;
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(cx + lx * 0.6, feetY + ly * 0.6 + u * 0.4,
+    Math.max(u * 4.6, dw * 0.3), u * 1.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const img = revisadoMonstroImage(art.url);
+  if (!img.complete || img.naturalWidth === 0) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  const filters: string[] = [];
+  if (art.hue) filters.push(`hue-rotate(${art.hue}deg) saturate(1.25)`);
+  if (pose === "hurt") filters.push("brightness(1.9) saturate(0.35)");
+  if (filters.length) ctx.filter = filters.join(" ");
+  const x = cx + lx - dw / 2;
+  const y = feetY + ly - lift - 56.69 * scale * squash;
+  if (dir === "left") {
+    ctx.translate(cx + lx, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(img, x - (cx + lx), y, dw, dh);
+  } else {
+    ctx.drawImage(img, x, y, dw, dh);
+  }
+  ctx.restore();
+}
+
 export function drawMonster(ctx: Ctx, cx: number, feetY: number, u: number, type: MonsterType, frame: number, dir: Dir, pose: MonsterPose = "idle", moving = true, area?: AreaId) {
+  /* sprites revisadas do ZIP nos monstros correspondentes:
+     slime/lobo/goblin/esqueleto (e variantes) e os novos
+     assassino/orc desenham pela pose nova em toda área */
+  if (REVISADO_MONSTRO[type]) {
+    drawMonstroRevisado(ctx, cx, feetY, u, type, frame, dir, pose, moving);
+    return;
+  }
   if (type === "fantasma-oeste") {
     drawFantasmaOeste(ctx, cx, feetY, u, frame, dir, pose, moving);
+    return;
+  }
+  if (type === "vampiro-verde" || type === "vampiro-azul" || type === "vampiro-vermelho") {
+    drawVampiroOeste(ctx, cx, feetY, u,
+      type === "vampiro-verde" ? 1 : type === "vampiro-azul" ? 2 : 3,
+      frame, dir, pose, moving);
     return;
   }
   if (type === "lobo" && area === "floresta-paz") {

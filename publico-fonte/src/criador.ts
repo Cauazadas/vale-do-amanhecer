@@ -16,7 +16,7 @@
    ferido e morte. */
 
 import atlasCriadorUrl from "./assets/atlas-criador.png";
-import type { Dir } from "./game";
+import { walkCycleIndex, type Dir } from "./game";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -141,6 +141,10 @@ export interface CriadorOpts {
   animProgress?: number;
   /** sem a sombra dos pés (herói sentado na montaria) */
   hideShadow?: boolean;
+  /** fase do andar amarrada na distância realmente percorrida
+      no mapa (1 unidade = 1 pose, ciclo de 4 poses por bloco
+      de 64px); sem ela (prévia/batalha) vale o relógio */
+  walkPhase?: number;
 }
 
 /** Desenha o Traje do Criador com a mesma unidade `u` dos outros
@@ -202,15 +206,22 @@ export function drawCriador(
        corrida da folha de lado; cima/baixo mantém a direção */
     if (run > 0.55 && (dir === "left" || dir === "right")) {
       const group = CRIADOR_GROUPS.corrida;
-      const idx = group[Math.floor(frame * 0.85) % group.length] ?? group[0] ?? 8;
+      const idx = group[opts.walkPhase !== undefined
+        ? walkCycleIndex(opts.walkPhase, group.length)
+        : Math.floor(frame * 0.85) % group.length] ?? group[0] ?? 8;
       drawCriadorFrame(ctx, idx, cx, feetY, scale, 0, dir === "left");
       return;
     }
     const group = WALK_GROUP[dir];
-    const step = Math.floor(frame * (run > 0.55 ? 1.05 : 0.72));
-    const idx = group[step % group.length] ?? group[0] ?? 0;
-    /* balancinho do passo, para o ciclo de poucos quadros andar */
-    const bob = Math.abs(Math.sin(frame * 1.45)) * 1.6 * u;
+    const step = opts.walkPhase !== undefined
+      ? walkCycleIndex(opts.walkPhase, group.length)
+      : Math.floor(frame * (run > 0.55 ? 1.05 : 0.72)) % group.length;
+    const idx = group[step] ?? group[0] ?? 0;
+    /* balancinho do passo na mesma fase dos quadros: sobe no
+       meio da pose e zera na troca, sem pular */
+    const bob = (opts.walkPhase !== undefined
+      ? Math.sin(Math.PI * (opts.walkPhase - Math.floor(opts.walkPhase)))
+      : Math.abs(Math.sin(frame * 1.45))) * 1.6 * u;
     drawCriadorFrame(ctx, idx, cx, feetY, scale, bob, dir === "left");
   } else {
     const idx = IDLE_FRAME[dir];

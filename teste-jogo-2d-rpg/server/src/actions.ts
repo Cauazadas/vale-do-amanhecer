@@ -4,6 +4,11 @@ import * as schema from "./schema";
 import {
 cleanPool, emptyPool, type SharedPool,
 } from "./marriage-pool";
+/* nome é só letra (pedido de Cauã): sem vulgar, sem número
+   e sem caractere especial — conta nova fora da regra é
+   recusada e nome antigo fora da regra aparece como "Herói"
+   para os outros no online */
+import { mensagemNome, nomeSeguro, problemaNome } from "./nomes";
 
 const changeRequestShape = z.object({
   id: z.number(),
@@ -204,6 +209,13 @@ function cleanOnlineText(v: string, max: number): string {
   return v.replace(/[<>\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
 }
 
+/* nome que os outros veem no online: limpo e, se estiver
+   fora da regra (vulgar, número ou caractere especial de
+   personagem antigo), vira "Herói" sem apagar o save */
+function cleanOnlineName(v: string): string {
+  return nomeSeguro(cleanOnlineText(v, 24));
+}
+
 /* ---------- casamento entre jogadores online (teste) ----------
    Pedido e aceite pelo Chat Global; casando, SÓ o gold dos
    dois vira um saldo único sincronizado no servidor (soma o
@@ -391,7 +403,7 @@ async function marriageStateFor(
     marriage = {
       id: row.id,
       status: row.status,
-      partnerName: sideA ? row.nameB : row.nameA,
+      partnerName: nomeSeguro(sideA ? row.nameB : row.nameA),
       partnerId: sideA ? row.playerB : row.playerA,
       since: row.createdAt,
       version: row.version,
@@ -424,14 +436,14 @@ async function marriageStateFor(
     marriage,
     incomingProposal: incoming
       ? {
-          id: incoming.id, fromName: incoming.fromName,
+          id: incoming.id, fromName: nomeSeguro(incoming.fromName),
           fromId: incoming.fromPlayer, toId: incoming.toPlayer,
           expiresAt: incoming.expiresAt,
         }
       : null,
     outgoingProposal: outgoing
       ? {
-          id: outgoing.id, fromName: outgoing.fromName,
+          id: outgoing.id, fromName: nomeSeguro(outgoing.fromName),
           fromId: outgoing.fromPlayer, toId: outgoing.toPlayer,
           expiresAt: outgoing.expiresAt,
         }
@@ -536,12 +548,12 @@ async function friendStateFor(
       playerId: otherId,
       /* online: nome/nível/área de agora; offline: o nome de
          quando a amizade foi aceita */
-      name: presence?.name ?? (sideA ? r.nameB : r.nameA),
+      name: nomeSeguro(presence?.name ?? (sideA ? r.nameB : r.nameA)),
       online: !!presence,
       level: presence?.level ?? null,
       area: presence?.area ?? null,
       vocation: presence?.vocation ?? null,
-      spouseName: presence?.spouseName ?? "",
+      spouseName: nomeSeguro(presence?.spouseName ?? "", ""),
     };
   }).sort((a, b) =>
     Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
@@ -558,8 +570,8 @@ async function friendStateFor(
     .orderBy(desc(schema.friendRequests.createdAt))
     .limit(20);
   const toShape = (r: typeof requests[number]) => ({
-    id: r.id, fromName: r.fromName, fromId: r.fromPlayer,
-    toName: r.toName, toId: r.toPlayer, expiresAt: r.expiresAt,
+    id: r.id, fromName: nomeSeguro(r.fromName), fromId: r.fromPlayer,
+    toName: nomeSeguro(r.toName), toId: r.toPlayer, expiresAt: r.expiresAt,
   });
   return {
     ok: true,
@@ -739,9 +751,13 @@ export const Actions = {
     }),
     response: accountShape,
     async handler(ctx, args): Promise<AccountResult> {
-      const username = args.username.trim();
-      if (!/^[A-Za-z0-9_.-]{3,20}$/.test(username)) {
-        return accountFail("Usuário precisa ter de 3 a 20 letras, números, ponto, traço ou underline, sem espaço.");
+      const username = args.username.normalize("NFC").trim();
+      const problema = problemaNome(username, { espaco: false });
+      if (problema) {
+        return accountFail(mensagemNome(problema, "usuario"));
+      }
+      if (!/^\p{L}{3,20}$/u.test(username)) {
+        return accountFail("Usuário precisa ter de 3 a 20 letras, sem espaço.");
       }
       if (args.password.length < 8) {
         return accountFail("Senha precisa ter pelo menos 8 caracteres.");
@@ -792,7 +808,9 @@ export const Actions = {
     response: accountShape,
     async handler(ctx, args): Promise<AccountResult> {
       const db = ctx.db<typeof schema>();
-      const usernameKey = args.username.trim().toLowerCase();
+      /* entrar continua aceitando usuário antigo com número
+         ou símbolo: a regra de só letras é para conta nova */
+      const usernameKey = args.username.normalize("NFC").trim().toLowerCase();
       const rows = await db
         .select()
         .from(schema.accounts)
@@ -943,7 +961,7 @@ export const Actions = {
       if (args.write) {
         const row = {
           playerId: selfId,
-          name: cleanOnlineText(args.name, 24) || "Herói",
+          name: cleanOnlineName(args.name),
           level: args.level,
           area: args.area,
           x: Math.round(args.x),
@@ -962,7 +980,7 @@ export const Actions = {
           hp: args.hp,
           maxHp: args.maxHp,
           bagSlots: args.bagSlots ?? 0,
-          spouseName: cleanOnlineText(args.spouseName ?? "", 24),
+          spouseName: nomeSeguro(cleanOnlineText(args.spouseName ?? "", 24), ""),
           updatedAt: now,
         };
         await db
@@ -992,13 +1010,13 @@ export const Actions = {
           }
         } catch { /* equipamento ilegível vira vazio */ }
         return {
-          id: r.playerId, name: r.name, level: r.level, area: r.area,
+          id: r.playerId, name: nomeSeguro(r.name), level: r.level, area: r.area,
           x: r.x, y: r.y, dir: r.dir, moving: r.moving === 1, run: r.run,
           gender: r.gender, hair: r.hair, outfit: r.outfit,
           vocation: r.vocation, style: r.style, equipped,
           mounted: r.mounted === 1, attacking: r.attacking === 1,
           hp: r.hp, maxHp: r.maxHp, bagSlots: r.bagSlots,
-          spouseName: r.spouseName, at: r.updatedAt,
+          spouseName: nomeSeguro(r.spouseName, ""), at: r.updatedAt,
         };
       });
       const since = args.chatSince > 0 ? args.chatSince : now - CHAT_KEEP_MS;
@@ -1011,7 +1029,7 @@ export const Actions = {
       return {
         ok: true, selfId, now, players,
         messages: msgRows.map((m) => ({
-          id: m.id, playerId: m.playerId, name: m.name,
+          id: m.id, playerId: m.playerId, name: nomeSeguro(m.name),
           level: m.level, area: m.area, text: m.text, at: m.at,
         })),
       };
@@ -1041,7 +1059,7 @@ export const Actions = {
         .values({
           id: args.msgId,
           playerId: await onlinePlayerId(args.token, args.slot),
-          name: cleanOnlineText(args.name, 24) || "Herói",
+          name: cleanOnlineName(args.name),
           level: args.level,
           area: args.area,
           text,
@@ -1116,7 +1134,7 @@ export const Actions = {
       /* casado com NPC não está na tabela de casamentos, mas a
          presença avisa o nome do cônjuge */
       if (presence[0].spouseName) {
-        return marriageFail(`Essa pessoa já é casada com ${presence[0].spouseName}.`);
+        return marriageFail(`Essa pessoa já é casada com ${nomeSeguro(presence[0].spouseName)}.`);
       }
       const pending = await db
         .select()
@@ -1138,7 +1156,7 @@ export const Actions = {
         fromPlayer: playerId,
         toPlayer: args.toPlayerId,
         fromHero: args.heroId,
-        fromName: cleanOnlineText(args.name, 24) || "Herói",
+        fromName: cleanOnlineName(args.name),
         status: "pending",
         marriageId: null,
         createdAt: now,
@@ -1193,7 +1211,7 @@ export const Actions = {
         heroA: proposal.fromHero,
         heroB: args.heroId,
         nameA: proposal.fromName,
-        nameB: cleanOnlineText(args.name, 24) || "Herói",
+        nameB: cleanOnlineName(args.name),
         status: "pending_merge",
         pool: "{}",
         version: 0,
@@ -1483,7 +1501,7 @@ export const Actions = {
       }
       const mine = await friendshipsOf(ctx, playerId, args.heroId);
       if (mine.some((r) => r.playerA === args.toPlayerId || r.playerB === args.toPlayerId)) {
-        return friendFail(`Você e ${presence[0].name} já são amigos.`);
+        return friendFail(`Você e ${nomeSeguro(presence[0].name)} já são amigos.`);
       }
       const pending = await db
         .select()
@@ -1503,10 +1521,10 @@ export const Actions = {
         ))
         .limit(5);
       if (pending.some((r) => r.fromPlayer === playerId)) {
-        return friendFail(`Pedido de amizade para ${presence[0].name} já foi enviado, esperando resposta.`);
+        return friendFail(`Pedido de amizade para ${nomeSeguro(presence[0].name)} já foi enviado, esperando resposta.`);
       }
       if (pending.length > 0) {
-        return friendFail(`${presence[0].name} já te mandou um pedido de amizade. Aceita ele!`);
+        return friendFail(`${nomeSeguro(presence[0].name)} já te mandou um pedido de amizade. Aceita ele!`);
       }
       const now = Date.now();
       await db.insert(schema.friendRequests).values({
@@ -1514,8 +1532,8 @@ export const Actions = {
         fromPlayer: playerId,
         toPlayer: args.toPlayerId,
         fromHero: args.heroId,
-        fromName: cleanOnlineText(args.name, 24) || "Herói",
-        toName: presence[0].name,
+        fromName: cleanOnlineName(args.name),
+        toName: nomeSeguro(presence[0].name),
         status: "pending",
         createdAt: now,
         expiresAt: now + FRIEND_REQUEST_TTL_MS,
@@ -1566,7 +1584,7 @@ export const Actions = {
           heroA: request.fromHero,
           heroB: args.heroId,
           nameA: request.fromName,
-          nameB: cleanOnlineText(args.name, 24) || "Herói",
+          nameB: cleanOnlineName(args.name),
           createdAt: Date.now(),
         });
       }

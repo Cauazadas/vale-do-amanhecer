@@ -12,7 +12,7 @@
    da base da célula. */
 
 import atlasBaseUrl from "./assets/atlas-base.png";
-import type { Dir, Gender } from "./game";
+import { walkCycleIndex, type Dir, type Gender } from "./game";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -45,6 +45,10 @@ export interface BaseOpts {
   attack?: number;
   /** sem a sombra dos pés (herói sentado na montaria) */
   hideShadow?: boolean;
+  /** fase do andar amarrada na distância realmente percorrida
+      no mapa (1 unidade = 1 pose, ciclo de 4 poses por bloco
+      de 64px); sem ela (prévia/batalha) vale o relógio */
+  walkPhase?: number;
 }
 
 /** Desenha o personagem base com a mesma unidade `u` dos outros
@@ -91,7 +95,9 @@ export function drawBase(
   const img = atlasImage();
   if (!img.complete || img.naturalWidth === 0) return;
   const colBase = gender === "feminino" ? 4 : 0;
-  const step = moving ? Math.floor(frame * (0.72 + run * 0.5)) % 4 : 0;
+  const step = !moving ? 0
+    : opts.walkPhase !== undefined ? walkCycleIndex(opts.walkPhase, 4)
+    : Math.floor(frame * (0.72 + run * 0.5)) % 4;
   const sx = (colBase + step) * CELL_W;
   const sy = DIR_ROW[dir] * CELL_H;
   const dw = CELL_W * scale;

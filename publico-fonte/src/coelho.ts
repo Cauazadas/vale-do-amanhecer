@@ -12,7 +12,7 @@
    fogo. */
 
 import atlasCoelhoUrl from "./assets/atlas-coelho.png";
-import type { Dir } from "./game";
+import { walkCycleIndex, type Dir } from "./game";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -113,6 +113,10 @@ export interface CoelhoOpts {
   animProgress?: number;
   /** sem a sombra dos pés (herói sentado na montaria) */
   hideShadow?: boolean;
+  /** fase do andar amarrada na distância realmente percorrida
+      no mapa (1 unidade = 1 pose, ciclo de 4 poses por bloco
+      de 64px); sem ela (prévia/batalha) vale o relógio */
+  walkPhase?: number;
 }
 
 /** Desenha o Coelho Sombrio com a mesma unidade `u` dos outros
@@ -185,7 +189,9 @@ export function drawCoelho(
 
   const group = DIR_GROUP[dir];
   if (moving) {
-    const idx = group[Math.floor(frame * 0.72) % group.length] ?? group[0] ?? 0;
+    const idx = group[opts.walkPhase !== undefined
+      ? walkCycleIndex(opts.walkPhase, group.length)
+      : Math.floor(frame * 0.72) % group.length] ?? group[0] ?? 0;
     drawCoelhoFrame(ctx, idx, cx, feetY, scale);
   } else {
     const idx = group[0] ?? 0;

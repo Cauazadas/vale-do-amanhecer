@@ -55,13 +55,14 @@ export const isTrailArea = (areaId: string): areaId is TrailAreaId =>
 
 /** Tipos do catálogo de adicionar (arte que já existe no jogo,
     recortada das folhas/ZIPs de Cauã — nada redesenhado; o
-    fantasma é o mob original em layers de fantasma-oeste.ts). */
+    fantasma é o mob original em layers de fantasma-oeste.ts e
+    o vampiro vem das folhas do ZIP de Cauã, vampiro-oeste.ts). */
 export type TrailCatalogKind =
   | "arvore" | "arvore-verde" | "arvore-outono" | "arbusto"
   | "pedra" | "pedra-musgo" | "flor-azul" | "flor-amarela"
   | "matinho" | "girassois" | "trigo" | "placa" | "cerca"
   | "casa" | "poco" | "barraca" | "fogueira" | "banco" | "barril"
-  | "galinha" | "slime" | "lobo" | "goblin" | "esqueleto" | "fantasma";
+  | "galinha" | "slime" | "lobo" | "goblin" | "esqueleto" | "fantasma" | "vampiro";
 
 export interface TrailOverride {
   x: number;
@@ -166,9 +167,10 @@ export function trailObjectRemoved(id: string): boolean {
 
 /** O objeto foi apagado de propósito pelo editor (override
     próprio), e não só escondido pela limpeza das áreas? O
-    Fantasma da Trilha (mob original de teste) aparece mesmo com
-    as áreas limpas, para Cauã ver o teste sem restaurar o mapa
-    inteiro — mas apagar/mover ele pelo editor continua valendo. */
+    Fantasma da Trilha e os Vampiros do Oeste (mobs de teste)
+    aparecem mesmo com as áreas limpas, para Cauã ver o teste
+    sem restaurar o mapa inteiro — mas apagar/mover eles pelo
+    editor continua valendo. */
 export const trailObjectExplicitlyRemoved = (id: string): boolean =>
   trailEdits.overrides[id]?.removed === true;
 

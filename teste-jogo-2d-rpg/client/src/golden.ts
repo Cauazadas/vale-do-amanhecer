@@ -10,7 +10,7 @@
    horizontal — sem inventar frente/costas redesenhadas. */
 
 import atlasPersonagemUrl from "./assets/atlas-personagem.png";
-import type { Dir } from "./game";
+import { walkCycleIndex, type Dir } from "./game";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -119,6 +119,10 @@ export interface GoldenOpts {
   animProgress?: number;
   /** sem a sombra dos pés (herói sentado na montaria) */
   hideShadow?: boolean;
+  /** fase do andar amarrada na distância realmente percorrida
+      no mapa (1 unidade = 1 pose, ciclo de 4 poses por bloco
+      de 64px); sem ela (prévia/batalha) vale o relógio */
+  walkPhase?: number;
 }
 
 /** Desenha o Guerreiro Dourado com a mesma unidade `u` dos outros
@@ -181,11 +185,15 @@ export function drawGolden(
     if (opts.anim === "transformacao" && frameIndex === 0) lift = -6 * u;
   } else if (dashing) {
     const group = GOLDEN_GROUPS.dash;
-    frameIndex = group[Math.floor(frame * 1.5) % group.length] ?? 10;
+    frameIndex = group[opts.walkPhase !== undefined
+      ? walkCycleIndex(opts.walkPhase, group.length)
+      : Math.floor(frame * 1.5) % group.length] ?? 10;
     lift = 13 * u + Math.sin(time * 10) * 1.6 * u;
   } else if (moving) {
     const group = GOLDEN_GROUPS.andar;
-    frameIndex = group[Math.floor(frame) % group.length] ?? 11;
+    frameIndex = group[opts.walkPhase !== undefined
+      ? walkCycleIndex(opts.walkPhase, group.length)
+      : Math.floor(frame) % group.length] ?? 11;
   } else {
     const group = GOLDEN_GROUPS.parado;
     frameIndex = group[Math.floor(time * 2.4) % group.length] ?? 7;

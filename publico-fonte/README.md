@@ -1,19 +1,27 @@
 # Vale do Amanhecer — versão pública
 
-> Estado atual (2026-12-15): teste atual publicado em
-> https://reino-de-prisma.vercel.app (deployment
-> `dpl_H39y5LP6iDZozFVFFBxYxzEzXKNU`, loader
-> `loader-567675cfb0.js`) e online reativado a pedido de Cauã:
-> presença, Chat Global, party/batalha conjunta, casamento e
-> amizade no Neon KV (`api/online.js`, sem Blob no tempo real).
-> Só o Cavaleiro jogável, HUD pequeno com a foto inteira no
-> canto, movimento por bloco nas 4 direções, expansão oeste
-> (Trilha do Explorador, Aldeia do Rio, Campos Dourados) com
-> editor da trilha. Login/saves Neon e saves v3 preservados,
-> sem reset; Pedidos pelo servidor (Menu > Suporte e
-> `pedido:` no chat). Invisibilidade para monstros é só do
-> teste e não está nesta versão. Backup do público anterior:
-> `~/workspace/backups/vale-publico-antes-online-cavaleiro-2026-12-15/`.
+> Estado atual (2026-12-16): teste atual publicado em
+> https://reino-de-prisma.vercel.app a pedido explícito de
+> Cauã ("Esse teste pode publicar no link"), deployment
+> `dpl_FGPaexvw7Ufenp9vLVz3KP7rmWwS`, loader
+> `loader-4263a5af93.js`, pacote de 273 arquivos. Novo
+> principal LPC (cabelo branco, roupa preta, espada; idle/
+> walk 4 direções, slash, hurt, death, sit), Status só com
+> Principal + Cabeça de Abóbora + Musculoso (criador
+> escondido; emote da Abóbora guardado e NÃO ligado; saves
+> com traje removido migram para o principal sem perder
+> progresso), sprites revisados 64×64, joystick recortado
+> em 5 estados, interface paisagem + giro de tela, 3
+> vampiros do Oeste (também na party do servidor) e
+> caminhada sincronizada. Online reativado (presença/chat/
+> party/casamento/amizade no Neon KV), login/saves Neon e
+> saves v3 preservados, sem reset; Pedidos pelo servidor
+> (Menu > Suporte e `pedido:` no chat); PWA preservado.
+> Invisibilidade para monstros é só do teste e não está
+> nesta versão (grep limpo na fonte e no JS ao vivo).
+> Créditos LPC preservados em `src/assets/*-credits.txt`.
+> Backup do público anterior:
+> `~/workspace/backups/vale-publico-antes-publicacao-2026-12-16/`.
 > As seções abaixo são o histórico das fases anteriores.
 
 Cópia pública e standalone do jogo, pronta para deploy estático na Vercel

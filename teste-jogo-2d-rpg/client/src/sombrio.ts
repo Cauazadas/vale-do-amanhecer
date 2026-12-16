@@ -13,7 +13,7 @@
    levando dano, morte e as chamas roxas soltas. */
 
 import atlasSombrioUrl from "./assets/atlas-manto-sombrio.png";
-import type { Dir } from "./game";
+import { walkCycleIndex, type Dir } from "./game";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -141,6 +141,10 @@ export interface SombrioOpts {
   animProgress?: number;
   /** sem a sombra dos pés (herói sentado na montaria) */
   hideShadow?: boolean;
+  /** fase do andar amarrada na distância realmente percorrida
+      no mapa (1 unidade = 1 pose, ciclo de 4 poses por bloco
+      de 64px); sem ela (prévia/batalha) vale o relógio */
+  walkPhase?: number;
 }
 
 /** Desenha o Manto Sombrio com a mesma unidade `u` dos outros
@@ -226,9 +230,12 @@ export function drawSombrio(
 
   if (moving) {
     const group = DIR_GROUP[dir];
-    /* treze quadros por direção: ciclo mais rápido que os outros
-       trajes para o passo não ficar lento; correndo, mais ainda */
-    const idx = group[Math.floor(frame * (run > 0.55 ? 1.9 : 1.35)) % group.length] ?? group[0] ?? 0;
+    /* treze quadros por direção mapeados no mesmo ciclo de
+       distância dos outros trajes (fecha a cada 64px andados);
+       sem fase, o ritmo de relógio de sempre */
+    const idx = group[opts.walkPhase !== undefined
+      ? walkCycleIndex(opts.walkPhase, group.length)
+      : Math.floor(frame * (run > 0.55 ? 1.9 : 1.35)) % group.length] ?? group[0] ?? 0;
     drawSombrioFrame(ctx, idx, cx, feetY, scale);
   } else {
     const breath = Math.sin(time * 2.4) * 0.45 * u;

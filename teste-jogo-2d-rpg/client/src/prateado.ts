@@ -13,7 +13,7 @@
    sentado e outros. */
 
 import atlasPrateadoUrl from "./assets/atlas-casaco-prateado.png";
-import type { Dir } from "./game";
+import { walkCycleIndex, type Dir } from "./game";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -119,6 +119,10 @@ export interface PrateadoOpts {
   animProgress?: number;
   /** sem a sombra dos pés (herói sentado na montaria) */
   hideShadow?: boolean;
+  /** fase do andar amarrada na distância realmente percorrida
+      no mapa (1 unidade = 1 pose, ciclo de 4 poses por bloco
+      de 64px); sem ela (prévia/batalha) vale o relógio */
+  walkPhase?: number;
 }
 
 /** Desenha o Casaco Prateado com a mesma unidade `u` dos outros
@@ -178,12 +182,16 @@ export function drawPrateado(
        correndo da folha de lado; cima/baixo mantém a direção */
     if (run > 0.55 && (dir === "left" || dir === "right")) {
       const group = PRATEADO_GROUPS.correndo;
-      const idx = group[Math.floor(frame * 0.85) % group.length] ?? group[0] ?? 24;
+      const idx = group[opts.walkPhase !== undefined
+        ? walkCycleIndex(opts.walkPhase, group.length)
+        : Math.floor(frame * 0.85) % group.length] ?? group[0] ?? 24;
       drawPrateadoFrame(ctx, idx, cx, feetY, scale, 0, dir === "left");
       return;
     }
     const group = DIR_GROUP[dir];
-    const idx = group[Math.floor(frame * 0.72) % group.length] ?? group[0] ?? 0;
+    const idx = group[opts.walkPhase !== undefined
+      ? walkCycleIndex(opts.walkPhase, group.length)
+      : Math.floor(frame * 0.72) % group.length] ?? group[0] ?? 0;
     drawPrateadoFrame(ctx, idx, cx, feetY, scale);
   } else {
     const group = DIR_GROUP[dir];

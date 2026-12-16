@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { OneScreen } from "@hatch/space-sdk/client";
 import { api } from "./api";
+import { pontoLocalDoPalco, vetorLocalDoPalco } from "./rotacao";
 import {
 cancelFriendRequest, cancelMarriageProposal, claimMarriageSettlement,
 divorceMarriage, fetchFriendState, fetchMarriageState, leavePresence,
@@ -15,10 +16,14 @@ type MarriageInfo, type MarriageProposal, type RemotePlayer,
 import {
 cleanPool, emptyPool, poolSlotCount, type SharedPool,
 } from "../../server/src/marriage-pool";
+/* nome é só letra: sem vulgar, sem número e sem caractere
+   especial — mesmo filtro do servidor, para recusar já na
+   tela de criar personagem/conta */
+import { mensagemNome, problemaNome } from "../../server/src/nomes";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import {
-AREAS, CALABOUCO_ENTRY, CALABOUCO_EXIT_FRONT, CALABOUCO_ROOM, CALABOUCO_WALL, CAVE_FLOOR, CAVE_INTERACTS, CAVE_PROPS, CAPA_AZUL_LOOK, CAVALEIRO_LOOK, CRIADOR_LOOK, ESCADA_CALABOUCO, MAMACO_DIRT, MAMACO_PROPS, MAP_H, MASMORRA_CHEGADA, MASMORRA_FOREGROUND, MASMORRA_PORTAL_AZUL, MASMORRA_RECT, MAP_W, MONSTERS, NPCS, SPAWNS, TAVERN_DOOR, TAVERN_ENTRY, TAVERN_EXIT_FRONT, TAVERN_ROOM, FLORESTA_PAZ_TREES, FLORESTA_PAZ_TUFTS, VILAREJO_FENCE_SEGMENTS, VILAREJO_FLOWERS, VILAREJO_SPAWN, VILAREJO_TREES, VILAREJO_TUFTS, VOCATIONS,
+AREAS, CALABOUCO_ENTRY, CALABOUCO_EXIT_FRONT, CALABOUCO_ROOM, CALABOUCO_WALL, CAVE_FLOOR, CAVE_INTERACTS, CAVE_PROPS, CRIADOR_LOOK, PRINCIPAL_LPC_LOOK, ABOBORA_LOOK, MUSCULOSO_LOOK, isHeroPackStyle, ESCADA_CALABOUCO, MAMACO_DIRT, MAMACO_PROPS, MAP_H, MASMORRA_CHEGADA, MASMORRA_FOREGROUND, MASMORRA_PORTAL_AZUL, MASMORRA_RECT, MAP_W, MONSTERS, NPCS, SPAWNS, TAVERN_DOOR, TAVERN_ENTRY, TAVERN_EXIT_FRONT, TAVERN_ROOM, FLORESTA_PAZ_TREES, FLORESTA_PAZ_TUFTS, VILAREJO_FENCE_SEGMENTS, VILAREJO_FLOWERS, VILAREJO_SPAWN, VILAREJO_TREES, VILAREJO_TUFTS, VOCATIONS,
 calaboucoCollides, cavePropCollides, drawChicken, drawGothicProp, drawHouse, drawHouseSign, drawItemIcon, drawMonster, drawNode, houseCollisionRects, houseDepthY,
 drawCalaboucoRoom, drawDecor, drawMamacoProp, drawMasmorra, drawMasmorraForeground, drawNatureProp, drawPontePedra, drawPortal, drawPortalDaPraca, drawRock, drawSign, drawTavernRoom, drawTree, drawVilarejoFence, drawVilarejoFlower, drawVilarejoTree, drawVilarejoTuft, drawOesteChest, drawOesteAmbient, drawTrailProp,
 florestaPazCollides, isMasmorra, oesteCollides, oesteDirtAt, aldeiaDirtAt, camposDirtAt, trailCollides, mamacoSceneryCollides, masmorraCollides, pontePedraCollides, pontePedraSafeY, portalPracaCollides, tavernCollides, vilarejoCollides, vilarejoInsideFence,
@@ -31,7 +36,7 @@ import { COELHO_ANIM_SECONDS, drawCoelhoPortrait, type CoelhoAnim } from "./coel
 import { PRATEADO_ANIM_SECONDS, type PrateadoAnim } from "./prateado";
 import { CRIADOR_ANIM_SECONDS, type CriadorAnim } from "./criador";
 import { SOMBRIO_ANIM_SECONDS, type SombrioAnim } from "./sombrio";
-import { PRINCIPAL_ANIM_SECONDS, principalWalkPhase, type PrincipalAnim } from "./principal";
+import { PRINCIPAL_ANIM_SECONDS, type PrincipalAnim } from "./principal";
 import { drawGrassTile, drawMamacoGrassTile, drawStoneGroundTile, drawVilarejoDirtTile, drawVilarejoGrassTile, drawWaterEllipse, drawWaterRect, drawWindFlower, drawWindTuft } from "./chao";
 import menuInicialUrl from "./assets/menu-inicial.jpg";
 /* Barra de HP/mana/XP/level: a foto que Cauã mandou recortada
@@ -45,6 +50,16 @@ const FIELDS = actionFields<typeof Actions>();
 /* Mochila marrom pixel art que Cauã mandou, recortada como está
    (fundo transparente), no botão do inventário grande. */
 import mochilaUrl from "./assets/mochila.png";
+/* Joystick da folha que Cauã mandou, recortado como está nos
+   cinco estados (neutro e a seta empurrada acesa em vermelho:
+   cima, baixo, esquerda, direita), fundo transparente. Só a
+   arte muda: o toque, a trava de eixo e a velocidade são os
+   mesmos de antes. */
+import joystickNeutroUrl from "./assets/joystick-neutro.png";
+import joystickCimaUrl from "./assets/joystick-cima.png";
+import joystickBaixoUrl from "./assets/joystick-baixo.png";
+import joystickEsquerdaUrl from "./assets/joystick-esquerda.png";
+import joystickDireitaUrl from "./assets/joystick-direita.png";
 /* Nova Espada de Gelo que Cauã mandou, recortada como está
    (fundo transparente), no lugar do desenho antigo do item. */
 import espadaGeloUrl from "./assets/espada-gelo.png";
@@ -510,7 +525,36 @@ const tileSizeForArea = (areaId?: AreaId) => gridForArea(areaId).size;
    A Raposa de Fogo mantém a velocidade própria dela, mais
    rápida, com o empurrão valendo como antes. */
 const HERO_WALK_SPEED = 79;
+/* ritmo de relógio só das prévias de traje (menu/status), onde
+   não há distância percorrida; no mapa quem manda é a distância */
 const HERO_WALK_FRAME_RATE = 5.1;
+/* Sincronia do andar com a distância REALMENTE percorrida
+   (correção do deslizamento): cada entidade acumula os pixels
+   que de fato deslizou (walkDist, medido do deslocamento real
+   a cada quadro — bloco a bloco, andar livre, clique,
+   interpolação online) e a fase do ciclo sai daí: 1 pose a
+   cada 16px, ciclo de 4 poses (contato/passagem/contato/
+   passagem) fechando exato a cada bloco de 64px, nas quatro
+   direções e em qualquer velocidade. A meia pose de
+   deslocamento põe o centro do bloco no meio da pose de
+   contato: sair do parado já é passo (nunca desliza na pose
+   parada) e chegar no centro continua no contato até parar,
+   quando o Idle da direção assume. Parou de deslizar (soltou
+   o joystick e terminou o bloco, bateu na parede, pausou),
+   a fase congela e o desenho é o parado — nada anda no lugar.
+   A Raposa de Fogo tem passada maior: 22px por pose. */
+const WALK_PX_PER_POSE = 16;
+const WALK_CYCLE_PX = WALK_PX_PER_POSE * 4;
+const MOUNT_PX_PER_POSE = 22;
+const walkPhaseFromDistance = (dist: number) =>
+  dist / WALK_PX_PER_POSE + 0.5;
+const mountPhaseFromDistance = (dist: number) =>
+  dist / MOUNT_PX_PER_POSE + 0.5;
+/* sair do parado recomeça o ciclo alinhado (contato no centro
+   do bloco), mesmo se um passo anterior foi cancelado no meio
+   por portal/teleporte — sem pose torta no primeiro passo */
+const alignWalkDistance = (dist: number) =>
+  Math.round(dist / WALK_CYCLE_PX) * WALK_CYCLE_PX;
 interface GridStep { toX: number; toY: number; dir: Dir; speed: number }
 const tileSnap = (v: number, areaId?: AreaId) => {
   const g = gridForArea(areaId);
@@ -857,7 +901,7 @@ function dropTierOf(type: MonsterType, area: AreaId): DropTier {
   if (type === "golem" || type === "golem-pedra") return "chefe";
   if (type === "golem-mamaco") return "elite";
   if (area === "masmorra" || area === "masmorra2" || area === "masmorra3") return "masmorra";
-  if (area === "mamaco" || area === "caverna" || type === "esqueleto") return "forte";
+  if (area === "mamaco" || area === "caverna" || type === "esqueleto" || type === "assassino" || type === "orc" || type.startsWith("vampiro-")) return "forte";
   return "comum";
 }
 function rollDropRarity(tier: DropTier): Rarity {
@@ -1025,16 +1069,17 @@ async function isCreatorCode(typed: string): Promise<boolean> {
   return false;
 }
 
-/* Casamento (teste): cônjuge pode ser um NPC adulto do jogo ou
-   outro jogador online. Casando, SÓ o gold dos dois vira um
-   saldo único sincronizado (somando ao casar, sem duplicar nem
-   perder); inventário, bags e equipamentos continuam
-   separados, de cada um, por enquanto. No divórcio só o gold
-   divide meio a meio. Save antigo sem o campo = solteiro. */
+/* Casamento (teste): cônjuge só pode ser outro jogador online
+   — NPC não tem opção de casar (pedido de Cauã). Casando, SÓ o
+   gold dos dois vira um saldo único sincronizado (somando ao
+   casar, sem duplicar nem perder); inventário, bags e
+   equipamentos continuam separados, de cada um, por enquanto.
+   No divórcio só o gold divide meio a meio. Save antigo sem o
+   campo = solteiro; save casado com NPC entra solteiro, sem
+   perder gold nem item (o NPC não tinha gold guardado). */
 interface SpouseInfo {
-  kind: "npc" | "player";
+  kind: "player";
   name: string;
-  npcId?: string;
   marriageId?: string;
   partnerId?: string;
   since: number;
@@ -1080,6 +1125,14 @@ interface Hero extends Appearance {
       escolhido no Status, ou o Traje do Criador de quem já
       desbloqueou. */
   cavaleiroChosen?: boolean;
+  /** true depois da migração para o Jogador Principal novo
+      (cabelo branco, roupa preta e espada, principal/padrão
+      agora) ou da criação já com ele: save com traje
+      retirado da lista do Status migra para ele uma única
+      vez; depois, ele, o Cabeça de Abóbora, o Musculoso
+      escolhidos no Status, ou o Traje do Criador de quem já
+      desbloqueou. */
+  principalLpcChosen?: boolean;
   /** campo antigo dos outros trajes, mantido só para ler save
       velho sem quebrar: os outros trajes seguem fora da
       lista do Status (só Cavaleiro, Capa Azul e, escondido,
@@ -1308,12 +1361,6 @@ const newHeroId = (): string => {
   try { crypto.getRandomValues(bytes); } catch { /* segue com Date.now */ }
   return `h-${Date.now().toString(36)}-${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 };
-/* NPCs adultos que aceitam pedido de casamento conversando com
-   eles (crianças da vila/aldeia ficam fora, claro) */
-const MARRIAGEABLE_NPC_IDS = new Set([
-  "moca", "pai", "ravi", "mira", "tobe", "lino", "anciao", "lina", "tom",
-]);
-
 /* Minimapa com névoa de exploração (referência em vídeo de Cauã):
    o mapa começa todo preto e vai abrindo em quadradinhos
    coloridos conforme o herói anda, revelando ao redor dele em
@@ -1433,23 +1480,36 @@ const finiteOr = (n: unknown, fallback: number) =>
   typeof n === "number" && Number.isFinite(n) ? n : fallback;
 
 function styleLabel(hero: Hero): string {
-  /* Cavaleiro é o principal/padrão; a Capa Azul é o traje
-     opcional da lista do Status e o Traje do Criador só
-     existe para quem desbloqueou */
+  /* Jogador Principal novo é o principal/padrão; o Cabeça
+     de Abóbora e o Musculoso são os únicos trajes opcionais
+     da lista do Status e o Traje do Criador só existe para
+     quem desbloqueou */
   return hero.style === "criador" ? "Traje do Criador"
-    : hero.style === "capa-azul" ? "Guerreiro da Capa Azul"
-    : "Cavaleiro";
+    : hero.style === "abobora" ? "Cabeça de Abóbora"
+    : hero.style === "musculoso" ? "Musculoso"
+    : "Personagem Principal";
 }
 
-/** Visual jogável de um jogador: Cavaleiro (principal/
-    padrão) para todo mundo, menos quem escolheu o traje
-    opcional Guerreiro da Capa Azul na lista do Status ou
-    está com o Traje do Criador desbloqueado e vestido.
-    Jogador remoto de versão antiga, com outro traje salvo,
-    também aparece de Cavaleiro aqui. */
+/* trajes que usam o canal de animação do Principal
+   (ataque/habilidade/dano/morte no mapa e na prévia):
+   Principal, Cavaleiro, Capa Vermelha, Preto, Capa Azul,
+   Cavaleiro Preto e os 16 do Hero Pack */
+const usesPrincipalAnim = (style: Appearance["style"]): boolean =>
+  style === "principal" || style === "cavaleiro" ||
+  style === "capa-vermelha" || style === "preto" ||
+  style === "capa-azul" || style === "cavaleiro-preto" ||
+  style === "leon" || style === "abobora" || style === "musculoso" || style === "gato" || style === "principal-lpc" || isHeroPackStyle(style);
+
+/** Visual jogável de um jogador: Jogador Principal novo
+    (principal/padrão) para todo mundo, menos quem escolheu
+    um dos trajes opcionais da lista do Status (Cabeça de
+    Abóbora ou Musculoso) ou está com o Traje do Criador
+    desbloqueado e vestido. Jogador remoto de versão
+    antiga, com outro traje salvo, também aparece como o
+    Principal novo aqui. */
 function playableAppearance<T extends Appearance>(app: T): T {
-  if (app.style === "criador" || app.style === "capa-azul") return app;
-  return { ...app, ...CAVALEIRO_LOOK, gender: app.gender, vocation: app.vocation };
+  if (app.style === "criador" || app.style === "abobora" || app.style === "musculoso" || app.style === "principal-lpc") return app;
+  return { ...app, ...PRINCIPAL_LPC_LOOK, gender: app.gender, vocation: app.vocation };
 }
 
 /* Normaliza um save de um personagem (migrações antigas incluídas):
@@ -1632,24 +1692,26 @@ function normalizeSave(raw: unknown): SaveData | null {
     (rawHero.outfitsUnlocked === undefined && rawHero.style !== "base");
   const criadorUnlocked = rawHero.criadorUnlocked === true ||
     (!rawHero.criadorChosen && legacyOutfitsUnlocked);
-  /* Cavaleiro é o principal/padrão: save de antes dele (sem
-     cavaleiroChosen) migra uma única vez para ele já vestido,
-     qualquer que fosse o traje salvo, sem perder progresso,
-     arma nem armadura. Depois da migração, a troca salva é
-     respeitada entre Cavaleiro, o traje opcional Guerreiro
-     da Capa Azul (escolhido na lista do Status) e o Traje do
-     Criador de quem desbloqueou; qualquer outro estilo salvo
-     volta para o Cavaleiro. Ninguém migra para a Capa Azul:
-     ela só entra por escolha na troca de traje. */
-  const criadorVestido = rawHero.cavaleiroChosen === true &&
-    rawHero.style === "criador" && criadorUnlocked;
-  const capaAzulVestido = rawHero.cavaleiroChosen === true &&
-    rawHero.style === "capa-azul";
+  /* Jogador Principal novo é o principal/padrão agora:
+     quem está de Cabeça de Abóbora, Musculoso ou Traje do
+     Criador desbloqueado continua como está; qualquer
+     outro traje salvo (Cavaleiro, Capa Azul, Cavaleiro
+     Preto, Leon, Orelha de Gato, os 16 do Hero Pack e os
+     antigos) foi retirado da lista do Status e migra para
+     o Principal novo já vestido, sem perder progresso,
+     arma nem armadura. Depois da migração, a troca salva
+     é respeitada entre Principal, Cabeça de Abóbora,
+     Musculoso e o Traje do Criador de quem desbloqueou.
+     Ninguém migra para os trajes opcionais: eles só entram
+     por escolha na troca de traje. */
+  const criadorVestido = rawHero.style === "criador" && criadorUnlocked;
+  const aboboraVestido = rawHero.style === "abobora";
+  const musculosoVestido = rawHero.style === "musculoso";
   const hero: Hero = {
     ...(rawHero as Hero),
     name: rawHero.name,
     vocation,
-    ...(criadorVestido ? CRIADOR_LOOK : capaAzulVestido ? CAPA_AZUL_LOOK : CAVALEIRO_LOOK),
+    ...(criadorVestido ? CRIADOR_LOOK : aboboraVestido ? ABOBORA_LOOK : musculosoVestido ? MUSCULOSO_LOOK : PRINCIPAL_LPC_LOOK),
     gender: savedGender,
     outfitsUnlocked: false,
     outfitChosen: true,
@@ -1659,19 +1721,21 @@ function normalizeSave(raw: unknown): SaveData | null {
     criadorChosen: true,
     principalChosen: true,
     cavaleiroChosen: true,
+    principalLpcChosen: true,
     criadorUnlocked,
     mounted: rawHero.mounted === true,
     /* casamento: save antigo sem os campos entra solteiro e com
-       id próprio, sem perder nada; cônjuge só vale bem formado */
+       id próprio, sem perder nada; cônjuge só vale jogador
+       online bem formado — casado com NPC em save antigo entra
+       solteiro, com o gold e o inventário intactos */
     heroId: typeof rawHero.heroId === "string" && rawHero.heroId.length >= 4
       ? rawHero.heroId : newHeroId(),
     spouse: rawHero.spouse &&
-      (rawHero.spouse.kind === "npc" || rawHero.spouse.kind === "player") &&
+      rawHero.spouse.kind === "player" &&
       typeof rawHero.spouse.name === "string" && rawHero.spouse.name.trim()
       ? {
           kind: rawHero.spouse.kind,
           name: rawHero.spouse.name.slice(0, 40),
-          npcId: typeof rawHero.spouse.npcId === "string" ? rawHero.spouse.npcId : undefined,
           marriageId: typeof rawHero.spouse.marriageId === "string" ? rawHero.spouse.marriageId : undefined,
           partnerId: typeof rawHero.spouse.partnerId === "string" ? rawHero.spouse.partnerId : undefined,
           since: clampCount(rawHero.spouse.since),
@@ -1852,10 +1916,14 @@ interface ChatMessage {
 /* jogador real online interpolado no mapa (presença) */
 interface RemoteEnt {
   data: RemotePlayer; x: number; y: number; frame: number;
+  /* pixels que a interpolação realmente deslizou nesta tela:
+     a fase do andar dele sai daí, igual ao herói local */
+  walkDist: number;
   speech: string; speechUntil: number;
 }
 /* menu ao tocar em alguém no mapa (jogador online ou NPC):
-   Adicionar amigo, Ver perfil e Casar (pedido de Cauã).
+   Adicionar amigo e Ver perfil; Casar só para jogador online,
+   NPC não tem essa opção (pedido de Cauã).
    view "perfil" mostra os dados reais da pessoa na mesma
    janelinha; voltar retorna às opções. */
 type PersonMenu =
@@ -1969,6 +2037,10 @@ interface MonsterEnt {
      morrer/respawnar), relógio do próximo golpe dele e janelas de
      animação de ataque/apanhando, tudo em performance.now() */
   hp: number; maxHp: number; nextAttackAt: number; attackUntil: number; hurtUntil: number;
+  /* começo do golpe atual (performance.now()): a animação de
+     ataque conta daqui — o vampiro tem 12 quadros de magia e
+     precisa tocar a sequência inteira, não começar no meio */
+  attackStartedAt: number;
   /* quando morreu (performance.now()), para a animação de
      morte do slime de fora do cercado (JUMP da folha) */
   diedAt: number;
@@ -1992,7 +2064,8 @@ const COMPANION_ATTACK_MS = 1300;  // intervalo do golpe do Cauã jr
 const SKILL_COOLDOWN_MS = 4000;    // recarga da habilidade da vocação
 const monsterBodyRadius = (m: MonsterEnt) =>
   m.type === "guardiao" ? 38
-  : MONSTERS[m.type].boss || m.type === "golem-mamaco" || m.type === "golem-pedra" ? 34 : 25;
+  : MONSTERS[m.type].boss || m.type === "golem-mamaco" || m.type === "golem-pedra" ? 34
+  : m.type === "orc" ? 30 : 25;
 /* alcance em pixels só do andar livre; por bloco o golpe é só
    em mob num bloco vizinho cardinal (cima/baixo/esquerda/
    direita), sem alcance em pixels e sem diagonal */
@@ -2001,13 +2074,16 @@ const heroRangeFor = (m: MonsterEnt) =>
     ? BOSS_ATTACK_RANGE : HERO_ATTACK_RANGE;
 /* quem tem quadro nas quatro direções olha para onde anda de
    verdade (frente descendo, costas subindo): mobs da masmorra,
-   o Guardião, o lobo cinza da Floresta e o Fantasma da Trilha
-   (layers próprios nas quatro direções). Os de folha só de
+   o Guardião, o lobo cinza da Floresta, o Fantasma da Trilha
+   (layers próprios) e os Vampiros do Oeste (folhas do ZIP nas
+   quatro direções). Os de folha só de
    lado/frente mantêm o último lado subindo/descendo. Sem isto
    o lobo andava para baixo aparecendo de lado e nunca descia
    de frente nem mordia virado para o herói. */
+const isVampiro = (m: MonsterEnt) => m.type.startsWith("vampiro-");
 const monsterFacesAllDirs = (m: MonsterEnt) =>
   isMasmorra(m.area) || m.type === "guardiao" || m.type === "fantasma-oeste"
+  || isVampiro(m)
   || (m.type === "lobo" && m.area === "floresta-paz");
 const isFlorestaWolf = (m: MonsterEnt) => m.type === "lobo" && m.area === "floresta-paz";
 /* alcance do revide por mob: o lobo da Floresta morde de um
@@ -2053,6 +2129,7 @@ const freshCombat = (): MapCombat => ({
    ele chega perto, para conversar sem fugir da interação. */
 interface NpcEnt {
   id: string; area: AreaId; x: number; y: number; dir: Dir; frame: number;
+  walkDist: number;
   /** casa dele (posição do editor da trilha, se movido) */
   hx: number; hy: number;
   moving: boolean; timer: number; tx: number; ty: number;
@@ -2693,7 +2770,7 @@ function HeroSprite({ app, size = 110, dir = "down", weaponId, equipped, attacki
          ao parado/prévia; sem ele repete, menos o morrendo) */
       let prAnim: PrincipalAnim | undefined;
       let prProgress = 0;
-      if (principalAnim && (app.style === "principal" || app.style === "cavaleiro" || app.style === "capa-vermelha" || app.style === "preto" || app.style === "capa-azul")) {
+      if (principalAnim && usesPrincipalAnim(app.style)) {
         const seconds = PRINCIPAL_ANIM_SECONDS[principalAnim];
         const elapsed = principalAnimAt
           ? (Date.now() - principalAnimAt) / 1000
@@ -2708,7 +2785,7 @@ function HeroSprite({ app, size = 110, dir = "down", weaponId, equipped, attacki
       }
       /* prévia do traje recortado andando nas quatro direções:
          baixo, direita, cima e esquerda, um pouco em cada uma */
-      const cycling = !!cycleDirections && (app.style === "principal" || app.style === "cavaleiro" || app.style === "capa-vermelha" || app.style === "preto" || app.style === "capa-azul" || app.style === "base" || app.style === "coelho" || app.style === "prateado" || app.style === "criador" || app.style === "sombrio") && !cAnim && !pAnim && !crAnim && !sAnim && !prAnim;
+      const cycling = !!cycleDirections && (usesPrincipalAnim(app.style) || app.style === "base" || app.style === "coelho" || app.style === "prateado" || app.style === "criador" || app.style === "sombrio") && !cAnim && !pAnim && !crAnim && !sAnim && !prAnim;
       const cycleDirs: Dir[] = ["down", "right", "up", "left"];
       const cycleDir = cycling
         ? cycleDirs[Math.floor(now / 1150) % cycleDirs.length] ?? "down"
@@ -3381,9 +3458,10 @@ function MiniMap({ area, progress, open, onToggle, posRef, monstersRef, collecte
       for (const m of monstersRef.current) {
         if (m.area !== areaId || !m.alive || !seen(m.x, m.y)) continue;
         const boss = !!MONSTERS[m.type].boss;
-        const big = boss || !!MONSTERS[m.type].guardian || m.type === "golem-mamaco" || m.type === "golem-pedra";
+        const big = boss || !!MONSTERS[m.type].guardian || m.type === "golem-mamaco" || m.type === "golem-pedra" || m.type === "orc";
         ctx.fillStyle = boss || MONSTERS[m.type].guardian ? "#c77dff"
-          : m.type === "fantasma-oeste" ? "#63ecd8" : "#ff4757";
+          : m.type === "fantasma-oeste" ? "#63ecd8"
+          : m.type.startsWith("vampiro-") ? "#e01b3c" : "#ff4757";
         ctx.strokeStyle = "rgba(0,0,0,0.7)";
         ctx.lineWidth = 1.4;
         ctx.beginPath(); ctx.arc(X(m.x), Y(m.y), big ? 6 : 3.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -3578,7 +3656,7 @@ function MiniMap({ area, progress, open, onToggle, posRef, monstersRef, collecte
 
   return (
     <div
-      className="absolute right-2 top-2 z-20 flex items-center pt-safe transition-transform duration-300 ease-in-out"
+      className="vale-minimap absolute right-2 top-2 z-20 flex items-center pt-safe transition-transform duration-300 ease-in-out"
       style={{ transform: open ? "translateX(0)" : "translateX(calc(100% - 4.25rem + 0.5rem))" }}
     >
       {/* abinha do minimapa: a placa-seta de Cauã, diminuída.
@@ -3591,7 +3669,7 @@ function MiniMap({ area, progress, open, onToggle, posRef, monstersRef, collecte
         aria-expanded={open}
         aria-label={open ? "Ocultar mini mapa" : "Mostrar mini mapa"}
         title={open ? "Ocultar mini mapa" : "Mostrar mini mapa"}
-        className="relative z-10 h-12 w-[4.25rem] shrink-0 bg-transparent p-0 active:brightness-125"
+        className="vale-minimap-toggle relative z-10 h-12 w-[4.25rem] shrink-0 bg-transparent p-0 active:brightness-125"
       >
         <img
           src={setaMapaDireitaUrl}
@@ -3609,18 +3687,18 @@ function MiniMap({ area, progress, open, onToggle, posRef, monstersRef, collecte
         />
       </button>
       <div
-        className="relative shrink-0 overflow-hidden rounded-[4px] border-[3px] border-[#c98a2d] bg-black shadow-[0_8px_22px_rgba(0,0,0,0.65)] outline outline-2 outline-black/80"
+        className="vale-minimap-frame relative shrink-0 overflow-hidden rounded-[4px] border-[3px] border-[#c98a2d] bg-black shadow-[0_8px_22px_rgba(0,0,0,0.65)] outline outline-2 outline-black/80"
         aria-hidden={!open}
       >
         <canvas
           ref={ref}
           width={288}
           height={288}
-          className="block h-[7rem] w-[7rem] sm:h-40 sm:w-40"
+          className="vale-minimap-canvas block h-[7rem] w-[7rem] sm:h-40 sm:w-40"
           role="img"
           aria-label={`Mini mapa de ${AREAS[area].name}: a parte preta ainda não foi explorada e vai abrindo conforme você anda; a seta dourada é você, casas são quadradinhos na cor do telhado, pontos vermelhos são monstros, losangos azuis são saídas e o círculo dourado marca o objetivo da missão na parte já explorada`}
         />
-        <span className="pointer-events-none absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-black leading-tight text-[#ffe9b8]">
+        <span className="vale-minimap-label pointer-events-none absolute bottom-1 left-1 max-w-[calc(100%-0.5rem)] rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-black leading-tight text-[#ffe9b8]">
           {AREAS[area].name}
         </span>
       </div>
@@ -3782,15 +3860,14 @@ export function App() {
   const chatSinceRef = useRef(0);
   const seenRemoteMsgRef = useRef<Set<string>>(new Set());
   const othersOnlineRef = useRef(0);
-  /* casamento (teste): pedido recebido de jogador online,
+  /* casamento (teste, só jogador online): pedido recebido,
      pedido enviado esperando resposta, casamento juntando o
-     gold, confirmações de pedir para NPC e de divorciar.
+     gold e confirmação de divorciar.
      householdRef é o último saldo de gold já sincronizado com
      o servidor (versão + gold) deste personagem. */
   const [incomingProposal, setIncomingProposal] = useState<MarriageProposal | null>(null);
   const [outgoingProposal, setOutgoingProposal] = useState<MarriageProposal | null>(null);
   const [pendingMerge, setPendingMerge] = useState<MarriageInfo | null>(null);
-  const [npcProposal, setNpcProposal] = useState<NpcDef | null>(null);
   const [divorceConfirm, setDivorceConfirm] = useState(false);
   const [marriageBusy, setMarriageBusy] = useState(false);
   const householdRef = useRef<{ marriageId: string; version: number; gold: number } | null>(null);
@@ -3859,15 +3936,15 @@ export function App() {
     return () => window.clearInterval(id);
   }, [combatUi.targetId]);
   /* quando o Guerreiro Dourado foi equipado no Status (animação de transformação) */
-  const [goldenTransformAt, setGoldenTransformAt] = useState(0);
+  const [goldenTransformAt] = useState(0);
   /* quando o Coelho Sombrio foi equipado no Status (lampejo das asas) */
-  const [coelhoTransformAt, setCoelhoTransformAt] = useState(0);
+  const [coelhoTransformAt] = useState(0);
   /* quando o Casaco Prateado foi equipado no Status (aura azul) */
-  const [prateadoTransformAt, setPrateadoTransformAt] = useState(0);
+  const [prateadoTransformAt] = useState(0);
   /* quando o Traje do Criador foi equipado/desbloqueado no Status (vórtice azul) */
   const [criadorTransformAt, setCriadorTransformAt] = useState(0);
   /* quando o Manto Sombrio foi equipado no Status (chama roxa) */
-  const [sombrioTransformAt, setSombrioTransformAt] = useState(0);
+  const [sombrioTransformAt] = useState(0);
   /* quando o Personagem Principal foi equipado no Status (ataque de espadinha) */
   const [principalTransformAt, setPrincipalTransformAt] = useState(0);
   /* prompt escondido do código (só abre com 5 toques seguidos no
@@ -4019,7 +4096,7 @@ export function App() {
   const toastTimer = useRef<number>(0);
   const floaterId = useRef(0);
   const companionRef = useRef({
-    x: 728, y: 728, dir: "down" as Dir, frame: 0, moving: false,
+    x: 728, y: 728, dir: "down" as Dir, frame: 0, moving: false, walkDist: 0,
     speech: "", speechUntil: 0, nextSpeechAt: 0, stuckFor: 0, nextRegenAt: 0,
     step: null as GridStep | null,
   });
@@ -4042,12 +4119,12 @@ export function App() {
      não foi fechado com "Agora não" e não está atrás de outra
      janela maior: casamento, chat ou diálogo) */
   const friendModalRequest = !chatOpen && !incomingProposal && !pendingMerge &&
-    !npcProposal && !dialogue
+    !dialogue
     ? incomingFriendRequests.find(
         (r) => !dismissedFriendRequestIds.includes(r.id),
       ) ?? null
     : null;
-  pausedRef.current = !!(dialogue || shopOpen || bagOpen || inventoryOpen || confirmReset || calaboucoConfirm || selection || sidePanel || chatOpen || accountOpen || incomingProposal || pendingMerge || npcProposal || divorceConfirm || personMenu || friendModalRequest);
+  pausedRef.current = !!(dialogue || shopOpen || bagOpen || inventoryOpen || confirmReset || calaboucoConfirm || selection || sidePanel || chatOpen || accountOpen || incomingProposal || pendingMerge || divorceConfirm || personMenu || friendModalRequest);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   /* colisão da árvore composta acompanha o interruptor do OPTION:
@@ -4167,10 +4244,11 @@ export function App() {
         id: `mob-${i}`, area: areaId, kind: "mob",
         label: `${name} ${n}`,
         x: ent?.x ?? home.x, y: ent?.y ?? home.y,
-        /* Fantasma da Trilha aparece mesmo com as áreas limpas
-           (teste de layers visível sem restaurar o mapa); só
-           some se Cauã apagar ele de propósito no editor */
-        removed: spawn.type === "fantasma-oeste"
+        /* Fantasma da Trilha e Vampiros do Oeste aparecem
+           mesmo com as áreas limpas (teste visível sem
+           restaurar o mapa); só somem se Cauã apagar eles
+           de propósito no editor */
+        removed: spawn.type === "fantasma-oeste" || spawn.type.startsWith("vampiro-")
           ? trailObjectExplicitlyRemoved(`mob-${i}`) : home.removed,
         hitR: 44, hitTop: 84, added: false,
       });
@@ -4190,7 +4268,8 @@ export function App() {
     }
     for (const obj of addedTrailObjects(areaId)) {
       if (obj.kind !== "galinha" && obj.kind !== "slime" && obj.kind !== "lobo"
-        && obj.kind !== "goblin" && obj.kind !== "esqueleto" && obj.kind !== "fantasma") continue;
+        && obj.kind !== "goblin" && obj.kind !== "esqueleto" && obj.kind !== "fantasma"
+        && obj.kind !== "vampiro") continue;
       const ent = obj.kind === "galinha"
         ? chickensRef.current.find((c) => c.key === obj.id)
         : monstersRef.current.find((m) => m.spawnKey === obj.id);
@@ -4469,7 +4548,7 @@ export function App() {
       if (await isCreatorCode(creatorCode)) {
         closeCreatorCodePrompt();
         setCriadorTransformAt(Date.now());
-        setHero((cur) => (cur ? { ...cur, ...CRIADOR_LOOK, gender: cur.gender, outfitChosen: true, goldenChosen: true, rabbitChosen: true, prateadoChosen: true, criadorChosen: true, principalChosen: true, cavaleiroChosen: true, criadorUnlocked: true } : cur));
+        setHero((cur) => (cur ? { ...cur, ...CRIADOR_LOOK, gender: cur.gender, outfitChosen: true, goldenChosen: true, rabbitChosen: true, prateadoChosen: true, criadorChosen: true, principalChosen: true, cavaleiroChosen: true, principalLpcChosen: true, criadorUnlocked: true } : cur));
         setHeroPage("status");
         showToast("Traje do Criador desbloqueado e vestido!");
         playSound(880);
@@ -4536,26 +4615,28 @@ export function App() {
   const addedMonsterType = (kind: TrailCatalogKind): MonsterType | null =>
     kind === "slime" ? "slime-paz" : kind === "lobo" ? "lobo"
     : kind === "goblin" ? "goblin" : kind === "esqueleto" ? "esqueleto"
-    : kind === "fantasma" ? "fantasma-oeste" : null;
+    : kind === "fantasma" ? "fantasma-oeste"
+    : kind === "vampiro" ? "vampiro-verde" : null;
   const makeMonster = (
     id: number, spawnKey: string, type: MonsterType, areaId: AreaId,
     x: number, y: number,
   ): MonsterEnt => ({
     id, spawnKey, type, area: areaId, x, y, hx: x, hy: y,
-    dir: type === "guardiao" || type === "fantasma-oeste" || (type === "lobo" && areaId === "floresta-paz") ? "down" : "right",
+    dir: type === "guardiao" || type === "fantasma-oeste" || type.startsWith("vampiro-") || (type === "lobo" && areaId === "floresta-paz") ? "down" : "right",
     moveDir: "down", vx: 0, vy: 0, timer: rand(0, 2), alive: true, respawnAt: 0, chaseDir: null,
     hp: MONSTERS[type].hp, maxHp: MONSTERS[type].hp,
-    nextAttackAt: 0, attackUntil: 0, hurtUntil: 0, diedAt: 0, step: null,
+    nextAttackAt: 0, attackUntil: 0, hurtUntil: 0, attackStartedAt: 0, diedAt: 0, step: null,
   });
   const desiredMonsters = (): MonsterEnt[] => {
     const out: MonsterEnt[] = [];
     SPAWNS.forEach((spawn, i) => {
       if (isTrailArea(spawn.area)) {
         const home = editedTrailPos(`mob-${i}`, spawn.x, spawn.y);
-        /* Fantasma da Trilha: nasce mesmo com as áreas limpas
-           (só o chão), para o teste de layers ficar visível;
-           apagar/mover ele pelo editor continua valendo */
-        const removed = spawn.type === "fantasma-oeste"
+        /* Fantasma da Trilha e Vampiros do Oeste: nascem
+           mesmo com as áreas limpas (só o chão), para o teste
+           ficar visível; apagar/mover eles pelo editor
+           continua valendo */
+        const removed = spawn.type === "fantasma-oeste" || spawn.type.startsWith("vampiro-")
           ? trailObjectExplicitlyRemoved(`mob-${i}`) : home.removed;
         if (removed) return;
         out.push(makeMonster(i, `mob-${i}`, spawn.type, spawn.area, home.x, home.y));
@@ -4626,7 +4707,7 @@ export function App() {
     const dx = home.x - npc.x; const dy = home.y - npc.y;
     return [{
       id: npc.id, area: areaId, x: home.x, y: home.y, hx: home.x, hy: home.y,
-      dir: "down" as Dir, frame: 0,
+      dir: "down" as Dir, frame: 0, walkDist: 0,
       moving: false, timer: 1.2 + i * 0.9, tx: home.x, ty: home.y,
       zone: [cfg.zone[0] + dx, cfg.zone[1] + dy, cfg.zone[2] + dx, cfg.zone[3] + dy] as [number, number, number, number],
       speed: cfg.speed, step: null,
@@ -5006,7 +5087,7 @@ export function App() {
         if (ent) {
           if (ent.data.area !== pl.area) { ent.x = pl.x; ent.y = pl.y; }
           ent.data = pl;
-        } else remoteRef.current.set(pl.id, { data: pl, x: pl.x, y: pl.y, frame: 0, speech: "", speechUntil: 0 });
+        } else remoteRef.current.set(pl.id, { data: pl, x: pl.x, y: pl.y, frame: 0, walkDist: 0, speech: "", speechUntil: 0 });
       }
       for (const [id, ent] of [...remoteRef.current.entries()]) {
         if (!seen.has(id) && nowMs - (ent.data.at ?? 0) >= 12000) remoteRef.current.delete(id);
@@ -5047,12 +5128,12 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen]);
 
-  /* ---------- casamento (teste): NPC e jogador online ----------
-     Casou, SÓ o gold dos dois vira um saldo único sincronizado
-     (somando ao casar); inventário, bags e equipamentos
-     continuam separados, de cada um, por enquanto. Com NPC o
-     saldo é o do herói (NPC não tem gold guardado). Com
-     jogador online o saldo mora no servidor: cada ganho/gasto
+  /* ---------- casamento (teste): só jogador online ----------
+     NPC não tem opção de casar. Casou com jogador online, SÓ o
+     gold dos dois vira um saldo único sincronizado (somando ao
+     casar); inventário, bags e equipamentos continuam
+     separados, de cada um, por enquanto. O saldo mora no
+     servidor: cada ganho/gasto
      sincroniza com versão e o cônjuge adota; mudança dos dois
      ao mesmo tempo junta pela diferença. Divórcio divide só o
      gold meio a meio; a parte de quem estiver offline fica
@@ -5533,43 +5614,11 @@ export function App() {
     buzz(18);
   };
 
-  const confirmNpcMarriage = () => {
-    const h = heroRef.current;
-    const npc = npcProposal;
-    if (!h || !npc) return;
-    setNpcProposal(null);
-    if (h.spouse) {
-      showToast(`Você já é casado com ${h.spouse.name}. Para casar de novo, primeiro se divorcia em Herói > Status.`);
-      return;
-    }
-    const nextHero: Hero = {
-      ...h,
-      spouse: { kind: "npc", name: npc.name, npcId: npc.id, since: Date.now() },
-    };
-    heroRef.current = nextHero;
-    setHero(nextHero);
-    playSound(880, 0.2); buzz(60);
-    showToast(`Casados! Você e ${npc.name} agora dividem o gold: ${h.gold} de ouro no saldo dos dois. Seu inventário continua seu.`);
-    sayCompanion(`Casou com ${npc.name}, cara! Agora o gold é dos dois, inventário de cada um!`, 4200);
-    persistRef.current();
-  };
-
   const confirmDivorce = async () => {
     const h = heroRef.current;
     if (!h?.spouse || marriageBusy) return;
     const spouse = h.spouse;
     setDivorceConfirm(false);
-    if (spouse.kind === "npc") {
-      /* NPC não tinha gold guardado: o saldo era o seu, então
-         no divórcio o gold e o inventário ficam todos com você */
-      const nextHero: Hero = { ...h, spouse: null };
-      heroRef.current = nextHero;
-      setHero(nextHero);
-      playSound(440, 0.16);
-      showToast(`Divórcio com ${spouse.name} concluído. Seu gold (${h.gold} de ouro) e seu inventário continuam seus.`);
-      persistRef.current();
-      return;
-    }
     const identity = marriageIdentityNow();
     if (!identity || !spouse.marriageId) return;
     setMarriageBusy(true);
@@ -5591,7 +5640,7 @@ export function App() {
     householdRef.current = save.household ?? null;
     mergeSubmittedRef.current = "";
     setIncomingProposal(null); setOutgoingProposal(null); setPendingMerge(null);
-    setNpcProposal(null); setDivorceConfirm(false);
+    setDivorceConfirm(false);
     setPersonMenu(null); setFriends([]);
     setIncomingFriendRequests([]); setOutgoingFriendRequests([]);
     outgoingFriendRef.current = [];
@@ -5618,7 +5667,7 @@ export function App() {
     companionRef.current = {
       x: compSpawn.x,
       y: compSpawn.y,
-      dir: "down", frame: 0, moving: false,
+      dir: "down", frame: 0, moving: false, walkDist: 0,
       speech: "", speechUntil: 0, nextSpeechAt: performance.now() + 24000, stuckFor: 0, nextRegenAt: 0, step: null,
     };
     setChatMessages(save.chat ?? []);
@@ -5678,8 +5727,13 @@ export function App() {
   };
 
   const startGame = () => {
-    const name = fName.trim();
+    const name = fName.normalize("NFC").trim().replace(/\s+/g, " ");
     if (!name) { setNameError("Escreva um nome para o herói."); return; }
+    const problema = problemaNome(name);
+    if (problema) {
+      setNameError(mensagemNome(problema, "heroi"));
+      return;
+    }
     const slotIndex = creatingSlot ?? slotsRef.current.findIndex((s) => !s);
     if (slotIndex < 0 || slotsRef.current[slotIndex]) {
       setNameError("Esse slot já tem um personagem. Volte e escolha um slot vazio.");
@@ -5687,10 +5741,11 @@ export function App() {
     }
     const v = VOCATIONS[fVocation];
     const newHero: Hero = {
-      /* Cavaleiro é o principal/padrão: personagem novo já
-         nasce com ele; a Capa Azul é só traje opcional que
-         ele pode vestir depois, na troca de traje do Status */
-      name, heroId: newHeroId(), spouse: null, ...CAVALEIRO_LOOK, outfitsUnlocked: false, outfitChosen: true, goldenChosen: true, rabbitChosen: true, prateadoChosen: true, criadorChosen: true, principalChosen: true, cavaleiroChosen: true, criadorUnlocked: false, vocation: fVocation,
+      /* Jogador Principal novo é o principal/padrão:
+         personagem novo já nasce com ele; Cabeça de Abóbora
+         e Musculoso são só trajes opcionais que ele pode
+         vestir depois, na troca de traje do Status */
+      name, heroId: newHeroId(), spouse: null, ...PRINCIPAL_LPC_LOOK, outfitsUnlocked: false, outfitChosen: true, goldenChosen: true, rabbitChosen: true, prateadoChosen: true, criadorChosen: true, principalChosen: true, cavaleiroChosen: true, principalLpcChosen: true, criadorUnlocked: false, vocation: fVocation,
       level: 1, xp: 0, hp: v.hp, maxHp: v.hp, mp: v.mp, maxMp: v.mp, gold: 40, potions: 0, manaPotions: 0,
       /* todo jogador começa com 0 de atributo e 0 pontos */
       attributes: emptyAttributes(),
@@ -5720,7 +5775,7 @@ export function App() {
     applySaveToGame(save, slotIndex, { story: true });
     posRef.current = { x: VILAREJO_SPAWN.x, y: VILAREJO_SPAWN.y, dir: "up", frame: 0, moving: false, run: 0, state: "idle", pushing: false, walkDist: 0 };
     companionRef.current = {
-      x: VILAREJO_SPAWN.x + 74, y: VILAREJO_SPAWN.y + 24, dir: "up", frame: 0, moving: false,
+      x: VILAREJO_SPAWN.x + 74, y: VILAREJO_SPAWN.y + 24, dir: "up", frame: 0, moving: false, walkDist: 0,
       speech: "", speechUntil: 0, nextSpeechAt: performance.now() + 24000, stuckFor: 0, nextRegenAt: 0, step: null,
     };
   };
@@ -5908,9 +5963,21 @@ export function App() {
   const submitAccount = async () => {
     const origin = accountOrigin;
     const mode = accountMode;
-    const username = accountUser.trim();
-    if (!/^[A-Za-z0-9_.-]{3,20}$/.test(username)) {
-      setAccountError("Usuário precisa ter de 3 a 20 letras, números, ponto, traço ou underline, sem espaço.");
+    const username = accountUser.normalize("NFC").trim();
+    if (mode === "criar") {
+      /* conta nova: só letras, sem vulgar, número ou símbolo */
+      const problema = problemaNome(username, { espaco: false });
+      if (problema) {
+        setAccountError(mensagemNome(problema, "usuario"));
+        return;
+      }
+      if (!/^\p{L}{3,20}$/u.test(username)) {
+        setAccountError("Usuário precisa ter de 3 a 20 letras, sem espaço.");
+        return;
+      }
+    } else if (!/^[\p{L}0-9_.-]{3,20}$/u.test(username)) {
+      /* entrar aceita usuário antigo com número/símbolo */
+      setAccountError("Confere o usuário: de 3 a 20 caracteres, sem espaço.");
       return;
     }
     if (accountPassword.length < 8) {
@@ -6223,11 +6290,17 @@ export function App() {
     c.bursts = [...c.bursts.slice(-7), { x, y, color, startedAt: performance.now(), big }];
   };
   const burstColorOf = (h: Hero, skill: boolean) =>
-    h.style === "principal" ? "#57c8ff"
+    (h.style === "principal-lpc" ? "#c7d2e0"
+    : h.style === "principal" ? "#57c8ff"
     : h.style === "base" ? "#ffd9a0"
     : h.style === "capa-vermelha" ? "#e8452c"
     : h.style === "preto" ? "#c7d2e0"
     : h.style === "capa-azul" ? "#57a0ff"
+    : h.style === "cavaleiro-preto" ? "#c7d2e0"
+    : h.style === "leon" ? "#c98a2d"
+    : h.style === "abobora" ? "#e8761a"
+    : h.style === "musculoso" ? "#d9a066"
+    : h.style === "gato" ? "#e8761a"
     : h.style === "sombrio" ? "#a855f7"
     : h.style === "criador" ? "#38bdf8"
     : h.style === "prateado" ? "#57c8ff"
@@ -6236,7 +6309,7 @@ export function App() {
     : skill && h.vocation === "mago" ? "#ff8a3d"
     : skill && h.vocation === "sacerdote" ? "#ffe27a"
     : skill && h.vocation === "arqueiro" ? "#e8c87a"
-    : "#bfe8ff";
+    : "#bfe8ff");
 
   /* morte do mob no mapa: efeito, XP/ouro/drop/missão como antes,
      respawn no tempo de antes (45s; chefão não volta) */
@@ -6583,8 +6656,11 @@ export function App() {
     if (!h || h.hp <= 0) return; // já caiu: ninguém bate em quem está no chão
     const def = MONSTERS[m.type];
     /* lobo da Floresta: janela da mordida um pouco maior, para
-       o avanço de cabeça baixa e as presas aparecerem inteiros */
-    m.attackUntil = performance.now() + (isFlorestaWolf(m) ? 560 : 420);
+       o avanço de cabeça baixa e as presas aparecerem inteiros;
+       vampiro: janela maior ainda, para os 12 quadros da magia
+       de sangue tocarem inteiros do começo ao fim */
+    m.attackStartedAt = performance.now();
+    m.attackUntil = m.attackStartedAt + (isVampiro(m) ? 720 : isFlorestaWolf(m) ? 560 : 420);
     /* lobo encara pelo eixo dominante puro: sprite e avanço da
        mordida saem só numa das quatro direções, sem diagonal.
        Por bloco, o mob vira para o lado exato do bloco vizinho
@@ -6624,7 +6700,7 @@ export function App() {
     addMapFloater(posRef.current.x, posRef.current.y - 92, `-${dmg}${crit ? " CRÍTICO!" : ""}`, crit ? "#ffd23e" : "#ff6b5c");
     /* mordida do lobo: clarão maior no herói, junto do número */
     addMapBurst(posRef.current.x, posRef.current.y - 40, "#ff6b5c", isFlorestaWolf(m));
-    if (hp <= 0 && (h.style === "principal" || h.style === "cavaleiro" || h.style === "capa-vermelha" || h.style === "preto" || h.style === "capa-azul")) {
+    if (hp <= 0 && usesPrincipalAnim(h.style)) {
       /* Personagem Principal caindo: toca a morte da folha dele
          no mapa (cambaleia, ajoelha e cai deitado) e só então
          acorda no checkpoint/vilarejo, como antes */
@@ -6642,7 +6718,7 @@ export function App() {
       reviveHero();
     } else {
       /* levando dano: quadros RECEBER DANO da folha do principal */
-      if (h.style === "principal" || h.style === "cavaleiro" || h.style === "capa-vermelha" || h.style === "preto" || h.style === "capa-azul") {
+      if (usesPrincipalAnim(h.style)) {
         const nowMs = performance.now();
         combatRef.current.heroHurtStartedAt = nowMs;
         combatRef.current.heroHurtUntil = nowMs + PRINCIPAL_ANIM_SECONDS.dano * 1000;
@@ -7922,9 +7998,27 @@ export function App() {
       keysRef.current.delete(k);
       movementKeysRef.current = movementKeysRef.current.filter((key) => key !== k);
     };
+    /* soltou fora da janela / trocou de app / tela apagou: zera
+       teclado e joystick para o herói não ficar andando sozinho
+       (termina o bloco atual e para alinhado, no Idle) */
+    const resetInput = () => {
+      keysRef.current.clear();
+      movementKeysRef.current = [];
+      joyRef.current = { x: 0, y: 0 };
+      joyAxisRef.current = null;
+      setKnob({ x: 0, y: 0 });
+    };
+    const onVisibility = () => { if (document.hidden) resetInput(); };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
-    return () => { window.removeEventListener("keydown", down); window.removeEventListener("keyup", up); };
+    window.addEventListener("blur", resetInput);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", resetInput);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   /* ---------- loop do jogo + desenho do mapa ---------- */
@@ -8390,6 +8484,9 @@ export function App() {
             : null);
         /* joystick ou teclado assume na hora e cancela o destino */
         if (manualDir) autoRef.current = null;
+        /* parado de verdade (sem passo em curso): o próximo
+           passo recomeça o ciclo alinhado no contato */
+        const heroWasIdle = pos.state === "idle" && !heroStepRef.current;
 
         /* andar sozinho até o ponto tocado no mapa, seguindo o
            caminho nas 4 direções e desviando dos obstáculos */
@@ -8431,12 +8528,11 @@ export function App() {
           const manualSpeed = mounted
             ? (mag <= 0.6 ? 92 + 104 * mag : 154 + ((mag - 0.6) / 0.4) * 131)
             : HERO_WALK_SPEED;
-          const frameRate = mounted
-            ? 6.8 + mag * 5.2
-            : HERO_WALK_FRAME_RATE;
           let remaining = dt;
           let intentDir: Dir | null = null;
           let stepping = false;
+          let traveledThisTick = 0;
+          let walkAligned = false;
           pos.pushing = false;
           while (remaining > 0.0001) {
             if (!heroStepRef.current) {
@@ -8484,6 +8580,10 @@ export function App() {
                 }
                 break;
               }
+              if (heroWasIdle && !walkAligned) {
+                pos.walkDist = alignWalkDistance(pos.walkDist);
+                walkAligned = true;
+              }
               heroStepRef.current = { toX, toY, dir, speed };
               pos.dir = dir;
               if (autoRef.current) autoRef.current.stuckFor = 0;
@@ -8497,17 +8597,18 @@ export function App() {
             else if (autoRef.current) step.speed = mounted ? 205 : HERO_WALK_SPEED;
             pos.dir = step.dir;
             intentDir = step.dir;
-            stepping = true;
-            const before = remaining;
+            const beforeX = pos.x;
+            const beforeY = pos.y;
             remaining = advanceGridStep(pos, step, remaining);
-            /* quadros sincronizados com o deslize: a fase avança
-               pelos pixels realmente andados neste quadro (a pé,
-               1 pose a cada ~15,5px; ciclo inteiro por bloco),
-               então pé nunca patina nem arrasta se o celular
-               engasgar — parou de deslizar, parou o ciclo */
-            const traveled = step.speed * (before - remaining);
+            /* quadros sincronizados com a distância realmente
+               percorrida: mede o deslocamento real deste quadro
+               (não velocidade x tempo) e acumula — 1 pose a cada
+               16px, ciclo inteiro por bloco de 64, nas quatro
+               direções, a pé ou montado, mesmo se o celular
+               engasgar. Parou de deslizar, parou o ciclo. */
+            const traveled = Math.hypot(pos.x - beforeX, pos.y - beforeY);
+            traveledThisTick += traveled;
             pos.walkDist += traveled;
-            pos.frame += traveled * (frameRate / step.speed);
             if (pos.x === step.toX && pos.y === step.toY) {
               heroStepRef.current = null;
             }
@@ -8516,11 +8617,21 @@ export function App() {
              o bloco vizinho (entrada travada até o centro);
              soltou, bateu na parede ou chegou = Idle virado
              para a última direção, sem voltar para a frente */
+          /* Walk só se deslizou de verdade neste quadro ou ainda
+             está no meio do bloco (soltou o joystick: termina o
+             bloco e para alinhado no Idle, sem andar no lugar) */
+          stepping = traveledThisTick > 0.0001 || heroStepRef.current !== null;
           pos.moving = stepping;
           pos.state = stepping ? "walk" : "idle";
+          pos.frame = walkPhaseFromDistance(pos.walkDist);
           if (stepping) pos.pushing = false;
           autoDir = manualDir ? null : intentDir;
         } else {
+          const freeStartX = pos.x;
+          const freeStartY = pos.y;
+          if (heroWasIdle && (manualDir || autoRef.current)) {
+            pos.walkDist = alignWalkDistance(pos.walkDist);
+          }
           const auto = autoRef.current;
           if (!manualDir && auto) {
             const wp = auto.path[0];
@@ -8580,15 +8691,11 @@ export function App() {
                   } else {
                     pos.run = 0;
                   }
-                  pos.frame += dt * (mounted ? 9.2 : HERO_WALK_FRAME_RATE);
                 }
               }
             }
           }
           const moveDir = manualDir;
-          pos.moving = moveDir !== null || autoDir !== null;
-          pos.pushing = false;
-          pos.state = pos.moving ? "walk" : "idle";
           if (moveDir) {
             /* a pé, um ritmo só: joystick fraco ou até o fim,
                WASD/setas com ou sem Shift, tudo na mesma
@@ -8620,13 +8727,21 @@ export function App() {
                desliza de lado, sem atravessar */
             moveEntity(pos, stepX * sp * dt, stepY * sp * dt, areaId, slideHint, true, bodyBlockedFor(pos, areaId));
             pos.dir = moveDir;
-            /* ciclo de passos de andar, ritmo constante a pé */
-            pos.frame += dt * (mounted ? 6.8 + mag * 5.2 : HERO_WALK_FRAME_RATE);
           } else if (!mounted) {
             pos.run = 0;
           } else if (!autoDir) {
             pos.run += (0 - pos.run) * Math.min(1, dt * 9);
           }
+          /* andar livre/clique: a fase sai do deslocamento real
+             deste quadro (colisão pode ter segurado ou deslizado
+             de lado) — empurrando parede sem sair do lugar é
+             Idle virado + pushing, nunca andar no lugar */
+          const freeTraveled = Math.hypot(pos.x - freeStartX, pos.y - freeStartY);
+          pos.walkDist += freeTraveled;
+          pos.frame = walkPhaseFromDistance(pos.walkDist);
+          pos.moving = freeTraveled > 0.0001;
+          pos.pushing = !pos.moving && (moveDir !== null || autoDir !== null);
+          pos.state = pos.moving ? "walk" : "idle";
         }
         /* Cauã jr seguindo o herói com atraso natural: anda somente
            nas quatro direções, contorna casas/árvores um eixo de cada
@@ -8703,6 +8818,8 @@ export function App() {
             }
             let remaining = dt;
             comp.moving = false;
+            const compWasIdle = !comp.step;
+            let compWalkAligned = false;
             while (remaining > 0.0001) {
               const dx = goalX - comp.x; const dy = goalY - comp.y;
               const dist = Math.hypot(dx, dy);
@@ -8740,6 +8857,10 @@ export function App() {
                   const blocked = (x: number, y: number) =>
                     monsterTileBlocked(areaId)(x, y) || heroTileBlocked(x, y);
                   if (!tileStepFree(comp.x, comp.y, toX, toY, areaId, blocked)) continue;
+                  if (compWasIdle && !compWalkAligned) {
+                    comp.walkDist = alignWalkDistance(comp.walkDist);
+                    compWalkAligned = true;
+                  }
                   comp.step = { toX, toY, dir: candidate, speed };
                   comp.dir = candidate;
                   comp.stuckFor = index >= 2 ? comp.stuckFor + remaining : 0;
@@ -8762,12 +8883,14 @@ export function App() {
               step.speed = mounted
                 ? Math.max(190, Math.min(340, 182 + (distNow - 60) * 1.15))
                 : Math.max(99, Math.min(178, 94 + (distNow - 60) * 0.62));
-              comp.moving = true;
-              const before = remaining;
+              const compBeforeX = comp.x;
+              const compBeforeY = comp.y;
               remaining = advanceGridStep(comp, step, remaining);
-              comp.frame += (before - remaining) * (mounted
-                ? (step.speed > 170 ? 9 : 5.8)
-                : (step.speed > 136 ? 7.2 : 4.6));
+              const compTraveled = Math.hypot(
+                comp.x - compBeforeX, comp.y - compBeforeY);
+              comp.walkDist += compTraveled;
+              comp.frame = walkPhaseFromDistance(comp.walkDist);
+              if (compTraveled > 0.0001 || comp.step) comp.moving = true;
               if (comp.x === step.toX && comp.y === step.toY) comp.step = null;
             }
             if (pos.moving && now > comp.nextSpeechAt && now > comp.speechUntil) {
@@ -8792,6 +8915,9 @@ export function App() {
               teleportNear();
               comp.moving = false;
             } else {
+              const freeCompX = comp.x;
+              const freeCompY = comp.y;
+              if (!comp.moving) comp.walkDist = alignWalkDistance(comp.walkDist);
               const startAt = comp.moving ? 64 : 84;
               if (dist > startAt) {
                 /* Cauã jr acompanha o ritmo novo do herói: a pé
@@ -8829,9 +8955,10 @@ export function App() {
                 }
                 comp.moving = moved;
                 if (moved) {
-                  comp.frame += dt * (mounted
-                    ? (speed > 170 ? 9 : 5.8)
-                    : (speed > 136 ? 7.2 : 4.6));
+                  /* fase pela distância real do passo (moveEntity
+                     pode deslizar de lado na parede) */
+                  comp.walkDist += Math.hypot(comp.x - freeCompX, comp.y - freeCompY);
+                  comp.frame = walkPhaseFromDistance(comp.walkDist);
                   comp.stuckFor = detouring ? comp.stuckFor + dt : 0;
                   if (comp.stuckFor > 1.6 && dist > 110) teleportNear();
                 } else {
@@ -8853,7 +8980,11 @@ export function App() {
           } else {
             /* esperando: termina o bloco atual e para alinhado */
             if (gridOn() && comp.step && gridStepValid(comp, comp.step)) {
+              const waitX = comp.x;
+              const waitY = comp.y;
               advanceGridStep(comp, comp.step, dt);
+              comp.walkDist += Math.hypot(comp.x - waitX, comp.y - waitY);
+              comp.frame = walkPhaseFromDistance(comp.walkDist);
               if (comp.x === comp.step.toX && comp.y === comp.step.toY) comp.step = null;
               comp.moving = comp.step !== null;
             } else {
@@ -8871,9 +9002,9 @@ export function App() {
           if (!m.alive) {
             if (now > m.respawnAt && !MONSTERS[m.type].boss) {
               m.alive = true; m.x = m.hx; m.y = m.hy;
-              m.hp = m.maxHp; m.nextAttackAt = 0; m.attackUntil = 0; m.hurtUntil = 0; m.diedAt = 0;
+              m.hp = m.maxHp; m.nextAttackAt = 0; m.attackUntil = 0; m.hurtUntil = 0; m.attackStartedAt = 0; m.diedAt = 0;
               m.vx = 0; m.vy = 0; m.chaseDir = null; m.step = null;
-              m.dir = m.type === "guardiao" || m.type === "fantasma-oeste" || isFlorestaWolf(m) ? "down" : "right"; m.moveDir = "down";
+              m.dir = m.type === "guardiao" || m.type === "fantasma-oeste" || isVampiro(m) || isFlorestaWolf(m) ? "down" : "right"; m.moveDir = "down";
             }
             continue;
           }
@@ -8893,6 +9024,7 @@ export function App() {
                 : m.type === "lobo-cristalino" ? 46
                 : m.type === "aranha-pedras" ? 44
                 : m.type === "fantasma-oeste" ? 46
+                : isVampiro(m) ? 48
                 : m.type === "lodo-cristalino" ? 38 : 42;
               const [wanderX, wanderY] = DIR_VECTOR[wanderDir];
               /* vagar é um eixo só por vez (vx ou vy, nunca os
@@ -8959,6 +9091,7 @@ export function App() {
               : m.type === "aranha-pedras" ? 60
               : isFlorestaWolf(m) ? 84
               : m.type === "fantasma-oeste" ? 64
+              : isVampiro(m) ? 66
               : m.type === "lodo-cristalino" ? 54 : 58;
             m.vx = chaseX * chaseSp;
             m.vy = chaseY * chaseSp;
@@ -9277,8 +9410,11 @@ export function App() {
               /* herói perto: termina o bloco atual, para alinhado e
                  olha para ele, acessível para conversar */
               if (gridOn() && npc.step) {
+                const npcBeforeX = npc.x;
+                const npcBeforeY = npc.y;
                 advanceGridStep(npc, npc.step, dt);
-                npc.frame += dt * 5.0;
+                npc.walkDist += Math.hypot(npc.x - npcBeforeX, npc.y - npcBeforeY);
+                npc.frame = walkPhaseFromDistance(npc.walkDist);
                 if (npc.x === npc.step.toX && npc.y === npc.step.toY) npc.step = null;
                 npc.moving = npc.step !== null;
               } else {
@@ -9301,7 +9437,10 @@ export function App() {
                   found = true;
                 }
               }
-              if (found) { npc.moving = true; npc.timer = 7; }
+              if (found) {
+                npc.walkDist = alignWalkDistance(npc.walkDist);
+                npc.moving = true; npc.timer = 7;
+              }
               else npc.timer = rand(1.6, 3.2);
               continue;
             }
@@ -9338,9 +9477,11 @@ export function App() {
                 }
                 const step = npc.step;
                 if (!step) break;
-                const before = remaining;
+                const npcBeforeX = npc.x;
+                const npcBeforeY = npc.y;
                 remaining = advanceGridStep(npc, step, remaining);
-                npc.frame += (before - remaining) * 5.0;
+                npc.walkDist += Math.hypot(npc.x - npcBeforeX, npc.y - npcBeforeY);
+                npc.frame = walkPhaseFromDistance(npc.walkDist);
                 if (npc.x === step.toX && npc.y === step.toY) npc.step = null;
               }
               continue;
@@ -9351,6 +9492,8 @@ export function App() {
               continue;
             }
             let moved = false;
+            const npcFreeX = npc.x;
+            const npcFreeY = npc.y;
             /* eixo travado: anda em cruz até o pontinho, sprite
                sempre olhando para a direção do passo */
             for (const attempt of cardinalDirsToward(dx, dy, npc.dir)) {
@@ -9370,8 +9513,10 @@ export function App() {
               moved = true;
               break;
             }
-            if (moved) npc.frame += dt * 5.0;
-            else { npc.moving = false; npc.timer = rand(1.4, 2.8); }
+            if (moved) {
+              npc.walkDist += Math.hypot(npc.x - npcFreeX, npc.y - npcFreeY);
+              npc.frame = walkPhaseFromDistance(npc.walkDist);
+            } else { npc.moving = false; npc.timer = rand(1.4, 2.8); }
           }
         }
         /* segunda quest da Lume: andar por cima da flor no campo
@@ -10245,6 +10390,7 @@ export function App() {
                       : ghostKind === "goblin" ? "goblin"
                       : ghostKind === "esqueleto" ? "esqueleto"
                       : ghostKind === "fantasma" ? "fantasma-oeste"
+                      : ghostKind === "vampiro" ? "vampiro-verde"
                       : ghostKind === "mob" && selected
                         ? SPAWNS[Number(selected.id.replace("mob-", ""))]?.type ?? null
                         : null;
@@ -10307,27 +10453,27 @@ export function App() {
           characters({
             y: ny,
             fn: () => {
-              if (npc.id === "pai" || npc.id === "ravi" || npc.id === "mira" || npc.id === "tobe" || npc.id === "nia" || npc.id === "lino") {
-                /* Pai ainda não tem folha recortada: desenhado
-                   pelo sistema de personagens do jogo (barba,
-                   roupa verde de caçador), nas quatro direções */
+              if (npc.id === "ravi" || npc.id === "mira" || npc.id === "nia") {
+                /* Ravi, Mira e Nia ainda não têm sprite própria:
+                   desenhados pelo sistema de personagens do
+                   jogo, nas quatro direções. Pai (guarda), Tobé
+                   (ferreiro) e Sábio Lino (pesquisador) entraram
+                   nas sprites revisadas do ZIP, via drawNpc */
                 drawPerson(ctx, nx, ny,
                   charMapScale(areaId) * NPC_MAP_SCALE_FACTOR,
                   npc.appearance, ent?.dir ?? "down", ent?.frame ?? 0,
-                  ent?.moving ?? false, { beard: !!npc.beard, apron: !!npc.apron, small: !!npc.small, time: t });
+                  ent?.moving ?? false, {
+                    beard: !!npc.beard, apron: !!npc.apron, small: !!npc.small, time: t,
+                    walkPhase: ent ? walkPhaseFromDistance(ent.walkDist) : undefined,
+                  });
               } else {
                 drawNpc(ctx, npc.id as NpcArtId, nx, ny,
                   charMapScale(areaId) * NPC_MAP_SCALE_FACTOR,
                   ent?.dir ?? "down", ent?.frame ?? 0, ent?.moving ?? false,
-                  t + npc.x * 0.01);
+                  t + npc.x * 0.01,
+                  ent ? walkPhaseFromDistance(ent.walkDist) : undefined);
               }
               label(ctx, npc.name, nx, ny - 68);
-              /* NPC casado com o herói: cônjuge acima do nome dele */
-              const heroSpouseNpc = heroRef.current?.spouse;
-              const npcIsSpouse = heroSpouseNpc?.kind === "npc" && heroSpouseNpc.npcId === npc.id;
-              if (npcIsSpouse && heroRef.current) {
-                spouseLabel(ctx, heroRef.current.name, nx, ny - 68);
-              }
               /* sinal de quest pulando na cabeça do NPC (pedido
                  de Cauã, fluxo do vídeo): ? dourado = tem quest
                  pra PEGAR; ! dourado = quest concluída pronta
@@ -10367,9 +10513,7 @@ export function App() {
                 npc.id === "anciao" && ([2, 4, 7].includes(q) || (q === 6 && progressRef.current.bossDefeated)) ? "!" : "";
               if (marker) {
                 const jump = Math.abs(Math.sin(t * 5.2 + npc.x * 0.01)) * 9;
-                /* com a linha de cônjuge acima do nome, o ?/!
-                   sobe junto para não ficar por cima dela */
-                const my = ny - (npcIsSpouse ? 108 : 86) - jump;
+                const my = ny - 86 - jump;
                 ctx.save();
                 ctx.font = "900 34px 'Trebuchet MS', Verdana, sans-serif";
                 ctx.textAlign = "center";
@@ -10396,17 +10540,19 @@ export function App() {
       for (const m of monstersRef.current) {
         /* slime de fora do cercado morto agora ainda aparece
            pulando (JUMP da folha) por um instante, o Guardião
-           desaba e o Fantasma da Trilha se desfaz em layers
-           subindo; os outros mobs somem na hora, como antes */
+           desaba, o Fantasma da Trilha se desfaz em layers
+           subindo e o vampiro vira fumaça na folha dele; os
+           outros mobs somem na hora, como antes */
         const dying = !m.alive && ((m.type === "slime-paz" && now - m.diedAt < 650)
           || (m.type === "fantasma-oeste" && now - m.diedAt < 750)
+          || (isVampiro(m) && now - m.diedAt < 900)
           || (m.type === "guardiao" && now - m.diedAt < 900));
         if (m.area !== areaId || (!m.alive && !dying)) continue;
         characters({
           y: m.y,
           fn: () => {
             if (dying) {
-              const dieMs = m.type === "guardiao" ? 900 : m.type === "fantasma-oeste" ? 750 : 650;
+              const dieMs = m.type === "guardiao" || isVampiro(m) ? 900 : m.type === "fantasma-oeste" ? 750 : 650;
               ctx.save();
               ctx.globalAlpha = Math.max(0, 1 - (now - m.diedAt) / dieMs);
               drawMonster(ctx, m.x, m.y, m.type === "guardiao" ? BOSS_MAP_SCALE : MONSTER_MAP_SCALE, m.type, ((now - m.diedAt) / dieMs) * 8, m.dir, "die", false);
@@ -10434,10 +10580,21 @@ export function App() {
             const wolfShakeVertical = isFlorestaWolf(m) && (m.dir === "up" || m.dir === "down");
             const shakeX = wolfShakeVertical ? 0 : shake;
             const shakeY = wolfShakeVertical ? shake : 0;
-            drawMonster(ctx, m.x + shakeX, m.y + shakeY, MONSTERS[m.type].boss || MONSTERS[m.type].guardian ? BOSS_MAP_SCALE : areaId === "mamaco" || isMasmorra(areaId) ? MAMACO_MONSTER_MAP_SCALE : MONSTER_MAP_SCALE, m.type, t * 6 + m.id, m.dir, pose, Math.hypot(m.vx, m.vy) > 0, areaId);
+            /* vampiro atacando/apanhando: o frame é o progresso
+               do golpe (12 quadros de magia em 720ms, 4 de dano
+               em 320ms), contado do começo para a sequência
+               tocar inteira; parado/andando é o relógio de
+               sempre, igual aos outros mobs */
+            const monsterFrame = isVampiro(m) && pose === "attack"
+              ? ((now - m.attackStartedAt) / 720) * 12
+              : isVampiro(m) && pose === "hurt"
+                ? ((now - (m.hurtUntil - 320)) / 320) * 4
+                : t * 6 + m.id;
+            drawMonster(ctx, m.x + shakeX, m.y + shakeY, MONSTERS[m.type].boss || MONSTERS[m.type].guardian ? BOSS_MAP_SCALE : areaId === "mamaco" || isMasmorra(areaId) ? MAMACO_MONSTER_MAP_SCALE : MONSTER_MAP_SCALE, m.type, monsterFrame, m.dir, pose, Math.hypot(m.vx, m.vy) > 0, areaId);
             /* nome e barrinha de HP do mob alvo (e de quem já apanhou) */
-            const nameY = m.y - (m.type === "lobo" && areaId === "floresta-paz" ? 82
-              : m.type === "guardiao" ? 132
+            const nameY = m.y - (m.type === "guardiao" ? 132
+              : isVampiro(m) ? 72
+              : m.type === "orc" ? 78
               : MONSTERS[m.type].boss ? 104
               : m.type === "golem-pedra" ? 86
               : m.type === "golem-mamaco" ? 80 : 66);
@@ -10474,10 +10631,16 @@ export function App() {
         const dx = ent.data.x - ent.x;
         const dy = ent.data.y - ent.y;
         const dist = Math.hypot(dx, dy);
-        if (dist > 340) { ent.x = ent.data.x; ent.y = ent.data.y; }
-        else if (dist > 1.5) {
+        let remoteTraveled = 0;
+        if (dist > 340) {
+          ent.x = ent.data.x; ent.y = ent.data.y;
+          ent.walkDist = alignWalkDistance(ent.walkDist);
+        } else if (dist > 1.5) {
           /* interpolação em cruz: um eixo de cada vez, sem cortar
-             na diagonal entre posições da rede */
+             na diagonal entre posições da rede. A fase do andar
+             acumula só os pixels que ele realmente deslizou
+             nesta tela — chegou e parou, é Idle, mesmo se o
+             último pacote ainda dizia "andando". */
           const step = Math.min(dist, Math.max(150, dist * 3.2) * dt);
           const dir = cardinalDirsToward(dx, dy, ent.data.dir)[0] ?? "down";
           const [sx, sy] = DIR_VECTOR[dir];
@@ -10485,9 +10648,11 @@ export function App() {
           const move = Math.min(step, axisDist);
           ent.x += sx * move;
           ent.y += sy * move;
-          ent.frame += dt * (ent.data.mounted ? 10 : HERO_WALK_FRAME_RATE);
+          remoteTraveled = move;
+          ent.walkDist += move;
+          ent.frame = walkPhaseFromDistance(ent.walkDist);
         }
-        const walking = dist > 3 || ent.data.moving;
+        const walking = remoteTraveled > 0.0001;
         const rx = ent.x; const ry = ent.y;
         const remote = ent.data;
         characters({
@@ -10505,6 +10670,7 @@ export function App() {
               drawMount(ctx, rx, ry, u, remote.dir, ent.frame, walking, {
                 time: t,
                 run: remote.run,
+                walkPhase: mountPhaseFromDistance(ent.walkDist),
                 drawRider: (px, py, pu, pdir) =>
                   drawPerson(ctx, px, py, pu, playableAppearance(remote), pdir, 0, false, { ...equipOpts, hideShadow: true }),
               });
@@ -10513,10 +10679,10 @@ export function App() {
                 /* a pé ninguém corre: sem poeira/inclinação de
                    outro jogador, mesmo de versão antiga */
                 run: 0,
-                /* Principal de outro jogador: passos amarrados
-                   na distância que ele desliza no mapa, igual
-                   ao herói (ciclo inteiro por bloco de 64) */
-                walkPhase: principalWalkPhase(rx, ry),
+                /* outro jogador: passos amarrados na distância
+                   que a interpolação realmente deslizou, igual
+                   ao herói local (ciclo por bloco de 64) */
+                walkPhase: walkPhaseFromDistance(ent.walkDist),
                 attack: remote.attacking ? (t * 1.4) % 1 : undefined,
                 ...equipOpts,
               });
@@ -10549,6 +10715,7 @@ export function App() {
               : 0;
             drawPerson(ctx, comp.x, comp.y, charMapScale(areaId), COMPANION_APP, comp.dir, comp.frame, comp.moving, {
               identity: "caua-jr", time: t,
+              walkPhase: walkPhaseFromDistance(comp.walkDist),
               attack: compAtkProg > 0 ? compAtkProg : undefined,
             });
             label(ctx, `${COMPANION_NAME}  Nv.${h.level}`, comp.x, comp.y - (areaId === "mamaco" || isMasmorra(areaId) ? 74 : 87), "#b8fff2");
@@ -10580,7 +10747,7 @@ export function App() {
             const ghost = settingsRef.current.invisibleToMonsters;
             if (ghost) ctx.globalAlpha = 0.55;
             const cbtHero = combatRef.current;
-            const principalDown = (h.style === "principal" || h.style === "cavaleiro" || h.style === "capa-vermelha" || h.style === "preto" || h.style === "capa-azul") && h.hp <= 0
+            const principalDown = usesPrincipalAnim(h.style) && h.hp <= 0
               && now < cbtHero.heroDeathUntil + 400;
             if (principalDown) {
               /* morte do Personagem Principal no mapa: quadros da
@@ -10600,6 +10767,7 @@ export function App() {
               drawMount(ctx, pos.x, pos.y, u, pos.dir, pos.frame, pos.moving, {
                 time: t,
                 run: pos.run,
+                walkPhase: mountPhaseFromDistance(pos.walkDist),
                 drawRider,
               });
             } else {
@@ -10613,15 +10781,14 @@ export function App() {
                 : 0;
               drawPerson(ctx, pos.x, pos.y, u, h, pos.dir, pos.frame, pos.moving, {
                 run: 0,
-                /* Principal/Cavaleiro por bloco: passos amarrados
-                   na distância deslizada acumulada (walkDist:
-                   ciclo inteiro por bloco de 64, contínuo até o
-                   centro vizinho e sempre para a frente, também
-                   andando para esquerda/cima). Empurrando parede
-                   não há passo em curso: Idle virado para ela. */
-                walkPhase: gridOn() && heroStepRef.current
-                  ? pos.walkDist / 16
-                  : undefined,
+                /* passos amarrados na distância realmente
+                   percorrida acumulada (walkDist: 1 pose a cada
+                   16px, ciclo inteiro por bloco de 64, contato
+                   no centro do bloco, nas quatro direções e em
+                   qualquer traje). Empurrando parede ou com o
+                   joystick solto ele está parado: Idle virado
+                   para a última direção, sem andar no lugar. */
+                walkPhase: walkPhaseFromDistance(pos.walkDist),
                 weaponId: h.equipped?.arma ?? undefined,
                 armorId: h.equipped?.armadura ?? undefined,
                 helmetId: h.equipped?.elmo ?? undefined,
@@ -10652,12 +10819,12 @@ export function App() {
                    olha, qualquer que seja a arma equipada (o dano
                    continua sendo o da arma de verdade); levando
                    dano mostra os quadros RECEBER DANO */
-                principalAnim: h.style === "principal" || h.style === "cavaleiro" || h.style === "capa-vermelha" || h.style === "preto" || h.style === "capa-azul"
+                principalAnim: usesPrincipalAnim(h.style)
                   ? (now < cbt.heroHurtUntil ? "dano"
                     : atkActive ? (cbt.heroSkillFx ? "habilidade" : "ataque")
                     : undefined)
                   : undefined,
-                principalProgress: (h.style === "principal" || h.style === "cavaleiro" || h.style === "capa-vermelha" || h.style === "preto" || h.style === "capa-azul") && now < cbt.heroHurtUntil
+                principalProgress: usesPrincipalAnim(h.style) && now < cbt.heroHurtUntil
                   ? Math.min(1, Math.max(0, (now - cbt.heroHurtStartedAt)
                     / Math.max(1, cbt.heroHurtUntil - cbt.heroHurtStartedAt)))
                   : atkProg,
@@ -10741,8 +10908,13 @@ export function App() {
     if (screen !== "game" || pausedRef.current || !heroRef.current) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const cam = camRef.current;
-    const worldX = cam.x + (e.clientX - rect.left) / cam.zoom;
-    const worldY = cam.y + (e.clientY - rect.top) / cam.zoom;
+    /* com o jogo girado por conta própria (aparelho deitado,
+       viewport em pé), o dedo vem na coordenada da tela e o
+       mapa vive na coordenada local do palco: converter antes
+       de mirar o bloco, senão o toque anda para o lado errado */
+    const ponto = pontoLocalDoPalco(e.clientX, e.clientY, rect);
+    const worldX = cam.x + ponto.x / cam.zoom;
+    const worldY = cam.y + ponto.y / cam.zoom;
     const areaId = areaRef.current;
     /* editor completo aberto na trilha: o toque no mapa não
        anda. Mover: tocar num objeto seleciona ele (o menor por
@@ -10806,7 +10978,8 @@ export function App() {
       return;
     }
     /* tocar em alguém (jogador online ou NPC) abre o menu da
-       pessoa — Adicionar amigo, Ver perfil e Casar — em vez de
+       pessoa — Adicionar amigo e Ver perfil, e Casar só se for
+       jogador online — em vez de
        andar até lá. A caixa é justa no corpo do boneco (nome
        fica acima, fora dela) para o clique de andar perto de
        gente continuar andando; quem estiver mais perto do
@@ -10906,8 +11079,14 @@ export function App() {
     pendingTalkRef.current = null;
     el.setPointerCapture(e.pointerId);
     const rect = el.getBoundingClientRect();
-    const dx = e.clientX - (rect.left + rect.width / 2);
-    const dy = e.clientY - (rect.top + rect.height / 2);
+    /* idem no joystick: empurrar para cima com o jogo deitado
+       tem que andar para cima no mapa, não para o lado */
+    const vetor = vetorLocalDoPalco(
+      e.clientX - (rect.left + rect.width / 2),
+      e.clientY - (rect.top + rect.height / 2),
+    );
+    const dx = vetor.x;
+    const dy = vetor.y;
     const max = rect.width / 2 - 29;
     /* A força do empurrão só vale para a velocidade da montaria
        (a pé não acelera), e o botão trava no eixo dominante:
@@ -11010,6 +11189,9 @@ export function App() {
               autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
               placeholder="ex.: caua"
               className="mt-1 w-full rounded-2xl border-[3px] border-[#c9a86a] bg-[#fff8e2] px-4 py-3 font-bold text-[#3a2410] outline-none focus:border-[#c98a2d]" />
+            {accountMode === "criar" && (
+              <p className="mt-1 text-xs font-semibold text-[#7a5a30]">Login novo é só letras, cara — sem nome vulgar, sem número e sem caractere especial.</p>
+            )}
             <label className="mt-3 block font-black" htmlFor="account-password">Senha</label>
             <input id="account-password" {...FIELDS.registerAccount.password} type="password" value={accountPassword}
               onChange={(e) => setAccountPassword(e.target.value)}
@@ -11599,7 +11781,7 @@ export function App() {
 
   /* ---------- criar personagem no slot vazio ---------- */
   if (screen === "create") {
-    const preview: Appearance = { ...CAVALEIRO_LOOK, vocation: fVocation };
+    const preview: Appearance = { ...PRINCIPAL_LPC_LOOK, vocation: fVocation };
     return (
       <div className={`min-h-dvh bg-[#1d1408] pb-safe text-[#fff7e0] ${settings.reduceMotion ? "reduce-motion" : ""}`}>
         <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-5">
@@ -11620,7 +11802,7 @@ export function App() {
                 <HeroPreviewBox width={170} height={158} size={380}><HeroSprite app={preview} size={380} dir="down" equipped={defaultEquipped(fVocation)} cycleDirections /></HeroPreviewBox>
               </div>
               <p className="rounded-full bg-black/55 px-4 py-1 text-sm font-black text-[#ffe9b8]">
-                {fName.trim() || "Seu herói"} · {VOCATIONS[fVocation].label}
+                {fName.trim() && !problemaNome(fName.trim()) ? fName.normalize("NFC").trim().replace(/\s+/g, " ") : "Seu herói"} · {VOCATIONS[fVocation].label}
               </p>
             </div>
             <div className="bg-[#f3dfae] px-4 py-5 text-[#3a2410] sm:px-6">
@@ -11631,11 +11813,13 @@ export function App() {
                 className="mt-1 w-full rounded-xl border-[3px] border-[#8a5a2b] bg-[#fff8e2] px-4 py-3 text-lg font-bold text-[#3a2410] outline-none focus:border-[#c98a2d]"
                 placeholder="Escreva um nome"
               />
-              {nameError && <p role="alert" className="mt-1 text-sm font-bold text-[#b52a22]">{nameError}</p>}
+              {nameError
+                ? <p role="alert" className="mt-1 text-sm font-bold text-[#b52a22]">{nameError}</p>
+                : <p className="mt-1 text-xs font-semibold text-[#7a5a30]">Só letras, cara — sem nome vulgar, sem número e sem caractere especial.</p>}
 
               <p className="mt-5 text-sm font-black uppercase tracking-wide text-[#7a4a00]">Personagem</p>
               <p className="mt-2 text-sm font-semibold leading-snug text-[#7a5a30]">
-                Você nasce como Cavaleiro, o personagem principal: parado e andando nas quatro direções, só andando — sem correr. Depois, na troca de traje do Status, fica disponível também o Guerreiro da Capa Azul, se quiser vestir. Você nasce no Vilarejo da Paz e pega a primeira quest com a Lume: Mate 20 slimes.
+                Você nasce como o personagem principal, de cabelo branco, roupa preta e espada na mão: parado e andando nas quatro direções, só andando — sem correr. Depois, na troca de traje do Status, ficam disponíveis também o Cabeça de Abóbora e o Musculoso, se quiser vestir. Você nasce no Vilarejo da Paz e pega a primeira quest com a Lume: Mate 20 slimes.
               </p>
 
               <p className="mt-5 text-sm font-black uppercase tracking-wide text-[#7a4a00]">Vocação</p>
@@ -12052,7 +12236,7 @@ export function App() {
             preenchimento proporcional (cobrindo os números da
             foto), os números reais e o nível real sobre o "1"
             da plaquinha "Lv." */}
-        <div className="pointer-events-none absolute left-1 top-1 z-20 w-[min(11rem,45vw)] pt-safe sm:w-[12rem]"
+        <div className="vale-top-hud pointer-events-none absolute left-1 top-1 z-20 w-[min(11rem,45vw)] pt-safe sm:w-[12rem]"
           role="img"
           aria-label={`Vida ${hero.hp} de ${hero.maxHp}, mana ${hero.mp} de ${hero.maxMp}, experiência ${hero.xp} de ${xpNext(hero.level)}, nível ${hero.level}`}>
           <div className="relative">
@@ -12136,7 +12320,7 @@ export function App() {
             "girassois", "trigo", "arvore-verde", "arvore-outono",
           ]);
           const peopleKinds = new Set([
-            "npc", "mob", "galinha", "slime", "lobo", "goblin", "esqueleto", "fantasma",
+            "npc", "mob", "galinha", "slime", "lobo", "goblin", "esqueleto", "fantasma", "vampiro",
           ]);
           const listItems = editables.filter((obj) =>
             editorListFilter === "tudo" ? true
@@ -12465,7 +12649,7 @@ export function App() {
         {/* contador de jogadores reais online (inclui você), sempre
             visível no mapa, sem precisar abrir o chat */}
         <p role="status" aria-label={`Online: ${onlineCount}`}
-          className="pointer-events-none absolute bottom-3 left-3 z-20 flex items-center gap-1.5 rounded-full border-2 border-[#5a3a00] bg-[#2b1c10]/92 px-2.5 py-1 text-[11px] font-black leading-none text-[#ffe9b8] shadow-[0_4px_12px_rgba(0,0,0,0.55)]">
+          className="vale-online-pill pointer-events-none absolute bottom-3 left-3 z-20 flex items-center gap-1.5 rounded-full border-2 border-[#5a3a00] bg-[#2b1c10]/92 px-2.5 py-1 text-[11px] font-black leading-none text-[#ffe9b8] shadow-[0_4px_12px_rgba(0,0,0,0.55)]">
           <span aria-hidden="true" className={`h-2 w-2 rounded-full ${onlineCount > 1 ? "bg-[#7dff8a]" : "bg-[#ffd23e]"}`} />
           Online: {onlineCount}
         </p>
@@ -12478,7 +12662,7 @@ export function App() {
           aria-label={skillTarget
             ? `Usar habilidade ${v.skill}, custa ${v.skillCost} de mana${skillCdLeft > 0 ? `, recarregando por ${(skillCdLeft / 1000).toFixed(1)} segundos` : ""}`
             : interactLabel ? `Ação: ${interactLabel}` : "Botão de ação"}
-          className={`absolute bottom-3 right-3 flex h-[4.25rem] w-[4.25rem] flex-col items-center justify-center rounded-full border-4 shadow-2xl transition ${
+          className={`vale-action-button absolute bottom-3 right-3 z-20 flex h-[4.25rem] w-[4.25rem] flex-col items-center justify-center rounded-full border-4 shadow-2xl transition ${
             skillTarget
               ? skillReady
                 ? "border-[#e9d5ff] bg-[#7d3fd1] text-white active:scale-95"
@@ -12645,11 +12829,11 @@ export function App() {
           joystick onde ficava a armadura ao redor do boneco e, à
           direita, as setinhas circulares alternando entre a bag
           de mão (9 slots, só o que está na mão) e a armadura */}
-      <div className="shrink-0 border-t-[3px] border-black bg-gradient-to-b from-[#5c5a55] via-[#4c4a46] to-[#373532] px-2 pt-1.5 pb-safe shadow-[inset_0_2px_0_rgba(255,255,255,0.14)]">
-        <div className="mx-auto max-w-3xl pb-1">
-          <div className="flex items-stretch gap-2">
+      <div className="vale-bottom-panel shrink-0 border-t-[3px] border-black bg-gradient-to-b from-[#5c5a55] via-[#4c4a46] to-[#373532] px-2 pt-1.5 pb-safe shadow-[inset_0_2px_0_rgba(255,255,255,0.14)]">
+        <div className="vale-bottom-inner mx-auto max-w-3xl pb-1">
+          <div className="vale-bottom-row vale-bottom-row-main flex items-stretch gap-2">
             {/* coluna dourada: herói em cima, menu no meio, livro de quest embaixo */}
-            <nav aria-label="Herói, menu e missões" className="flex shrink-0 flex-col gap-1">
+            <nav aria-label="Herói, menu e missões" className="vale-bottom-nav flex shrink-0 flex-col gap-1">
               {([
                 {
                   panel: "personagem" as SidePanel, label: "Herói", short: "Herói",
@@ -12694,7 +12878,7 @@ export function App() {
             </nav>
 
             {/* pergaminho com a missão atual */}
-            <div className="flex min-w-0 flex-1 flex-col items-center justify-center rounded-md border-2 border-[#8a7a5a] bg-gradient-to-b from-[#e6d7b4] via-[#d8c9a8] to-[#c9b48c] px-2.5 py-1 text-center shadow-[inset_0_0_18px_rgba(122,90,43,0.35),0_4px_10px_rgba(0,0,0,0.45)]">
+            <div className="vale-quest-scroll flex min-w-0 flex-1 flex-col items-center justify-center rounded-md border-2 border-[#8a7a5a] bg-gradient-to-b from-[#e6d7b4] via-[#d8c9a8] to-[#c9b48c] px-2.5 py-1 text-center shadow-[inset_0_0_18px_rgba(122,90,43,0.35),0_4px_10px_rgba(0,0,0,0.45)]">
               <p className="max-w-full truncate text-[11px] font-black uppercase tracking-wide text-[#7a5a30]">
                 {hero.name} · {v.label}
               </p>
@@ -12722,7 +12906,7 @@ export function App() {
             </div>
 
             {/* ouro, party e atalhos que já existem */}
-            <div className="flex w-[108px] shrink-0 flex-col gap-1 sm:w-[132px]">
+            <div className="vale-bottom-side flex w-[108px] shrink-0 flex-col gap-1 sm:w-[132px]">
               <div className="flex items-center justify-between gap-1 rounded-[3px] border-2 border-[#c98a2d] bg-[#24231f] px-1.5 py-0.5 shadow-[inset_0_2px_5px_rgba(0,0,0,0.7)]"
                 aria-label={`Ouro: ${hero.gold}`}>
                 <span aria-hidden="true" className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#8a5a00] bg-gradient-to-b from-[#ffe27a] to-[#c98a2d] text-[9px] font-black text-[#5a3a00]">G</span>
@@ -12795,48 +12979,38 @@ export function App() {
           {/* joystick à esquerda, onde ficava a armadura ao redor
               do boneco; à direita, as setinhas circulares alternam
               entre a bag de mão e a armadura */}
-          <div className="mt-1.5 flex items-start justify-between gap-2">
-            <div className="shrink-0">
-              <p className="mb-1 flex h-8 items-center text-[10px] font-black uppercase tracking-wider text-[#e6ddc4]">Joystick</p>
-              {/* joystick circular tipo bússola, dentro do painel inferior, no lugar onde ficava a grade de equipamentos/armadura ao redor do boneco */}
+          <div className="vale-bottom-row vale-bottom-row-controls mt-1.5 flex items-start justify-between gap-2">
+            <div className="vale-joystick-wrap shrink-0">
+              <p className="vale-joystick-label mb-1 flex h-8 items-center text-[10px] font-black uppercase tracking-wider text-[#e6ddc4]">Joystick</p>
+              {/* joystick da folha de Cauã: a arte recortada entra
+                  como está e a seta da direção empurrada acende em
+                  vermelho (os cinco estados ficam empilhados para
+                  trocar sem piscar); o toque é o mesmo de antes */}
               <div
                 role="application" aria-label="Joystick para andar: arraste ou toque nas setas"
-                className="relative mt-1 h-[102px] w-[102px] shrink-0 touch-none select-none rounded-full border-4 border-[#171008] shadow-[0_8px_20px_rgba(0,0,0,0.6),inset_0_3px_8px_rgba(255,233,184,0.35),inset_0_-10px_18px_rgba(0,0,0,0.55)]"
-                style={{ background: "radial-gradient(circle at 50% 42%, #a8743d 0%, #8a5a2b 42%, #5f3d1c 72%, #3d2812 100%)" }}
+                className="vale-joystick relative mt-1 h-[102px] w-[102px] shrink-0 touch-none select-none"
                 onPointerDown={(e) => joyPointer(e)}
                 onPointerMove={(e) => { if (e.buttons > 0) joyPointer(e); }}
                 onPointerUp={(e) => joyPointer(e, true)}
                 onPointerCancel={(e) => joyPointer(e, true)}
+                onLostPointerCapture={(e) => joyPointer(e, true)}
                 onPointerLeave={(e) => { if (e.buttons === 0) joyPointer(e, true); }}
               >
-                <span aria-hidden="true" className="absolute inset-[11px] rounded-full border-2 border-[#ffe9b8]/25 shadow-[inset_0_0_0_3px_rgba(23,16,8,0.35)]" />
                 {([
-                  { dir: "up", cls: "left-1/2 top-[3px]", tr: "translate(-50%, 0)", rot: 0 },
-                  { dir: "down", cls: "bottom-[3px] left-1/2", tr: "translate(-50%, 0)", rot: 180 },
-                  { dir: "left", cls: "left-[3px] top-1/2", tr: "translate(0, -50%)", rot: -90 },
-                  { dir: "right", cls: "right-[3px] top-1/2", tr: "translate(0, -50%)", rot: 90 },
-                ] as const).map((a) => (
-                  <svg key={a.dir} aria-hidden="true" viewBox="0 0 36 30"
-                    className={`absolute h-7 w-8 transition-all duration-100 ${a.cls} ${joyDir === a.dir ? "brightness-150" : ""}`}
-                    style={{ transform: `${a.tr} rotate(${a.rot}deg) scale(${joyDir === a.dir ? 1.25 : 1})`, filter: joyDir === a.dir ? "drop-shadow(0 0 6px rgba(255,210,62,0.95))" : "drop-shadow(0 2px 1px rgba(0,0,0,0.6))" }}>
-                    <path d="M18 2 L33 26 L23 26 L23 21 L13 21 L13 26 L3 26 Z"
-                      fill={joyDir === a.dir ? "#ffd23e" : "#cfd8e6"} stroke="#2b1c10" strokeWidth="2.4" strokeLinejoin="round" />
-                    <path d="M18 7 L27 22 L21 22 L18 16 L15 22 L9 22 Z" fill={joyDir === a.dir ? "#fff3b0" : "#8d9db5"} opacity="0.85" />
-                  </svg>
+                  { dir: "", url: joystickNeutroUrl },
+                  { dir: "up", url: joystickCimaUrl },
+                  { dir: "down", url: joystickBaixoUrl },
+                  { dir: "left", url: joystickEsquerdaUrl },
+                  { dir: "right", url: joystickDireitaUrl },
+                ] as const).map((estado) => (
+                  <img key={estado.dir || "neutro"} src={estado.url} alt="" draggable={false} aria-hidden="true"
+                    className={`pointer-events-none absolute inset-0 h-full w-full select-none object-contain drop-shadow-[0_5px_8px_rgba(0,0,0,0.55)] transition-opacity duration-75 ${joyDir === estado.dir ? "opacity-100" : "opacity-0"}`} />
                 ))}
-                <div aria-hidden="true"
-                  className="absolute left-1/2 top-1/2 flex h-10 w-10 items-center justify-center rounded-full border-[3px] border-[#171008] shadow-[0_4px_10px_rgba(0,0,0,0.65),inset_0_3px_6px_rgba(255,255,255,0.5)]"
-                  style={{
-                    background: "radial-gradient(circle at 38% 32%, #e8eef7 0%, #9aa4b5 45%, #5d6878 100%)",
-                    transform: `translate(calc(-50% + ${knob.x * 0.55}px), calc(-50% + ${knob.y * 0.55}px))`,
-                  }}>
-                  <span className="h-4 w-4 rounded-full border-2 border-[#2b2118]/60 bg-[#c98a2d] shadow-inner" />
-                </div>
               </div>
             </div>
 
             {/* ataque e defesa no meio, como os dois slots do print */}
-            <div className="flex w-[46px] shrink-0 flex-col gap-1.5 pt-9 sm:w-14">
+            <div className="vale-bottom-stats flex w-[46px] shrink-0 flex-col gap-1.5 pt-9 sm:w-14">
               <div className={`${slotClass} h-[53px] flex-col px-0.5`} aria-label={`Ataque total ${attackTotal}`}>
                 <span className="text-[9px] font-black uppercase tracking-wide text-[#ffe9b8]/70">Ataque</span>
                 <span className="text-lg font-black leading-none text-[#ff8a70]">{attackTotal}</span>
@@ -12849,8 +13023,8 @@ export function App() {
               </div>
             </div>
 
-            <div className="w-[172px] shrink-0">
-              <div className="mb-1 flex h-8 items-center justify-between gap-1">
+            <div className="vale-bottom-bag w-[172px] shrink-0">
+              <div className="vale-bag-header mb-1 flex h-8 items-center justify-between gap-1">
                 <p className="flex min-w-0 flex-col justify-center">
                   <span className="truncate text-[10px] font-black uppercase leading-tight tracking-wider text-[#e6ddc4]">
                     {bagPanelMode === "armadura"
@@ -12888,7 +13062,7 @@ export function App() {
                    e anel embaixo, só equipamento real equipado.
                    Contagens mão/mochila ficam discretas no
                    título do painel, sem ocupar slot */
-                <div className="grid grid-cols-3 gap-1"
+                <div className="vale-armor-grid grid grid-cols-3 gap-1"
                   aria-label={`Armadura de ${hero.name}: personagem no meio, com elmo, colar, armadura, escudo, arma, botas e anel ao redor`}>
                   {renderEquipCell("elmo")}
                   <div className={`${slotClass} relative row-span-2 h-[76px] w-[53px] overflow-visible border-[#8a8272] bg-gradient-to-b from-[#5d6878] to-[#3d4452]`}
@@ -12916,7 +13090,7 @@ export function App() {
                  tela: 3 fileiras de 36px + 2 vãos de 4px = 116px,
                  9 slots só com o que está na mão (a mochila é
                  separada e não aparece aqui) */
-              <div className="grid grid-cols-3 gap-1"
+              <div className="vale-bag-grid grid grid-cols-3 gap-1"
                 aria-label={handCount === 0
                   ? `Grade da bag de mão: 9 slots vazios. A mochila é separada e tem ${backpackCount} de ${BACKPACK_CAPACITY} slots ocupados`
                   : `Grade da bag de mão: ${handCount} de ${HAND_CAPACITY} slots ocupados. A mochila é separada e tem ${backpackCount} de ${BACKPACK_CAPACITY}`}>
@@ -13101,7 +13275,7 @@ export function App() {
                   <h2 className="text-2xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Status</h2>
                   <div className="mt-3 flex gap-3 rounded-2xl border-2 border-[#97907c]/70 bg-[#4a463c] p-3">
                     <div className="flex shrink-0 flex-col items-center rounded-xl border-2 border-[#8a8272] bg-gradient-to-b from-[#8d929c] to-[#5d6878] px-2 pb-2 pt-1">
-                      <HeroPreviewBox width={128} height={150} size={360}><div className="hero-bob"><HeroSprite app={hero} size={360} equipped={hero.equipped} goldenAnim={goldenTransformAt ? "transformacao" : undefined} goldenAnimAt={goldenTransformAt || undefined} coelhoAnim={coelhoTransformAt ? "asas" : undefined} coelhoAnimAt={coelhoTransformAt || undefined} prateadoAnim={prateadoTransformAt ? "habilidade" : undefined} prateadoAnimAt={prateadoTransformAt || undefined} criadorAnim={criadorTransformAt ? "habilidade" : undefined} criadorAnimAt={criadorTransformAt || undefined} sombrioAnim={sombrioTransformAt ? "habilidade" : undefined} sombrioAnimAt={sombrioTransformAt || undefined} principalAnim={principalTransformAt ? "ataque" : undefined} principalAnimAt={principalTransformAt || undefined} cycleDirections={hero.style === "principal" || hero.style === "cavaleiro" || hero.style === "capa-vermelha" || hero.style === "preto" || hero.style === "capa-azul" || hero.style === "base" || hero.style === "coelho" || hero.style === "prateado" || hero.style === "criador" || hero.style === "sombrio"} /></div></HeroPreviewBox>
+                      <HeroPreviewBox width={128} height={150} size={360}><div className="hero-bob"><HeroSprite app={hero} size={360} equipped={hero.equipped} goldenAnim={goldenTransformAt ? "transformacao" : undefined} goldenAnimAt={goldenTransformAt || undefined} coelhoAnim={coelhoTransformAt ? "asas" : undefined} coelhoAnimAt={coelhoTransformAt || undefined} prateadoAnim={prateadoTransformAt ? "habilidade" : undefined} prateadoAnimAt={prateadoTransformAt || undefined} criadorAnim={criadorTransformAt ? "habilidade" : undefined} criadorAnimAt={criadorTransformAt || undefined} sombrioAnim={sombrioTransformAt ? "habilidade" : undefined} sombrioAnimAt={sombrioTransformAt || undefined} principalAnim={principalTransformAt ? "ataque" : undefined} principalAnimAt={principalTransformAt || undefined} cycleDirections={usesPrincipalAnim(hero.style) || hero.style === "base" || hero.style === "coelho" || hero.style === "prateado" || hero.style === "criador" || hero.style === "sombrio"} /></div></HeroPreviewBox>
                       <p className="rounded-full bg-black/55 px-3 py-0.5 text-xs font-black text-[#ffe9b8]">Nv. {hero.level}</p>
                     </div>
                     <div className="min-w-0 flex-1 space-y-1.5 text-sm font-bold text-white">
@@ -13149,7 +13323,7 @@ export function App() {
                         <p className="text-base font-black leading-tight text-white">
                           Cônjuge: {hero.spouse.name}
                           <span className="ml-2 text-xs font-bold text-[#ffb3c8]">
-                            {hero.spouse.kind === "npc" ? "NPC do Vale" : "jogador online"}
+                            jogador online
                             {hero.spouse.since > 0
                               ? ` · desde ${new Date(hero.spouse.since).toLocaleDateString("pt-BR")}`
                               : ""}
@@ -13167,23 +13341,25 @@ export function App() {
                       </>
                     ) : (
                       <p className="text-sm font-semibold leading-snug text-[#e6ddc4]">
-                        Solteiro. Para casar: conversa com um NPC adulto e escolhe <b className="text-white">Pedir em casamento</b>, ou pede um jogador online no Chat Global. Casando, só o gold dos dois vira um saldo único sincronizado, somando ao casar; o inventário continua separado, de cada um.
+                        Solteiro. Para casar: pede um <b className="text-white">jogador online</b> tocando nele no mapa ou no Chat Global — NPC não tem opção de casar. Casando, só o gold dos dois vira um saldo único sincronizado, somando ao casar; o inventário continua separado, de cada um.
                       </p>
                     )}
                   </div>
                   <p className="mt-4 text-xs font-black uppercase tracking-wider text-[#ffd23e]">Traje</p>
                   <div className="mt-1.5 grid grid-cols-2 gap-2">
                     {([
-                      /* Cavaleiro é o personagem principal/
-                         padrão (nasce com ele); o Guerreiro da
-                         Capa Azul, da folha que Cauã mandou,
-                         fica disponível aqui como traje
-                         opcional. Os outros trajes seguem fora
-                         da lista. O Traje do Criador só entra
-                         para quem já desbloqueou com o código;
-                         para os outros ele nem existe aqui. */
-                      { look: CAVALEIRO_LOOK, name: "Cavaleiro", sub: "Personagem principal: parado e andando nas 4 direções retas, ataque de lado" },
-                      { look: CAPA_AZUL_LOOK, name: "Guerreiro da Capa Azul", sub: "Traje opcional: capa azul e escudo do leão, 4 direções, ataque, dano e morte da folha" },
+                      /* Jogador Principal novo é o
+                         personagem principal/padrão (nasce
+                         com ele); só o Cabeça de Abóbora e
+                         o Musculoso ficam disponíveis aqui
+                         como trajes opcionais — os outros
+                         trajes foram retirados da lista. O
+                         Traje do Criador só entra para quem
+                         já desbloqueou com o código; para
+                         os outros ele nem existe aqui. */
+                      { look: PRINCIPAL_LPC_LOOK, name: "Personagem Principal", sub: "Jogador principal: cabelo branco, roupa preta e espada na mão, parado e andando nas 4 direções, corte de espada na luta" },
+                      { look: ABOBORA_LOOK, name: "Cabeça de Abóbora", sub: "Traje opcional: cabeça de abóbora e cardigã azul, parado e caminhando nas 4 direções" },
+                      { look: MUSCULOSO_LOOK, name: "Musculoso", sub: "Traje opcional: careca musculoso de barba cinza, parado e caminhando nas 4 direções, machado na mão ao andar" },
                       ...(hero.criadorUnlocked
                         ? [{ look: CRIADOR_LOOK, name: "Traje do Criador", sub: "Exclusivo do criador: manto de chamas e vórtice azul" }]
                         : []),
@@ -13196,8 +13372,8 @@ export function App() {
                             if (active) return;
                             playSound(760);
                             if (opt.look.style === "criador") setCriadorTransformAt(Date.now());
-                            if (opt.look.style === "cavaleiro" || opt.look.style === "capa-azul") setPrincipalTransformAt(Date.now());
-                            setHero((cur) => (cur ? { ...cur, ...opt.look, gender: cur.gender, outfitChosen: true, goldenChosen: true, rabbitChosen: true, prateadoChosen: true, criadorChosen: true, principalChosen: true, cavaleiroChosen: true } : cur));
+                            if (usesPrincipalAnim(opt.look.style)) setPrincipalTransformAt(Date.now());
+                            setHero((cur) => (cur ? { ...cur, ...opt.look, gender: cur.gender, outfitChosen: true, goldenChosen: true, rabbitChosen: true, prateadoChosen: true, criadorChosen: true, principalChosen: true, cavaleiroChosen: true, principalLpcChosen: true } : cur));
                             showToast(`${opt.name} equipado!`);
                           }}
                           className={`flex flex-col items-center rounded-2xl border-[3px] px-1.5 pb-2.5 pt-1 text-center active:brightness-125 ${active ? "border-[#ffd23e] bg-[#5d4a22]" : "border-[#97907c]/70 bg-[#4a463c]"}`}>
@@ -14129,8 +14305,6 @@ export function App() {
                         <span className="block truncate text-[15px] font-black">{npc.name}</span>
                         <span className="block truncate text-xs font-bold text-[#7a5a30]">
                           {npc.role} · {AREAS[npc.area ?? "vila"].name}
-                          {hero.spouse?.kind === "npc" && hero.spouse.npcId === npc.id
-                            ? " · seu cônjuge" : ""}
                         </span>
                       </p>
                       <button type="button"
@@ -14252,13 +14426,14 @@ export function App() {
         </div>
       )}
 
-      {/* ---------- menu ao tocar em alguém: amigo, perfil, casar ----------
+      {/* ---------- menu ao tocar em alguém: amigo e perfil ----------
           Folha embaixo no celular (fecha no X, tocando fora ou no
           Fechar), cartão no meio em tela maior. Perfil mostra só
           dado real: jogador vem da presença (nível, classe, área,
           vida, cônjuge, equipamentos vestidos); NPC vem da
-          definição dele (papel, região, classe). Criança NPC não
-          tem opção de casar. Sem coração, como Cauã pediu. */}
+          definição dele (papel, região, classe). Casar só aparece
+          para jogador online; NPC não tem essa opção. Sem
+          coração, como Cauã pediu. */}
       {personMenu && (() => {
         const menu = personMenu;
         const player = menu.kind === "player"
@@ -14282,11 +14457,8 @@ export function App() {
         const outgoingTo = player
           ? outgoingFriendRequests.find((r) => r.toId === player.id)
           : undefined;
-        const isSpouse = npc
-          ? hero.spouse?.kind === "npc" && hero.spouse.npcId === npc.id
-          : !!player && hero.spouse?.kind === "player" &&
-            hero.spouse.partnerId === player.id;
-        const marriageable = npc ? MARRIAGEABLE_NPC_IDS.has(npc.id) : true;
+        const isSpouse = !!player && hero.spouse?.kind === "player" &&
+          hero.spouse.partnerId === player.id;
         const subtitle = player
           ? `Nv.${player.level} · ${vocationLabel} · ${AREAS[player.area]?.name ?? player.area}`
           : npc?.role ?? "";
@@ -14320,9 +14492,6 @@ export function App() {
                 ["Papel", npc.role],
                 ["Onde mora", AREAS[npc.area ?? "vila"].name],
                 ["Classe", vocationLabel],
-                ...(marriageable
-                  ? [["Cônjuge", isSpouse ? hero.name : "Solteiro"] as [string, string]]
-                  : []),
                 ["Amizade", npcIsFriend ? "Amigos" : "Não são amigos ainda"],
               ]
             : [];
@@ -14350,7 +14519,7 @@ export function App() {
                       <HeroSprite app={playableAppearance(player)} size={160}
                         equipped={player.equipped as Record<EquipSlot, string | null>} />
                     </HeroPreviewBox>
-                  ) : npc && ["lina", "tom", "mika", "anciao", "moca"].includes(npc.id) ? (
+                  ) : npc && ["lina", "tom", "mika", "anciao", "moca", "pai", "tobe", "lino"].includes(npc.id) ? (
                     <NpcPortrait id={npc.id as NpcArtId} size={64} />
                   ) : npc ? (
                     <HeroPreviewBox width={56} height={64} size={160}>
@@ -14526,7 +14695,7 @@ export function App() {
                         </span>
                       </span>
                     </div>
-                  ) : marriageable && (
+                  ) : player && (
                     hero.spouse ? (
                       <div className={`${optionClass} border-[#c9a86a] bg-[#efe3c2] opacity-75`}>
                         <span className="min-w-0 flex-1">
@@ -14536,7 +14705,7 @@ export function App() {
                           </span>
                         </span>
                       </div>
-                    ) : player?.spouseName ? (
+                    ) : player.spouseName ? (
                       <div className={`${optionClass} border-[#c9a86a] bg-[#efe3c2] opacity-75`}>
                         <span className="min-w-0 flex-1">
                           <span className="block text-base font-black">Casar</span>
@@ -14545,7 +14714,7 @@ export function App() {
                           </span>
                         </span>
                       </div>
-                    ) : player && outgoingProposal ? (
+                    ) : outgoingProposal ? (
                       <div className={`${optionClass} border-[#a4133c] bg-[#ffe5ec]`}>
                         <span className="min-w-0 flex-1">
                           <span className="block text-base font-black text-[#a4133c]">Pedido de casamento enviado</span>
@@ -14563,8 +14732,7 @@ export function App() {
                         onClick={() => {
                           setPersonMenu(null);
                           setChatOpen(false);
-                          if (player) void proposeToPlayer(player);
-                          else if (npc) setNpcProposal(npc);
+                          void proposeToPlayer(player);
                         }}
                         aria-label={`Casar com ${name}: pedir em casamento, só o gold de vocês vira um saldo único`}
                         className={`${optionClass} border-[#a4133c] bg-[#ffe5ec]`}>
@@ -14678,35 +14846,6 @@ export function App() {
         </div>
       )}
 
-      {/* ---------- casamento: pedir NPC em casamento ---------- */}
-      {npcProposal && (
-        <div className="absolute inset-0 z-40 flex items-end justify-center bg-black/60 p-3 pb-safe sm:items-center">
-          <div role="dialog" aria-modal="true" aria-label={`Pedir ${npcProposal.name} em casamento`}
-            className="w-full max-w-md rounded-3xl border-4 border-[#a4133c] bg-[#2b0a16] p-5 text-center text-[#ffe5ec] shadow-2xl">
-            <p className="text-lg font-black tracking-wide text-[#ffb3c8]">Pedir {npcProposal.name} em casamento?</p>
-            <p className="mt-3 rounded-2xl border-2 border-[#a4133c] bg-[#1d060f] p-4 text-[15px] font-semibold leading-relaxed">
-              Casando, só o gold vira <b>um saldo único dos dois</b>. {npcProposal.name} não tem gold guardado, então o saldo começa com o seu ({hero.gold} de ouro) e daí pra frente o gold que você ganhar é dos dois. Seu inventário continua seu.
-              <br /><br />
-              Se um dia divorciar, seu gold e seu inventário continuam seus.
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <button type="button"
-                aria-label={`Não pedir ${npcProposal.name} em casamento agora`}
-                onClick={() => setNpcProposal(null)}
-                className="min-h-12 rounded-2xl border-[3px] border-[#a4133c] bg-[#3d0f20] px-4 text-base font-black text-[#ffb3c8] active:translate-y-1">
-                Agora não
-              </button>
-              <button type="button"
-                aria-label={`Pedir ${npcProposal.name} em casamento e compartilhar ouro e bags`}
-                onClick={confirmNpcMarriage}
-                className="min-h-12 rounded-2xl border-b-8 border-[#590d22] bg-[#c9184a] px-4 text-base font-black text-white active:translate-y-1 active:border-b-2">
-                Pedir em casamento
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ---------- casamento: confirmar divórcio ---------- */}
       {divorceConfirm && hero.spouse && (
         <div className="absolute inset-0 z-40 flex items-end justify-center bg-black/60 p-3 pb-safe sm:items-center">
@@ -14715,9 +14854,7 @@ export function App() {
             <p className="text-lg font-black tracking-wide text-[#ffb3c8]">Divorciar de {hero.spouse.name}?</p>
             <p className="mt-3 rounded-2xl border-2 border-[#a4133c] bg-[#1d060f] p-4 text-[15px] font-semibold leading-relaxed">
               Só o gold compartilhado ({hero.gold} de ouro no saldo) será dividido <b>meio a meio</b>: cada um fica com a sua metade, sem duplicar nada. Se sobrar 1 de ouro, fica com {hero.spouse.name}. O inventário sempre foi de cada um e não muda.
-              {hero.spouse.kind === "player"
-                ? ` A parte de ${hero.spouse.name} fica guardada e chega quando abrir o jogo, mesmo se estiver offline agora.`
-                : ""}
+              {` A parte de ${hero.spouse.name} fica guardada e chega quando abrir o jogo, mesmo se estiver offline agora.`}
             </p>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <button type="button" disabled={marriageBusy}
@@ -14750,9 +14887,9 @@ export function App() {
             <div className="relative flex shrink-0 items-center gap-2 border-b-2 border-[#8a6d3b] bg-[#1f1d1a] px-3 py-2.5">
               {dialogue.npc && (
                 <span className="shrink-0 overflow-hidden rounded-md border border-[#8a6d3b] bg-[#8d929c]">
-                  {dialogue.npc.id === "pai"
-                    ? <HeroPreviewBox width={40} height={44} size={130}><HeroSprite app={dialogue.npc.appearance} size={130} beard /></HeroPreviewBox>
-                    : <NpcPortrait id={dialogue.npc.id as NpcArtId} size={44} />}
+                  {["lina", "tom", "mika", "anciao", "moca", "pai", "tobe", "lino"].includes(dialogue.npc.id)
+                    ? <NpcPortrait id={dialogue.npc.id as NpcArtId} size={44} />
+                    : <HeroPreviewBox width={40} height={44} size={130}><HeroSprite app={dialogue.npc.appearance} size={130} beard={!!dialogue.npc.beard} apron={!!dialogue.npc.apron} small={!!dialogue.npc.small} /></HeroPreviewBox>}
                 </span>
               )}
               {dialogue.companion && (
@@ -14795,21 +14932,6 @@ export function App() {
                   className="block w-full border-b border-[#8a6d3b]/60 bg-[#4a4438] px-4 py-3.5 text-left text-base font-black text-[#ffd23e] active:bg-[#5a5344]">
                   {dialogue.questLabel}
                 </button>
-              )}
-              {dialogue.npc && dialogue.idx === dialogue.lines.length - 1 &&
-                MARRIAGEABLE_NPC_IDS.has(dialogue.npc.id) && !hero.spouse && (
-                <button type="button"
-                  onClick={() => { const npc = dialogue.npc; closeDialogue(); if (npc) setNpcProposal(npc); }}
-                  aria-label={`Pedir ${dialogue.npc.name} em casamento: só o gold de vocês vira um saldo único`}
-                  className="block w-full border-b border-[#8a6d3b]/60 bg-[#4a4438] px-4 py-3.5 text-left text-base font-black text-[#ffb3c8] active:bg-[#5a5344]">
-                  Pedir em casamento
-                </button>
-              )}
-              {dialogue.npc && dialogue.idx === dialogue.lines.length - 1 &&
-                hero.spouse?.kind === "npc" && hero.spouse.npcId === dialogue.npc.id && (
-                <p className="border-b border-[#8a6d3b]/60 bg-[#4a4438] px-4 py-3.5 text-left text-base font-bold text-[#ffb3c8]">
-                  Cônjuge: vocês dividem o ouro e as bags. Divórcio em Herói &gt; Status.
-                </p>
               )}
               {dialogue.companion && dialogue.idx === dialogue.lines.length - 1 && (
                 <button type="button"

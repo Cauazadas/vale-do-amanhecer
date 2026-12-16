@@ -15,3 +15,5 @@ Observações:
 - Os recortes foram revisados visualmente, centralizados e alinhados pela base.
 - As poses do cavaleiro são imagens individuais. Ainda não constituem uma animação contínua validada em jogo; a sequência e a velocidade devem ser ajustadas na integração.
 - Nenhum código do jogo foi alterado. Nada foi enviado ao GitHub.
+
+Atualização preparada em 2026-12-15: as 34 sprites PNG estão em quadros transparentes de exatamente 64x64, iguais às usadas na versão de teste (Cavaleiro como personagem principal, 6 NPCs e 6 monstros). Aguardando aprovação do Cauã para substituir a pasta no GitHub.
