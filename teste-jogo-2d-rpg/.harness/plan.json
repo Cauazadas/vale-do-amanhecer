@@ -1,0 +1,9 @@
+{
+  "design_brief": {
+    "aesthetic": "Pixel art colorido de RPG clássico 16-bit: grama viva, telhados vermelhos, rio azul-turquesa, interface de madeira e pergaminho escuro com bordas douradas, sem emojis como personagens — tudo desenhado em canvas.",
+    "colors": "Primária verde-vila #2e9e4f e céu amanhecer #ffd166; neutros tintados: marrom madeira #3b2416, pergaminho #fff3d6, tinta #1d1408; acentos: vermelho telhado #d64545, azul rio #2ea8d8, roxo cristal #9b5de5.",
+    "hero_element": "O mapa 2D top-down em canvas ocupando a tela, com o herói pixel art andando no centro, câmera seguindo, HUD no topo e joystick + botão de ação grandes embaixo no celular.",
+    "moment": "Cauã abre o jogo novo no celular, cria o herói em segundos e já sai andando pela Vila do Amanhecer com o polegar no joystick, falando com o ancião e enfrentando o primeiro monstro na floresta.",
+    "typography": "Trebuchet MS / Verdana para títulos de jogo com peso forte e system-ui para textos e botões — legível no celular, clima de RPG sem fonte externa."
+  }
+}

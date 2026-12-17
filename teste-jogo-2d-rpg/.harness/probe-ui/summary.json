@@ -1,0 +1,13 @@
+{
+  "schema_version": "hatch.probe_ui_summary.v1",
+  "slug": "jogo-2d-rpg",
+  "session_id": "fc5b4369-11c4-4880-a5da-4cc7718ed504",
+  "observes": 4,
+  "acts": 3,
+  "acts_ok": 3,
+  "interactive_nodes": 15,
+  "viewports_seen": [
+    "mobile"
+  ],
+  "findings": []
+}

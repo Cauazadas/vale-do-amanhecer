@@ -20,7 +20,18 @@
      Implacável) empilha multiplicativamente e tem teto de 75%:
      nunca invulnerável. O Guardião do Calabouço ignora as três
      (regra aplicada no App, onde o dano acontece).
-   - Só o Guerreiro tem a árvore; as outras vocações não mudam. */
+   - Só o Guerreiro tem a árvore; as outras vocações não mudam.
+
+   Mudança de 2026-12-17 (pedido de Cauã): TODAS as
+   habilidades de Ataque e Defesa são BUFFS por tempo — nada de
+   golpe instantâneo nem passiva nesses dois ramos. Ativar liga o
+   efeito por uma duração (nível 1 entre 10s e 20s, conforme a
+   habilidade; evoluir aumenta efeito E duração) e a recarga só
+   começa DEPOIS que o buff acaba. Vitalidade continua toda
+   passiva, inclusive o Último Suspiro (dispara sozinho abaixo
+   de 20% de HP, recarga própria de 90s). Os pontos e níveis já
+   comprados nos saves antigos valem igual: só o comportamento
+   das habilidades mudou, nenhum ponto se perde. */
 
 export type WarriorBranch = "ataque" | "defesa" | "vitalidade";
 export type WarriorSkillId =
@@ -34,15 +45,18 @@ export interface WarriorSkillDef {
   id: WarriorSkillId;
   branch: WarriorBranch;
   name: string;
-  /** ativa = botão na barra; buff = ativa temporária; passiva = sempre ligada */
-  kind: "ativa" | "buff" | "passiva";
+  /** buff = botão na barra, efeito por tempo; passiva = sempre ligada
+      (só Vitalidade). Ataque e Defesa são todos buff. */
+  kind: "buff" | "passiva";
   desc: string;
   /** custo de mana (0 nas passivas) */
   mana: number;
-  /** recarga em segundos (0 nas passivas; Último Suspiro: 90) */
+  /** recarga em segundos DEPOIS que o buff acaba (0 nas passivas;
+      Último Suspiro: 90, contados do disparo automático) */
   cooldownSec: number;
-  /** duração do buff em segundos, quando houver */
-  durationSec?: number;
+  /** duração do buff em segundos nos níveis 1..5 (só buffs):
+      evoluir aumenta o efeito e o tempo ativo */
+  durationsSec?: [number, number, number, number, number];
   prereq?: { id: WarriorSkillId; level: number };
   /** valor principal nos níveis 1..5 (índice 0 = nível 1) */
   values: [number, number, number, number, number];
@@ -53,76 +67,80 @@ export interface WarriorSkillDef {
 
 const pct = (v: number) => `${v}%`;
 
+/* Durações padrão dos buffs por nível (1..5): nível 1 já dura
+   15s e o nível 5 chega a 30s. Escudo/Resistência duram um pouco
+   mais (são os buffs de sustentação da defesa) e a Defesa
+   Implacável dura menos (redução enorme, teto de 75%). */
+const DUR_PADRAO: [number, number, number, number, number] = [15, 18, 21, 24, 30];
+const DUR_DEFESA: [number, number, number, number, number] = [20, 23, 26, 29, 35];
+
 export const WARRIOR_SKILLS: WarriorSkillDef[] = [
-  /* ---------- 🔴 ATAQUE ---------- */
+  /* ---------- 🔴 ATAQUE (todos buff por tempo) ---------- */
   {
-    id: "golpe-poderoso", branch: "ataque", name: "Golpe Poderoso", kind: "ativa",
-    desc: "Um golpe pesado de espada no alvo.",
-    mana: 6, cooldownSec: 6,
-    values: [140, 155, 170, 185, 200],
-    effectText: (l) => `Dano de ${pct([140, 155, 170, 185, 200][l - 1] ?? 0)} do ataque`,
+    id: "golpe-poderoso", branch: "ataque", name: "Golpe Poderoso", kind: "buff",
+    desc: "Buff: seus golpes batem mais forte enquanto dura. Não é um golpe único — vale para todo ataque no tempo ativo.",
+    mana: 6, cooldownSec: 15, durationsSec: DUR_PADRAO,
+    values: [15, 20, 25, 30, 35],
+    effectText: (l) => `+${pct([15, 20, 25, 30, 35][l - 1] ?? 0)} de dano por ${DUR_PADRAO[l - 1] ?? 0}s`,
   },
   {
-    id: "corte-giratorio", branch: "ataque", name: "Corte Giratório", kind: "ativa",
-    desc: "Gira a espada atingindo os inimigos nos quatro lados (uma célula ao redor, máximo de 4 alvos, um por lado).",
-    mana: 8, cooldownSec: 4,
+    id: "corte-giratorio", branch: "ataque", name: "Corte Giratório", kind: "buff",
+    desc: "Buff: enquanto dura, cada golpe também atinge os inimigos nos outros lados (uma célula ao redor, máximo de 4 alvos, um por lado).",
+    mana: 8, cooldownSec: 18, durationsSec: DUR_PADRAO,
     prereq: { id: "golpe-poderoso", level: 2 },
-    values: [150, 165, 180, 195, 210],
-    effectText: (l) => {
-      const v = [150, 165, 180, 195, 210][l - 1] ?? 0;
-      return `${pct(v)} no alvo principal e ${pct(Math.round(v / 2))} nos outros lados`;
-    },
+    values: [40, 50, 60, 70, 80],
+    effectText: (l) => `Inimigos nos outros lados levam ${pct([40, 50, 60, 70, 80][l - 1] ?? 0)} do golpe por ${DUR_PADRAO[l - 1] ?? 0}s`,
   },
   {
     id: "furia", branch: "ataque", name: "Fúria", kind: "buff",
-    desc: "Entra em fúria por 8 segundos, batendo mais forte em tudo.",
-    mana: 10, cooldownSec: 30, durationSec: 8,
+    desc: "Buff: entra em fúria e bate mais forte em tudo enquanto dura. Soma com o Golpe Poderoso.",
+    mana: 10, cooldownSec: 25, durationsSec: DUR_PADRAO,
     prereq: { id: "corte-giratorio", level: 2 },
     values: [10, 14, 18, 22, 26],
-    effectText: (l) => `+${pct([10, 14, 18, 22, 26][l - 1] ?? 0)} de dano por 8s`,
+    effectText: (l) => `+${pct([10, 14, 18, 22, 26][l - 1] ?? 0)} de dano por ${DUR_PADRAO[l - 1] ?? 0}s`,
   },
   {
-    id: "ataque-mortal", branch: "ataque", name: "Ataque Mortal", kind: "ativa",
-    desc: "Golpe final devastador. Contra alvo com menos de 30% de HP, causa +50% de dano.",
-    mana: 14, cooldownSec: 20,
+    id: "ataque-mortal", branch: "ataque", name: "Ataque Mortal", kind: "buff",
+    desc: "Buff de finalização: enquanto dura, o dano contra alvo com menos de 30% de HP sobe muito.",
+    mana: 14, cooldownSec: 30, durationsSec: [15, 17, 19, 21, 25],
     prereq: { id: "furia", level: 3 },
-    values: [220, 250, 280, 310, 340],
-    effectText: (l) => `Dano de ${pct([220, 250, 280, 310, 340][l - 1] ?? 0)} do ataque (+50% em alvo abaixo de 30% de HP)`,
+    values: [40, 55, 70, 85, 100],
+    effectText: (l) => `+${pct([40, 55, 70, 85, 100][l - 1] ?? 0)} de dano em alvo abaixo de 30% de HP por ${[15, 17, 19, 21, 25][l - 1] ?? 0}s`,
   },
-  /* ---------- 🔵 DEFESA ---------- */
+  /* ---------- 🔵 DEFESA (todos buff por tempo) ---------- */
   {
-    id: "escudo-reforcado", branch: "defesa", name: "Escudo Reforçado", kind: "passiva",
-    desc: "Defesa maior o tempo todo. Com escudo equipado, o bônus dobra.",
-    mana: 0, cooldownSec: 0,
+    id: "escudo-reforcado", branch: "defesa", name: "Escudo Reforçado", kind: "buff",
+    desc: "Buff: defesa maior enquanto dura. Com escudo equipado, o bônus dobra.",
+    mana: 6, cooldownSec: 12, durationsSec: DUR_DEFESA,
     values: [2, 4, 6, 8, 10],
     effectText: (l) => {
       const v = [2, 4, 6, 8, 10][l - 1] ?? 0;
-      return `+${v} de defesa (+${v * 2} com escudo equipado)`;
+      return `+${v} de defesa (+${v * 2} com escudo equipado) por ${DUR_DEFESA[l - 1] ?? 0}s`;
     },
   },
   {
-    id: "bloqueio", branch: "defesa", name: "Bloqueio", kind: "passiva",
-    desc: "Chance de bloquear o golpe e receber só metade do dano.",
-    mana: 0, cooldownSec: 0,
+    id: "bloqueio", branch: "defesa", name: "Bloqueio", kind: "buff",
+    desc: "Buff: enquanto dura, chance de bloquear o golpe e receber só metade do dano.",
+    mana: 8, cooldownSec: 18, durationsSec: DUR_PADRAO,
     prereq: { id: "escudo-reforcado", level: 2 },
     values: [5, 10, 15, 20, 25],
-    effectText: (l) => `${pct([5, 10, 15, 20, 25][l - 1] ?? 0)} de chance de bloquear (metade do dano)`,
+    effectText: (l) => `${pct([5, 10, 15, 20, 25][l - 1] ?? 0)} de chance de bloquear (metade do dano) por ${DUR_PADRAO[l - 1] ?? 0}s`,
   },
   {
-    id: "resistencia", branch: "defesa", name: "Resistência", kind: "passiva",
-    desc: "Corpo calejado: todo dano recebido diminui.",
-    mana: 0, cooldownSec: 0,
+    id: "resistencia", branch: "defesa", name: "Resistência", kind: "buff",
+    desc: "Buff: corpo calejado enquanto dura — todo dano recebido diminui.",
+    mana: 8, cooldownSec: 15, durationsSec: DUR_DEFESA,
     prereq: { id: "bloqueio", level: 2 },
     values: [3, 6, 9, 12, 15],
-    effectText: (l) => `-${pct([3, 6, 9, 12, 15][l - 1] ?? 0)} de dano recebido`,
+    effectText: (l) => `-${pct([3, 6, 9, 12, 15][l - 1] ?? 0)} de dano recebido por ${DUR_DEFESA[l - 1] ?? 0}s`,
   },
   {
     id: "defesa-implacavel", branch: "defesa", name: "Defesa Implacável", kind: "buff",
-    desc: "Postura defensiva por 5 segundos, reduzindo muito o dano recebido. Não funciona contra o Guardião do Calabouço.",
-    mana: 12, cooldownSec: 35, durationSec: 5,
+    desc: "Buff: postura defensiva reduzindo muito o dano recebido enquanto dura. Não funciona contra o Guardião do Calabouço.",
+    mana: 12, cooldownSec: 40, durationsSec: [10, 12, 14, 17, 20],
     prereq: { id: "resistencia", level: 3 },
     values: [30, 40, 50, 60, 70],
-    effectText: (l) => `-${pct([30, 40, 50, 60, 70][l - 1] ?? 0)} de dano recebido por 5s (teto total de redução: 75%)`,
+    effectText: (l) => `-${pct([30, 40, 50, 60, 70][l - 1] ?? 0)} de dano recebido por ${[10, 12, 14, 17, 20][l - 1] ?? 0}s (teto total de redução: 75%)`,
   },
   /* ---------- 🟢 VITALIDADE ---------- */
   {
@@ -167,10 +185,58 @@ export const WARRIOR_BRANCHES: { id: WarriorBranch; label: string; color: string
   { id: "vitalidade", label: "Vitalidade", color: "#2ea86a", dark: "#0f3520" },
 ];
 
-/** Ativas/buffs que vão para a barra de habilidades, na ordem dela. */
+/** Buffs que vão para a barra de habilidades, na ordem dela:
+    os 4 de Ataque e depois os 4 de Defesa. Vitalidade é toda
+    passiva e não entra na barra. */
 export const WARRIOR_ACTIVE_IDS: WarriorSkillId[] = [
-  "golpe-poderoso", "corte-giratorio", "furia", "ataque-mortal", "defesa-implacavel",
+  "golpe-poderoso", "corte-giratorio", "furia", "ataque-mortal",
+  "escudo-reforcado", "bloqueio", "resistencia", "defesa-implacavel",
 ];
+
+/* Habilidade equipada nos botões do mapa (pedido de Cauã em
+   2026-12-17): só UMA de Ataque e UMA de Defesa por vez. O
+   "Escolher" na tela da habilidade define a equipada daquele
+   ramo e a escolha vai para o save. Save antigo sem escolha:
+   vale a primeira comprada do ramo, para o botão não sumir. */
+export interface WarriorEquipped {
+  ataque?: WarriorSkillId;
+  defesa?: WarriorSkillId;
+}
+
+/** Limpa a escolha vinda do save: só buff daquele ramo. O nível
+    comprado é conferido na hora de usar (equippedWarriorSkillId),
+    para resetar/recomprar não apagar a escolha da pessoa. */
+export function sanitizeWarriorEquipped(
+  raw: unknown, isWarrior: boolean,
+): WarriorEquipped {
+  if (!isWarrior || !raw || typeof raw !== "object") return {};
+  const rec = raw as Record<string, unknown>;
+  const pick = (branch: "ataque" | "defesa"): WarriorSkillId | undefined => {
+    const def = WARRIOR_SKILLS.find((sk) => sk.id === rec[branch]);
+    return def && def.branch === branch && def.kind === "buff" ? def.id : undefined;
+  };
+  return { ataque: pick("ataque"), defesa: pick("defesa") };
+}
+
+/** Qual buff daquele ramo está no botão do mapa agora: a escolha
+    salva, se comprada; senão a primeira comprada do ramo; senão
+    nenhuma (sem botão). */
+export function equippedWarriorSkillId(
+  levels: WarriorSkillLevels, equipped: WarriorEquipped,
+  branch: "ataque" | "defesa",
+): WarriorSkillId | null {
+  const chosen = equipped[branch];
+  if (chosen && clampLevel(levels[chosen]) > 0) return chosen;
+  const first = WARRIOR_SKILLS.find(
+    (sk) => sk.branch === branch && sk.kind === "buff"
+      && clampLevel(levels[sk.id]) > 0);
+  return first ? first.id : null;
+}
+
+/** Duração do buff naquele nível comprado (0 nas passivas). */
+export const warriorSkillDurationSec = (
+  def: WarriorSkillDef, level: number,
+): number => def.durationsSec?.[Math.max(1, Math.min(5, Math.floor(level))) - 1] ?? 0;
 
 export const warriorSkillDef = (id: WarriorSkillId): WarriorSkillDef =>
   WARRIOR_SKILLS.find((s) => s.id === id) ?? WARRIOR_SKILLS[0]!;
@@ -264,49 +330,36 @@ export const warriorSkillValue = (
 export interface WarriorBonuses {
   /** +ataque (Força Física) */
   atk: number;
-  /** +defesa (Escudo Reforçado, dobrado com escudo equipado) */
-  def: number;
   /** +HP máximo (Vitalidade + Força Física) — derivado, nunca salvo */
   maxHp: number;
   /** HP recuperado a cada 5s (Regeneração) */
   regenPer5s: number;
-  /** chance % de bloquear metade do dano (Bloqueio) */
-  blockChancePct: number;
-  /** -% de dano recebido (Resistência) */
-  resistPct: number;
   /** cura % do HP máximo ao cair abaixo de 20% (Último Suspiro) */
   ultimoPct: number;
 }
 
-/** Todos os bônus passivos recalculados dos níveis comprados.
-    É a única fonte: nada aqui é gravado no save. */
-export function warriorBonuses(
-  levels: WarriorSkillLevels, hasShieldEquipped: boolean,
-): WarriorBonuses {
-  const escudo = warriorSkillValue(levels, "escudo-reforcado");
+/** Bônus PASSIVOS recalculados dos níveis comprados — hoje só os
+    de Vitalidade, porque Ataque e Defesa viraram buffs por tempo
+    (o efeito deles vive no relógio da sessão, no App, e só vale
+    enquanto o buff está ativo). É a única fonte: nada aqui é
+    gravado no save. */
+export function warriorBonuses(levels: WarriorSkillLevels): WarriorBonuses {
   const forcaAtk = warriorSkillValue(levels, "forca-fisica");
   return {
     atk: forcaAtk,
-    def: escudo * (hasShieldEquipped ? 2 : 1),
     maxHp: warriorSkillValue(levels, "vitalidade") + forcaAtk * 5,
     regenPer5s: warriorSkillValue(levels, "regeneracao"),
-    blockChancePct: warriorSkillValue(levels, "bloqueio"),
-    resistPct: warriorSkillValue(levels, "resistencia"),
     ultimoPct: warriorSkillValue(levels, "ultimo-suspiro"),
   };
 }
 
-/* Indicadores visuais de duração/recarga (2026-12-17, pedido de
-   Cauã): a barra embaixo do ícone é VERDE enquanto o
-   buff dura (Fúria/Defesa Implacável) e diminui até acabar; aí
-   ela some e entra a barra VERMELHA da recarga, que carrega até
-   a habilidade voltar. Nas ativas instantâneas (Golpe, Corte,
-   Mortal) só existe a fase vermelha. Isto é SÓ leitura dos
-   relógios que já existiam (buffUntil e o pronto-em da recarga):
-   nenhum tempo de duração, recarga, custo ou efeito muda — a
-   recarga continua contando do clique, como sempre foi, e a
-   barra vermelha mostra o trecho dela depois que o buff acaba
-   (de vazia a cheia nesse trecho). */
+/* Indicadores visuais de duração/recarga (pedidos de Cauã em
+   2026-12-17): a barra embaixo do ícone é VERDE enquanto o buff
+   dura e diminui até acabar; aí ela some e entra a barra
+   VERMELHA da recarga, que carrega até a habilidade voltar.
+   Como agora TODOS os buffs de Ataque/Defesa têm duração e a
+   recarga só começa depois que o buff acaba, a janela vermelha
+   é exatamente o cooldownSec da habilidade. */
 export interface WarriorSkillIndicator {
   phase: "duration" | "cooldown" | "ready";
   /** 0..1: na duração, quanto ainda resta; na recarga, quanto já carregou */
@@ -314,37 +367,36 @@ export interface WarriorSkillIndicator {
 }
 
 export function warriorSkillIndicator(
-  def: WarriorSkillDef, now: number, cooldownReadyAt: number, buffUntil: number,
+  def: WarriorSkillDef, now: number, cooldownReadyAt: number,
+  buffUntil: number, buffDurationMs: number,
 ): WarriorSkillIndicator {
-  if (def.durationSec && buffUntil > now) {
+  if (buffUntil > now) {
     return {
       phase: "duration",
-      fraction: Math.max(0, Math.min(1, (buffUntil - now) / (def.durationSec * 1000))),
+      fraction: Math.max(0, Math.min(1,
+        (buffUntil - now) / Math.max(1, buffDurationMs))),
     };
   }
   if (cooldownReadyAt > now) {
-    /* janela da barra vermelha: do fim do buff (ou do clique, nas
-       instantâneas) até a habilidade ficar pronta */
-    const windowMs = def.durationSec && buffUntil > 0
-      ? Math.max(1, cooldownReadyAt - buffUntil)
-      : Math.max(1, def.cooldownSec * 1000);
     return {
       phase: "cooldown",
-      fraction: Math.max(0, Math.min(1, 1 - (cooldownReadyAt - now) / windowMs)),
+      fraction: Math.max(0, Math.min(1,
+        1 - (cooldownReadyAt - now) / Math.max(1, def.cooldownSec * 1000))),
     };
   }
   return { phase: "ready", fraction: 1 };
 }
 
-/* Círculo de efeito nos pés (2026-12-17, pedido de Cauã): só
-   Fúria ativa = vermelho; só Defesa Implacável ativa = verde;
-   as duas juntas = VERDE (a defesa tem prioridade); nenhuma
-   ativa = sem círculo. */
+/* Círculo de efeito nos pés (pedido de Cauã): só buff de Ataque
+   ativo = vermelho; só buff de Defesa ativo = verde; os dois
+   tipos juntos = VERDE (a defesa tem prioridade); nenhum buff
+   ativo = sem círculo. attackUntil/defenseUntil são o fim mais
+   distante entre os buffs ativos de cada ramo. */
 export function warriorBuffCircleColor(
-  now: number, furiaUntil: number, defesaUntil: number,
+  now: number, attackUntil: number, defenseUntil: number,
 ): "green" | "red" | null {
-  if (now < defesaUntil) return "green";
-  if (now < furiaUntil) return "red";
+  if (now < defenseUntil) return "green";
+  if (now < attackUntil) return "red";
   return null;
 }
 

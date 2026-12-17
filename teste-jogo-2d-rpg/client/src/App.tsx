@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { OneScreen } from "@hatch/space-sdk/client";
 import { api } from "./api";
 import { pontoLocalDoPalco, vetorLocalDoPalco } from "./rotacao";
@@ -34,11 +34,12 @@ import { drawPerson } from "./characters";
 /* Árvore de Habilidades do Guerreiro (teste): estrutura, pontos,
    pré-requisitos e bônus derivados dos níveis comprados */
 import {
-WARRIOR_ACTIVE_IDS, WARRIOR_BRANCHES, WARRIOR_SKILLS, applyWarriorDamageReduction,
-canBuyWarriorSkill, emptyWarriorSkills, sanitizeWarriorSkills, warriorBonuses,
+WARRIOR_BRANCHES, WARRIOR_SKILLS, applyWarriorDamageReduction,
+canBuyWarriorSkill, emptyWarriorSkills, equippedWarriorSkillId,
+sanitizeWarriorEquipped, sanitizeWarriorSkills, warriorBonuses,
 warriorBuffCircleColor, warriorPointsRemaining, warriorPointsSpent, warriorPointsTotal,
-warriorSkillDef, warriorSkillIndicator, warriorSkillValue,
-type WarriorSkillId, type WarriorSkillLevels,
+warriorSkillDef, warriorSkillDurationSec, warriorSkillIndicator, warriorSkillValue,
+type WarriorEquipped, type WarriorSkillId, type WarriorSkillLevels,
 } from "./guerreiro-arvore";
 import { GOLDEN_ANIM_SECONDS, type GoldenAnim } from "./golden";
 import { COELHO_ANIM_SECONDS, drawCoelhoPortrait, type CoelhoAnim } from "./coelho";
@@ -71,6 +72,20 @@ import arvoreIconeVitalidadeUrl from "./assets/arvore-icone-vitalidade.png";
 import arvoreIconeRegeneracaoUrl from "./assets/arvore-icone-regeneracao.png";
 import arvoreIconeForcaUrl from "./assets/arvore-icone-forca-fisica.png";
 import arvoreIconeSuspiroUrl from "./assets/arvore-icone-ultimo-suspiro.png";
+/* Moldura que Cauã mandou (2026-12-17), recortada como está:
+   a habilidade vai dentro dela (lista, tela da habilidade e
+   botões de Ataque/Defesa do mapa). */
+import molduraHabilidadeUrl from "./assets/moldura-habilidade.jpg";
+/* Backdrop que Cauã mandou (2026-12-17), recortado como está
+   (53x53, painel cinza quadriculado): fundo da interface de
+   Habilidades, repetido em ladrilho no tamanho natural. */
+import backdropHabilidadesUrl from "./assets/backdrop-habilidades.jpg";
+/* Quadros do inventário que Cauã mandou (2026-12-17),
+   recortados como estão (35x35 cada): o primeiro é o quadro
+   parado e o segundo é o mesmo quadro clicado — ao apertar
+   um slot, o fundo troca para a imagem do clicado. */
+import inventarioQuadroParadoUrl from "./assets/inventario-quadro-parado.jpg";
+import inventarioQuadroClicadoUrl from "./assets/inventario-quadro-clicado.jpg";
 
 const FIELDS = actionFields<typeof Actions>();
 /* Mochila marrom pixel art que Cauã mandou, recortada como está
@@ -1057,14 +1072,12 @@ const attributeAttackBonus = (hero: Hero | null | undefined) =>
   heroAttributesOf(hero).atk * ATTRIBUTE_BONUS.atk;
 const attributeDefenseBonus = (hero: Hero | null | undefined) =>
   heroAttributesOf(hero).def * ATTRIBUTE_BONUS.def;
-/** Defesa de verdade: equipamentos + atributo Defesa + árvore
-    do Guerreiro (Escudo Reforçado, dobrado com escudo equipado).
-    A parte da árvore é derivada dos níveis comprados, nunca
-    gravada no save. warriorTreeBonusesOf é definido logo abaixo,
-    junto do treinamento de combate. */
+/** Defesa fixa: equipamentos + atributo Defesa. O Escudo
+    Reforçado da árvore virou buff por tempo (2026-12-17) e só
+    soma enquanto ativo, lá no dano recebido (monsterHitHero) —
+    não entra neste total fixo nem no save. */
 const defenseTotalOf = (hero: Hero | null | undefined) =>
-  equipBonuses(hero).def + attributeDefenseBonus(hero)
-  + (hero ? warriorTreeBonusesOf(hero).def : 0);
+  equipBonuses(hero).def + attributeDefenseBonus(hero);
 
 /* Treinamento de combate (teste, sistema do primo): bater treina.
    Golpe básico que acerta +1 XP de treino, habilidade que acerta
@@ -1100,8 +1113,14 @@ function warriorSkillsOf(hero: Hero | null | undefined): WarriorSkillLevels {
   if (!hero) return emptyWarriorSkills();
   return sanitizeWarriorSkills(hero.warriorSkills, hero.level, hero.vocation === "guerreiro");
 }
+/** Escolha salva de qual buff de Ataque/Defesa fica no botão do
+    mapa (só um de cada ramo). */
+function warriorEquippedOf(hero: Hero | null | undefined): WarriorEquipped {
+  if (!hero) return {};
+  return sanitizeWarriorEquipped(hero.warriorEquipped, hero.vocation === "guerreiro");
+}
 function warriorTreeBonusesOf(hero: Hero) {
-  return warriorBonuses(warriorSkillsOf(hero), !!hero.equipped?.escudo);
+  return warriorBonuses(warriorSkillsOf(hero));
 }
 /** HP máximo de verdade: base salvo + Vitalidade/Força Física. */
 const effectiveMaxHpOf = (hero: Hero) => hero.maxHp + warriorTreeBonusesOf(hero).maxHp;
@@ -1122,10 +1141,14 @@ const WARRIOR_SKILL_ICON_URLS: Record<WarriorSkillId, string> = {
   "ultimo-suspiro": arvoreIconeSuspiroUrl,
 };
 function WarriorSkillIcon({ id, size = 34 }: { id: WarriorSkillId; size?: number }) {
+  /* habilidade dentro da moldura de Cauã: a moldura inteira por
+     baixo e o ícone só no miolo escuro dela (ver theme.css) */
   return (
-    <img src={WARRIOR_SKILL_ICON_URLS[id]} alt="" aria-hidden="true"
-      width={size} height={size}
-      style={{ imageRendering: "pixelated", objectFit: "cover", borderRadius: 4, display: "block" }} />
+    <span className="warrior-frame" aria-hidden="true"
+      style={{ width: size, height: size }}>
+      <img className="warrior-frame-img" src={molduraHabilidadeUrl} alt="" />
+      <img className="warrior-frame-skill" src={WARRIOR_SKILL_ICON_URLS[id]} alt="" />
+    </span>
   );
 }
 
@@ -1255,6 +1278,10 @@ interface Hero extends Appearance {
       Save antigo sem o campo = árvore zerada com os pontos
       retroativos do nível esperando. Outras vocações: vazio. */
   warriorSkills?: WarriorSkillLevels;
+  /** buff equipado no botão do mapa: um de Ataque e um de
+      Defesa, definidos pelo "Escolher" na tela da habilidade.
+      Save antigo sem o campo = primeira comprada de cada ramo. */
+  warriorEquipped?: WarriorEquipped;
   hp: number; maxHp: number; mp: number; maxMp: number;
   gold: number; potions: number;
   /** poções de mana (azuis, drop dos slimes do Vilarejo da Paz):
@@ -1875,12 +1902,12 @@ function normalizeSave(raw: unknown): SaveData | null {
        entra no maxHp salvo (senão duplicava a cada carregamento):
        maxHp segue base e o HP atual apara no máximo efetivo */
     warriorSkills: sanitizeWarriorSkills(rawHero.warriorSkills, level, vocation === "guerreiro"),
+    warriorEquipped: sanitizeWarriorEquipped(rawHero.warriorEquipped, vocation === "guerreiro"),
     level,
     xp: clampCount(rawHero.xp),
     hp: Math.max(0, Math.min(
       maxHp + warriorBonuses(
         sanitizeWarriorSkills(rawHero.warriorSkills, level, vocation === "guerreiro"),
-        !!equipped.escudo,
       ).maxHp,
       clampCount(rawHero.hp),
     )),
@@ -2228,6 +2255,9 @@ const monsterRangeFor = (m: MonsterEnt) =>
 
 interface MapFloater { id: number; x: number; y: number; text: string; color: string; startedAt: number }
 interface MapBurst { x: number; y: number; color: string; startedAt: number; big: boolean }
+/* Buff da árvore ativo: até quando vale, quanto durava no total
+   (barra verde) e o valor do nível na hora de ativar */
+interface WarriorBuffState { until: number; durationMs: number; value: number }
 interface MapCombat {
   targetId: number | null;
   /* último mob que o herói bateu: cercado por vários nos blocos
@@ -2248,12 +2278,13 @@ interface MapCombat {
   floaters: MapFloater[];
   bursts: MapBurst[];
   /* Árvore do Guerreiro em combate (só relógio da sessão, não
-     vai para o save): recarga de cada ativa, Fúria e Defesa
-     Implacável ativas com o % delas, recarga do Último Suspiro
-     (90s) e próximo tick da Regeneração (5s) */
+     vai para o save): cada buff de Ataque/Defesa ativo com o fim
+     dele, a duração cheia (para a barra verde) e o valor do
+     nível comprado na ativação; a recarga de cada um (pronta-em,
+     contada só depois que o buff acaba); recarga do Último
+     Suspiro passivo (90s) e próximo tick da Regeneração (5s) */
+  warriorBuffs: Partial<Record<WarriorSkillId, WarriorBuffState>>;
   warriorCd: Partial<Record<WarriorSkillId, number>>;
-  furiaUntil: number; furiaPct: number;
-  defesaUntil: number; defesaPct: number;
   ultimoReadyAt: number; regenNextAt: number;
 }
 const freshCombat = (): MapCombat => ({
@@ -2261,7 +2292,7 @@ const freshCombat = (): MapCombat => ({
   attackCount: 0, heroAttackStartedAt: 0, heroAttackUntil: 0, heroSkillFx: false,
   heroHurtStartedAt: 0, heroHurtUntil: 0, heroDeathStartedAt: 0, heroDeathUntil: 0,
   companionAttackStartedAt: 0, companionAttackUntil: 0, floaters: [], bursts: [],
-  warriorCd: {}, furiaUntil: 0, furiaPct: 0, defesaUntil: 0, defesaPct: 0,
+  warriorBuffs: {}, warriorCd: {},
   ultimoReadyAt: 0, regenNextAt: 0,
 });
 /* NPC da vila com os recortes da folha: passeia devagar perto do
@@ -4068,10 +4099,10 @@ export function App() {
      para o botão de ação virar a habilidade da vocação perto do mob */
   const [combatUi, setCombatUi] = useState<{
     targetId: number | null; skillReadyAt: number;
+    warriorBuffs: Partial<Record<WarriorSkillId, WarriorBuffState>>;
     warriorCd: Partial<Record<WarriorSkillId, number>>;
-    furiaUntil: number; furiaPct: number;
-    defesaUntil: number; defesaPct: number; ultimoReadyAt: number;
-  }>({ targetId: null, skillReadyAt: 0, warriorCd: {}, furiaUntil: 0, furiaPct: 0, defesaUntil: 0, defesaPct: 0, ultimoReadyAt: 0 });
+    ultimoReadyAt: number;
+  }>({ targetId: null, skillReadyAt: 0, warriorBuffs: {}, warriorCd: {}, ultimoReadyAt: 0 });
   const [combatNow, setCombatNow] = useState(0);
   /* árvore do Guerreiro na tela de Habilidades: aviso de compra/
      reset e confirmação do reset gratuito */
@@ -4093,7 +4124,8 @@ export function App() {
     /* relógio da barra/recargas: anda com mob perto ou com
        recarga/buff da árvore pendente, e para quando acaba */
     const pending = Math.max(
-      combatUi.skillReadyAt, combatUi.furiaUntil, combatUi.defesaUntil,
+      combatUi.skillReadyAt,
+      ...Object.values(combatUi.warriorBuffs).map((b) => b?.until ?? 0),
       combatUi.ultimoReadyAt, ...Object.values(combatUi.warriorCd).map((v) => v ?? 0),
     );
     if (combatUi.targetId === null && pending <= performance.now()) return;
@@ -4256,24 +4288,22 @@ export function App() {
   const combatRef = useRef<MapCombat>(freshCombat());
   const combatUiRef = useRef<{
     targetId: number | null; skillReadyAt: number;
+    warriorBuffs: Partial<Record<WarriorSkillId, WarriorBuffState>>;
     warriorCd: Partial<Record<WarriorSkillId, number>>;
-    furiaUntil: number; furiaPct: number;
-    defesaUntil: number; defesaPct: number; ultimoReadyAt: number;
-  }>({ targetId: null, skillReadyAt: 0, warriorCd: {}, furiaUntil: 0, furiaPct: 0, defesaUntil: 0, defesaPct: 0, ultimoReadyAt: 0 });
+    ultimoReadyAt: number;
+  }>({ targetId: null, skillReadyAt: 0, warriorBuffs: {}, warriorCd: {}, ultimoReadyAt: 0 });
   const resetCombat = () => {
     /* recargas e buffs da árvore sobrevivem à troca de área/
        alvo (senão trocar de mapa zerava recarga de graça) */
     const prev = combatRef.current;
     combatRef.current = {
       ...freshCombat(),
-      warriorCd: prev.warriorCd, furiaUntil: prev.furiaUntil, furiaPct: prev.furiaPct,
-      defesaUntil: prev.defesaUntil, defesaPct: prev.defesaPct,
+      warriorBuffs: prev.warriorBuffs, warriorCd: prev.warriorCd,
       ultimoReadyAt: prev.ultimoReadyAt, regenNextAt: prev.regenNextAt,
     };
     combatUiRef.current = {
-      targetId: null, skillReadyAt: 0, warriorCd: prev.warriorCd,
-      furiaUntil: prev.furiaUntil, furiaPct: prev.furiaPct,
-      defesaUntil: prev.defesaUntil, defesaPct: prev.defesaPct,
+      targetId: null, skillReadyAt: 0,
+      warriorBuffs: prev.warriorBuffs, warriorCd: prev.warriorCd,
       ultimoReadyAt: prev.ultimoReadyAt,
     };
     setCombatUi(combatUiRef.current);
@@ -6520,6 +6550,32 @@ export function App() {
      bônus aparece na hora porque tudo é derivado dos níveis.
      Reset gratuito devolve todos os pontos, recalcula HP
      máximo/atributos na hora e preserva pelo menos 1 HP. */
+  /* "Escolher" na tela da habilidade: define qual buff daquele
+     ramo fica no botão do mapa (só um de Ataque e um de Defesa)
+     e salva a escolha no personagem. Passiva não equipa. */
+  const chooseWarriorSkill = (id: WarriorSkillId) => {
+    const h = heroRef.current;
+    if (!h || h.vocation !== "guerreiro") return;
+    const def = warriorSkillDef(id);
+    if (def.kind !== "buff" || def.branch === "vitalidade") return;
+    if ((warriorSkillsOf(h)[id] ?? 0) <= 0) {
+      playSound(220, 0.12);
+      setWarriorNotice(`Compre ${def.name} nível 1 antes de equipar no mapa.`);
+      return;
+    }
+    const next: Hero = {
+      ...h,
+      warriorEquipped: { ...warriorEquippedOf(h), [def.branch]: id },
+    };
+    setHero(next);
+    heroRef.current = next;
+    persistRef.current();
+    playSound(760, 0.12);
+    setWarriorNotice(
+      `${def.name} equipada no botão de ${def.branch === "ataque" ? "Ataque" : "Defesa"} do mapa.`,
+    );
+  };
+
   const buyWarriorSkill = (id: WarriorSkillId) => {
     const h = heroRef.current;
     if (!h || h.vocation !== "guerreiro") return;
@@ -6594,10 +6650,7 @@ export function App() {
     };
     /* buffs da árvore acabam junto; a recarga do Último Suspiro
        fica, para resetar e recomprar não virar cura infinita */
-    combatRef.current.furiaUntil = 0;
-    combatRef.current.furiaPct = 0;
-    combatRef.current.defesaUntil = 0;
-    combatRef.current.defesaPct = 0;
+    combatRef.current.warriorBuffs = {};
     combatRef.current.warriorCd = {};
     syncCombatUi();
     setHero(next);
@@ -6630,12 +6683,11 @@ export function App() {
     const c = combatRef.current;
     const prev = combatUiRef.current;
     if (prev.targetId !== c.targetId || prev.skillReadyAt !== c.skillReadyAt
-      || prev.warriorCd !== c.warriorCd || prev.furiaUntil !== c.furiaUntil
-      || prev.defesaUntil !== c.defesaUntil || prev.ultimoReadyAt !== c.ultimoReadyAt) {
+      || prev.warriorCd !== c.warriorCd || prev.warriorBuffs !== c.warriorBuffs
+      || prev.ultimoReadyAt !== c.ultimoReadyAt) {
       combatUiRef.current = {
-        targetId: c.targetId, skillReadyAt: c.skillReadyAt, warriorCd: c.warriorCd,
-        furiaUntil: c.furiaUntil, furiaPct: c.furiaPct,
-        defesaUntil: c.defesaUntil, defesaPct: c.defesaPct,
+        targetId: c.targetId, skillReadyAt: c.skillReadyAt,
+        warriorBuffs: c.warriorBuffs, warriorCd: c.warriorCd,
         ultimoReadyAt: c.ultimoReadyAt,
       };
       setCombatUi(combatUiRef.current);
@@ -6921,10 +6973,7 @@ export function App() {
 
   /* golpe do herói (automático ou habilidade): mesmo dano de antes,
      com a animação/efeito do traje no próprio mapa */
-  const heroHitMonster = (
-    m: MonsterEnt, skill: boolean,
-    opts?: { multiplier?: number; train?: boolean },
-  ) => {
+  const heroHitMonster = (m: MonsterEnt, skill: boolean) => {
     const h = heroRef.current;
     if (!h || !m.alive) return;
     const crit = Math.random() < 0.12;
@@ -6935,15 +6984,23 @@ export function App() {
     const trainingXpBefore = skill ? trainingBefore.skillXp : trainingBefore.basicXp;
     const c = combatRef.current;
     const now = performance.now();
-    /* Fúria ativa (árvore do Guerreiro) aumenta TODO dano do
-       herói enquanto dura; attackTotalOf já inclui a Força
-       Física. multiplier troca o 1,85 da habilidade da vocação
-       pelo % da ativa da árvore (Golpe/Corte/Mortal) */
-    const furiaMult = now < c.furiaUntil ? 1 + c.furiaPct / 100 : 1;
+    /* Buffs de Ataque da árvore (todos por tempo desde
+       2026-12-17): Golpe Poderoso e Fúria somam % de dano em
+       TODO golpe enquanto ativos; Ataque Mortal soma o % dele
+       só contra alvo abaixo de 30% de HP. Somam num bolo só
+       (sem multiplicar um pelo outro). attackTotalOf já inclui
+       a Força Física passiva. */
+    const buffPct = (id: WarriorSkillId) => {
+      const b = h.vocation === "guerreiro" ? c.warriorBuffs[id] : undefined;
+      return b && now < b.until ? b.value : 0;
+    };
+    const mortalPct = m.hp < m.maxHp * 0.3 ? buffPct("ataque-mortal") : 0;
+    const attackBuffMult = 1
+      + (buffPct("golpe-poderoso") + buffPct("furia") + mortalPct) / 100;
     let dmg = Math.round(
       (attackTotalOf(h) + irand(0, 5))
-      * (opts?.multiplier ?? (skill ? 1.85 : 1)) * (crit ? 1.6 : 1)
-      * trainingMultiplierOf(trainingXpBefore) * furiaMult,
+      * (skill ? 1.85 : 1) * (crit ? 1.6 : 1)
+      * trainingMultiplierOf(trainingXpBefore) * attackBuffMult,
     );
     dmg = Math.max(3, dmg);
     c.attackCount += 1;
@@ -6967,11 +7024,40 @@ export function App() {
     playSound(skill ? 880 : 620, 0.09);
     buzz(crit ? 60 : 25);
     damageMonster(m, dmg, "#ffffff", crit);
+    /* Corte Giratório ativo (buff): o mesmo golpe respinga nos
+       inimigos dos outros lados — uma célula ao redor, máximo
+       de 4 alvos no total, um por lado — levando o % do nível
+       comprado. Direto no damageMonster (sem recursão, sem
+       treino extra); morte/drop contam normal. */
+    const cortePct = buffPct("corte-giratorio");
+    if (cortePct > 0) {
+      const splashDmg = Math.max(1, Math.round(dmg * cortePct / 100));
+      const bySide = new Map<string, MonsterEnt>();
+      for (const other of monstersRef.current) {
+        if (other.id === m.id || other.area !== areaRef.current || !other.alive) continue;
+        let side: string | null = null;
+        if (settingsRef.current.gridMovement) {
+          side = adjacentDirOf(pos.x, pos.y, other.x, other.y, areaRef.current);
+        } else {
+          const dx = other.x - pos.x;
+          const dy = other.y - pos.y;
+          if (Math.hypot(dx, dy) <= heroRangeFor(other)) {
+            side = Math.abs(dx) >= Math.abs(dy)
+              ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "down" : "up");
+          }
+        }
+        if (side && !bySide.has(side)) bySide.set(side, other);
+      }
+      for (const other of [...bySide.values()].slice(0, 3)) {
+        addMapBurst(other.x, other.y - 36, "#ff8a70", false);
+        damageMonster(other, splashDmg, "#ffb199", false);
+      }
+    }
     /* golpe que acertou treina: básico +1 XP, habilidade +2 XP,
        no campo separado de cada um (teto no domínio máximo).
        Depois do damageMonster para não atropelar drop/recompensa
        de uma eventual morte do mob neste mesmo golpe. */
-    const trainingGain = opts?.train === false ? 0 : skill ? 2 : 1;
+    const trainingGain = skill ? 2 : 1;
     const trainingXpAfter = Math.min(TRAINING_MAX_XP, trainingXpBefore + trainingGain);
     if (trainingXpAfter > trainingXpBefore) {
       updateHero((cur) => {
@@ -7079,7 +7165,18 @@ export function App() {
     m.moveDir = faceDir;
     if (isFlorestaWolf(m)) { m.dir = faceDir; m.vx = 0; m.vy = 0; }
     if (faceDir === "left" || faceDir === "right" || monsterFacesAllDirs(m)) m.dir = faceDir;
-    const defReduction = Math.floor(defenseTotalOf(h) / 2);
+    /* Buffs de Defesa da árvore ativos agora (todos por tempo
+       desde 2026-12-17): Escudo Reforçado soma defesa fixa
+       (dobrado com escudo equipado) só enquanto dura */
+    const nowHit = performance.now();
+    const defBuffPct = (id: WarriorSkillId) => {
+      const b = h.vocation === "guerreiro"
+        ? combatRef.current.warriorBuffs[id] : undefined;
+      return b && nowHit < b.until ? b.value : 0;
+    };
+    const escudoBuffDef = defBuffPct("escudo-reforcado")
+      * (h.equipped?.escudo ? 2 : 1);
+    const defReduction = Math.floor((defenseTotalOf(h) + escudoBuffDef) / 2);
     const crit = def.critAtk !== undefined && Math.random() < 0.12;
     const dmg = def.critAtk !== undefined
       ? (crit ? def.critAtk : def.atk)
@@ -7100,9 +7197,10 @@ export function App() {
       }
       return;
     }
-    /* Árvore do Guerreiro no dano recebido: Bloqueio (chance de
-       metade), Resistência e Defesa Implacável ativa reduzem em
-       %, empilhando com teto de 75% — nunca invulnerável.
+    /* Buffs de Defesa no dano recebido: Bloqueio ativo (chance
+       de metade), Resistência ativa e Defesa Implacável ativa
+       reduzem em %, empilhando com teto de 75% — nunca
+       invulnerável. Sem buff ativo, nenhum dos três vale.
        EXCEÇÃO DO GUARDIÃO: contra ele nenhuma das três reduz
        (nem o Último Suspiro salva): os 1000 dele continuam
        letais e os dois avisos da escada continuam verdadeiros.
@@ -7110,13 +7208,12 @@ export function App() {
        antes (a árvore é do herói, não dele). */
     const isGuardiao = m.type === "guardiao" || !!def.guardian;
     const tree = warriorTreeBonusesOf(h);
-    const nowHit = performance.now();
-    const blocked = !isGuardiao && tree.blockChancePct > 0
-      && Math.random() * 100 < tree.blockChancePct;
+    const blockChancePct = defBuffPct("bloqueio");
+    const blocked = !isGuardiao && blockChancePct > 0
+      && Math.random() * 100 < blockChancePct;
     const heroDmg = isGuardiao ? dmg : applyWarriorDamageReduction(dmg, {
-      resistPct: tree.resistPct,
-      implacavelPct: nowHit < combatRef.current.defesaUntil
-        ? combatRef.current.defesaPct : 0,
+      resistPct: defBuffPct("resistencia"),
+      implacavelPct: defBuffPct("defesa-implacavel"),
       blocked,
     }).dmg;
     let hp = h.hp - heroDmg;
@@ -7255,25 +7352,39 @@ export function App() {
   const useSkillRef = useRef(useSkill);
   useSkillRef.current = useSkill;
 
-  /* ativa da árvore do Guerreiro (barra de habilidades): custo
-     de mana e recarga próprios de cada uma, efeito real no
-     combate. Fúria/Defesa Implacável são buffs e não precisam
-     de alvo; Golpe/Mortal batem no alvo atual; Corte Giratório
-     atinge até 4 alvos, um em cada célula vizinha cardinal. */
+  /* Buff da árvore do Guerreiro (barra de habilidades): TODAS
+     as de Ataque e Defesa funcionam assim desde 2026-12-17 —
+     clicar ativa o efeito por um tempo (duração do nível
+     comprado, evoluir aumenta efeito e duração), sem precisar
+     de alvo e sem golpe instantâneo; quando o buff acaba,
+     começa a recarga dele. Cada buff tem o próprio relógio e
+     vários podem ficar ativos juntos. Vitalidade é passiva e
+     não passa por aqui. */
   const useWarriorSkill = (id: WarriorSkillId) => {
     const h = heroRef.current;
     if (!h || pausedRef.current || h.vocation !== "guerreiro" || h.hp <= 0) return;
-    if (settingsRef.current.invisibleToMonsters) return;
+    /* buff não ataca ninguém: ativa mesmo com a invisibilidade
+       de teste ligada (senão o clique não fazia nada em silêncio
+       e não dava para testar duração/círculo no teste) */
     const def = warriorSkillDef(id);
+    if (def.kind !== "buff") return;
     const levels = warriorSkillsOf(h);
     const lvl = levels[id] ?? 0;
     if (lvl <= 0) return;
+    /* só a equipada daquele ramo é usável no mapa */
+    if (def.branch !== "vitalidade"
+      && equippedWarriorSkillId(levels, warriorEquippedOf(h), def.branch) !== id) return;
     if (h.mounted) {
       showToast("Desmonta da Raposa de Fogo para lutar, cara.");
       return;
     }
     const c = combatRef.current;
     const now = performance.now();
+    const active = c.warriorBuffs[id];
+    if (active && now < active.until) {
+      showToast(`${def.name} já está ativa por mais ${Math.ceil((active.until - now) / 1000)}s.`);
+      return;
+    }
     if (now < (c.warriorCd[id] ?? 0)) {
       showToast(`${def.name} recarregando...`);
       return;
@@ -7284,85 +7395,49 @@ export function App() {
       return;
     }
     const value = warriorSkillValue(levels, id);
-    /* alvos das ativas de dano, resolvidos antes de gastar mana */
-    let primary: MonsterEnt | null = null;
-    let corteTargets: MonsterEnt[] = [];
-    if (id === "golpe-poderoso" || id === "ataque-mortal") {
-      primary = nearestCombatTarget();
-      if (!primary) { showToast(`Chegue perto de um monstro para usar ${def.name}.`); return; }
-    } else if (id === "corte-giratorio") {
-      /* quatro células vizinhas, máximo 4 alvos, um por lado:
-         por bloco são os blocos cardinais; andando livre, o mob
-         mais perto de cada lado dentro do alcance */
-      if (settingsRef.current.gridMovement) {
-        const seen = new Set<string>();
-        for (const a of adjacentCombatTargets()) {
-          if (seen.has(a.dir)) continue;
-          seen.add(a.dir);
-          corteTargets.push(a.mob);
-        }
-      } else {
-        const pos = posRef.current;
-        const bySide = new Map<string, { mob: MonsterEnt; d: number }>();
-        for (const m of monstersRef.current) {
-          if (m.area !== areaRef.current || !m.alive) continue;
-          const dx = m.x - pos.x;
-          const dy = m.y - pos.y;
-          const d = Math.hypot(dx, dy);
-          if (d > heroRangeFor(m)) continue;
-          const side = Math.abs(dx) >= Math.abs(dy)
-            ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "down" : "up");
-          const cur = bySide.get(side);
-          if (!cur || d < cur.d) bySide.set(side, { mob: m, d });
-        }
-        corteTargets = [...bySide.values()].map((e) => e.mob);
-      }
-      corteTargets = corteTargets.slice(0, 4);
-      primary = corteTargets.find((m) => m.id === c.targetId)
-        ?? nearestCombatTarget() ?? corteTargets[0] ?? null;
-      if (!primary || corteTargets.length === 0) {
-        showToast("Nenhum inimigo nos quatro lados para o Corte Giratório.");
-        return;
-      }
-      if (!corteTargets.includes(primary)) corteTargets = [primary, ...corteTargets].slice(0, 4);
-    }
+    const durationSec = warriorSkillDurationSec(def, lvl);
+    const until = now + durationSec * 1000;
     updateHero((cur) => ({ ...cur, mp: cur.mp - def.mana }));
-    c.warriorCd = { ...c.warriorCd, [id]: now + def.cooldownSec * 1000 };
-    if (id === "furia") {
-      c.furiaUntil = now + (def.durationSec ?? 8) * 1000;
-      c.furiaPct = value;
+    /* nunca duas do mesmo ramo ativas juntas: se trocou a
+       equipada com a anterior ainda ativa, a anterior desliga
+       agora e entra na recarga dela */
+    const nextBuffs = { ...c.warriorBuffs };
+    const nextCd = { ...c.warriorCd };
+    for (const other of WARRIOR_SKILLS) {
+      if (other.id === id || other.branch !== def.branch) continue;
+      const ob = nextBuffs[other.id];
+      if (ob && now < ob.until) {
+        delete nextBuffs[other.id];
+        nextCd[other.id] = Math.max(nextCd[other.id] ?? 0,
+          now + other.cooldownSec * 1000);
+      }
+    }
+    nextBuffs[id] = { until, durationMs: durationSec * 1000, value };
+    c.warriorBuffs = nextBuffs;
+    /* recarga só DEPOIS que o buff acabar */
+    c.warriorCd = { ...nextCd, [id]: until + def.cooldownSec * 1000 };
+    const branch = WARRIOR_BRANCHES.find((b) => b.id === def.branch);
+    const floater = id === "golpe-poderoso" ? `GOLPE PODEROSO +${value}%`
+      : id === "corte-giratorio" ? "CORTE GIRATÓRIO"
+      : id === "furia" ? `FÚRIA +${value}%`
+      : id === "ataque-mortal" ? "ATAQUE MORTAL"
+      : id === "escudo-reforcado"
+        ? `ESCUDO +${value * (h.equipped?.escudo ? 2 : 1)} DEF`
+      : id === "bloqueio" ? `BLOQUEIO ${value}%`
+      : id === "resistencia" ? `RESISTÊNCIA -${value}%`
+      : `DEFESA -${value}%`;
+    addMapFloater(posRef.current.x, posRef.current.y - 92,
+      `${floater} · ${durationSec}s`,
+      def.branch === "ataque" ? "#ff8a70" : "#7ac2ff");
+    addMapBurst(posRef.current.x, posRef.current.y - 40,
+      branch?.color ?? "#ffd23e", true);
+    if (def.branch === "ataque") {
       c.heroAttackStartedAt = now;
       c.heroAttackUntil = now + 460;
       c.heroSkillFx = true;
-      addMapFloater(posRef.current.x, posRef.current.y - 92, `FÚRIA +${value}%`, "#ff8a70");
-      addMapBurst(posRef.current.x, posRef.current.y - 40, "#e8452c", true);
-      playSound(720, 0.14);
-      buzz(40);
-    } else if (id === "defesa-implacavel") {
-      c.defesaUntil = now + (def.durationSec ?? 5) * 1000;
-      c.defesaPct = value;
-      addMapFloater(posRef.current.x, posRef.current.y - 92, `DEFESA -${value}%`, "#7ac2ff");
-      addMapBurst(posRef.current.x, posRef.current.y - 40, "#3d8bff", true);
-      playSound(520, 0.14);
-      buzz(40);
-    } else if (primary) {
-      c.heroNextAt = now + HERO_ATTACK_MS;
-      c.targetId = primary.id;
-      if (id === "corte-giratorio") {
-        /* principal leva o % cheio; os outros lados, metade */
-        heroHitMonster(primary, true, { multiplier: value / 100 });
-        for (const m of corteTargets) {
-          if (m.id !== primary.id && m.alive) {
-            heroHitMonster(m, true, { multiplier: value / 200, train: false });
-          }
-        }
-      } else if (id === "ataque-mortal") {
-        const execute = primary.hp < primary.maxHp * 0.3 ? 1.5 : 1;
-        heroHitMonster(primary, true, { multiplier: (value / 100) * execute });
-      } else {
-        heroHitMonster(primary, true, { multiplier: value / 100 });
-      }
     }
+    playSound(def.branch === "ataque" ? 720 : 520, 0.14);
+    buzz(40);
     syncCombatUi();
   };
 
@@ -11313,62 +11388,171 @@ export function App() {
             const cbtHero = combatRef.current;
             /* círculo de efeito nos pés (2026-12-17, pedido de
                Cauã, só teste): desenhado no chão, atrás do
-               sprite/montaria, acompanhando o herói — só Fúria
-               ativa = vermelho, só Defesa Implacável = verde,
-               as duas juntas = verde (defesa tem prioridade),
-               nenhuma = sem círculo. Pixel art: anel elíptico
-               no chão com brilho suave, risquinhos girando e
-               quadradinhos de energia na borda; não muda
-               velocidade, movimento nem colisão. */
-            const buffCircle = h.hp > 0
-              ? warriorBuffCircleColor(now, cbtHero.furiaUntil, cbtHero.defesaUntil)
+               sprite/montaria, acompanhando o herói — qualquer
+               buff de Ataque ativo = vermelho, qualquer buff de
+               Defesa ativo = verde, os dois tipos juntos = verde
+               (defesa tem prioridade), nenhum = sem círculo.
+               Pixel art: anel elíptico no chão com brilho suave,
+               risquinhos girando e quadradinhos de energia na
+               borda; não muda velocidade, movimento nem colisão. */
+            const buffUntilOf = (ids: WarriorSkillId[]) => Math.max(0,
+              ...ids.map((bid) => cbtHero.warriorBuffs[bid]?.until ?? 0));
+            const buffCircle = h.hp > 0 && h.vocation === "guerreiro"
+              ? warriorBuffCircleColor(now,
+                buffUntilOf(["golpe-poderoso", "corte-giratorio", "furia", "ataque-mortal"]),
+                buffUntilOf(["escudo-reforcado", "bloqueio", "resistencia", "defesa-implacavel"]))
               : null;
             if (buffCircle) {
+              /* novo modelo (2026-12-17, referência de Cauã, só
+                 teste visual): círculo mágico de runas no chão —
+                 anel duplo brilhante com núcleo quase branco,
+                 quatro losangos nos pontos cardeais, runinhas
+                 entre eles, faíscas subindo e brilho pulsante.
+                 Vermelho = ataque, verde = defesa, MESMO tamanho,
+                 formato e posição nas duas cores (só a paleta
+                 muda); prioridade do verde continua na lógica
+                 acima (warriorBuffCircleColor). */
               const green = buffCircle === "green";
               const calm = settingsRef.current.reduceMotion;
-              const pulse = calm ? 0.5 : 0.5 + 0.5 * Math.sin(t * 4.2);
-              const rx = (onMount ? 44 : 33) + pulse * 2.2;
-              const ry = rx * 0.34;
+              const pulse = calm ? 0.5 : 0.5 + 0.5 * Math.sin(t * 3.4);
+              const rx = (onMount ? 34 : 25) + pulse * 1;
+              const ry = rx * 0.36;
               const cy = pos.y + 2;
+              const deep = green ? "#0d7a2e" : "#a80f06";
+              const main = green ? "#22e85c" : "#ff2a18";
+              const bright = green ? "#4dff6e" : "#ff7a52";
+              const core = green ? "#b8ffc4" : "#ffd9c4";
+              const glow = green ? "rgba(46,255,94,0.95)" : "rgba(255,60,36,0.95)";
+              const baseAlpha = ghost ? 0.55 : 1;
               ctx.save();
-              /* halo suave no chão */
+              /* halo de luz no chão */
               ctx.beginPath();
-              ctx.ellipse(pos.x, cy, rx + 7, ry + 3.5, 0, 0, Math.PI * 2);
+              ctx.ellipse(pos.x, cy, rx + 6, ry + 3, 0, 0, Math.PI * 2);
               ctx.fillStyle = green
-                ? `rgba(46, 230, 90, ${0.10 + pulse * 0.07})`
-                : `rgba(255, 64, 48, ${0.10 + pulse * 0.07})`;
+                ? `rgba(46, 230, 90, ${0.10 + pulse * 0.08})`
+                : `rgba(255, 48, 28, ${0.10 + pulse * 0.08})`;
               ctx.fill();
-              /* preenchimento leve dentro do anel */
+              /* tintura escura dentro do círculo */
               ctx.beginPath();
               ctx.ellipse(pos.x, cy, rx, ry, 0, 0, Math.PI * 2);
-              ctx.fillStyle = green ? "rgba(46, 230, 90, 0.13)" : "rgba(255, 64, 48, 0.13)";
+              ctx.fillStyle = green ? "rgba(8, 90, 34, 0.22)" : "rgba(110, 10, 4, 0.22)";
               ctx.fill();
-              /* anel principal com brilho */
+              const ring = (rrx: number, rry: number, width: number, color: string, blur: number) => {
+                ctx.beginPath();
+                ctx.ellipse(pos.x, cy, rrx, rry, 0, 0, Math.PI * 2);
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.shadowColor = glow;
+                ctx.shadowBlur = blur;
+                ctx.stroke();
+              };
+              /* anel externo: base escura, corpo vivo, núcleo quente */
+              ring(rx, ry, 5, deep, 11 + pulse * 6);
+              ring(rx, ry, 2.8, main, 9 + pulse * 6);
+              ring(rx, ry, 1.2, core, 5 + pulse * 3);
+              /* anel interno fino */
+              ring(rx * 0.8, ry * 0.8, 1.8, main, 6 + pulse * 4);
+              ring(rx * 0.8, ry * 0.8, 1, bright, 4);
+              /* arcos de energia girando devagar entre os anéis */
               ctx.beginPath();
-              ctx.ellipse(pos.x, cy, rx, ry, 0, 0, Math.PI * 2);
-              ctx.strokeStyle = green ? "#2ee65a" : "#ff4030";
-              ctx.lineWidth = 3.4;
-              ctx.shadowColor = green ? "rgba(77,255,94,0.95)" : "rgba(255,80,60,0.95)";
-              ctx.shadowBlur = 9 + pulse * 6;
-              ctx.stroke();
-              /* risquinhos de energia girando devagar no anel */
-              ctx.beginPath();
-              ctx.ellipse(pos.x, cy, rx, ry, 0, 0, Math.PI * 2);
-              ctx.strokeStyle = green ? "rgba(190,255,205,0.95)" : "rgba(255,205,190,0.95)";
+              ctx.ellipse(pos.x, cy, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2);
+              ctx.strokeStyle = bright;
+              ctx.globalAlpha = baseAlpha * (0.55 + pulse * 0.35);
               ctx.lineWidth = 2;
-              ctx.setLineDash([7, 11]);
-              ctx.lineDashOffset = calm ? 0 : -t * 26;
+              ctx.setLineDash([16, 22]);
+              ctx.lineDashOffset = calm ? 0 : -t * 18;
+              ctx.shadowColor = glow;
+              ctx.shadowBlur = 7;
               ctx.stroke();
               ctx.setLineDash([]);
-              ctx.shadowBlur = 0;
-              /* quadradinhos pixel subindo na borda */
-              ctx.fillStyle = green ? "#7dff8a" : "#ff8a70";
-              for (let i = 0; i < 8; i++) {
-                const ang = (i / 8) * Math.PI * 2 + (calm ? 0 : t * 0.9);
-                const px = pos.x + Math.cos(ang) * rx;
-                const py = cy + Math.sin(ang) * ry - (calm ? 2 : 2 + ((t * 14 + i * 3) % 7));
-                ctx.globalAlpha = (ghost ? 0.55 : 1) * (0.45 + pulse * 0.4);
-                ctx.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4);
+              ctx.globalAlpha = baseAlpha;
+              /* runinhas entre os losangos: risquinhos radiais com
+                 brilho alternado, girando bem devagar */
+              const runeSpin = calm ? 0 : t * 0.22;
+              ctx.lineCap = "round";
+              for (let i = 0; i < 12; i++) {
+                const ang = (i / 12) * Math.PI * 2 + runeSpin;
+                const inner = 0.86, outer = 0.97;
+                const x1 = pos.x + Math.cos(ang) * rx * inner;
+                const y1 = cy + Math.sin(ang) * ry * inner;
+                const x2 = pos.x + Math.cos(ang) * rx * outer;
+                const y2 = cy + Math.sin(ang) * ry * outer;
+                const tw = calm ? 0.8 : 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(t * 3 + i * 1.7));
+                ctx.globalAlpha = baseAlpha * tw;
+                ctx.strokeStyle = bright;
+                ctx.lineWidth = 2;
+                ctx.shadowColor = glow;
+                ctx.shadowBlur = 6;
+                ctx.beginPath();
+                ctx.moveTo(x1, y1);
+                ctx.lineTo(x2, y2);
+                /* travessãozinho da runa */
+                const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+                const tx = -Math.sin(ang) * 2.6, ty = Math.cos(ang) * 1.4;
+                ctx.moveTo(mx - tx, my - ty);
+                ctx.lineTo(mx + tx, my + ty);
+                ctx.stroke();
+              }
+              ctx.globalAlpha = baseAlpha;
+              /* quatro losangos cardeais (esq/dir deitados, cima/
+                 baixo em pé), com miolo claro */
+              const diamond = (dx: number, dy: number, w: number, hgt: number) => {
+                ctx.beginPath();
+                ctx.moveTo(dx, dy - hgt);
+                ctx.lineTo(dx + w, dy);
+                ctx.lineTo(dx, dy + hgt);
+                ctx.lineTo(dx - w, dy);
+                ctx.closePath();
+                ctx.fillStyle = main;
+                ctx.shadowColor = glow;
+                ctx.shadowBlur = 12 + pulse * 7;
+                ctx.fill();
+                ctx.strokeStyle = core;
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.moveTo(dx, dy - hgt * 0.45);
+                ctx.lineTo(dx + w * 0.45, dy);
+                ctx.lineTo(dx, dy + hgt * 0.45);
+                ctx.lineTo(dx - w * 0.45, dy);
+                ctx.closePath();
+                ctx.fillStyle = core;
+                ctx.fill();
+              };
+              diamond(pos.x - rx, cy, 6.5, 3.8);
+              diamond(pos.x + rx, cy, 6.5, 3.8);
+              diamond(pos.x, cy - ry, 3.8, 5.5);
+              diamond(pos.x, cy + ry, 3.8, 5.5);
+              /* faíscas: pontinhos e estrelinhas de 4 pontas
+                 subindo ao redor, nascendo e apagando */
+              for (let i = 0; i < 14; i++) {
+                const seed = i * 2.39996; /* ângulo dourado: espalha bem */
+                const cyc = calm ? 0.5 : ((t * 0.55 + i * 0.37) % 1);
+                const ang = seed + (calm ? 0 : t * 0.35);
+                const rad = 0.72 + ((i * 37) % 45) / 100;
+                const px = Math.round(pos.x + Math.cos(ang) * rx * rad);
+                const py = Math.round(cy + Math.sin(ang) * ry * rad - 3 - cyc * 14);
+                const fade = Math.sin(cyc * Math.PI);
+                ctx.globalAlpha = baseAlpha * fade * (0.5 + pulse * 0.5);
+                ctx.fillStyle = bright;
+                ctx.shadowColor = glow;
+                ctx.shadowBlur = 8;
+                if (i % 3 === 0) {
+                  const s = 3.2 + fade * 2.2;
+                  ctx.beginPath();
+                  ctx.moveTo(px, py - s);
+                  ctx.lineTo(px + s * 0.32, py - s * 0.32);
+                  ctx.lineTo(px + s, py);
+                  ctx.lineTo(px + s * 0.32, py + s * 0.32);
+                  ctx.lineTo(px, py + s);
+                  ctx.lineTo(px - s * 0.32, py + s * 0.32);
+                  ctx.lineTo(px - s, py);
+                  ctx.lineTo(px - s * 0.32, py - s * 0.32);
+                  ctx.closePath();
+                  ctx.fill();
+                } else {
+                  ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+                }
               }
               ctx.restore();
               if (ghost) ctx.globalAlpha = 0.55;
@@ -12503,6 +12687,15 @@ export function App() {
   /* só uma setinha do joystick acende: cima, baixo, esquerda ou direita */
   const joyDir: Dir | "" = Math.hypot(knob.x, knob.y) < 7 ? "" : dirFromVector(knob.x, knob.y);
   const slotClass = "relative flex items-center justify-center rounded-md border-2 border-black bg-gradient-to-b from-[#4a4a48] to-[#2f2f2d] shadow-[inset_0_2px_6px_rgba(0,0,0,0.75),inset_0_-1px_0_rgba(255,255,255,0.14)] active:brightness-125";
+  /* quadros do inventário de Cauã (parado/clicado): as imagens
+     entram como variáveis CSS nos contêineres da janela da
+     mochila e do painel inferior, e a classe .inventory-slot
+     (theme.css) põe o parado de fundo e troca para o clicado
+     enquanto o slot está apertado */
+  const inventoryFrameVars = {
+    "--inv-quadro-parado": `url("${new URL(inventarioQuadroParadoUrl, document.baseURI).href}")`,
+    "--inv-quadro-clicado": `url("${new URL(inventarioQuadroClicadoUrl, document.baseURI).href}")`,
+  } as CSSProperties;
   /* slots de armadura sem a arma (a lista do Status põe a arma na frente) */
   const armorSlots: EquipSlot[] = ["elmo", "armadura", "escudo", "botas", "colar", "anel"];
   /* Duas bags separadas, sem interligação: a bag de mão (9
@@ -12600,15 +12793,15 @@ export function App() {
     const def = equipById(hero.equipped?.[slot]);
     return (
       <button key={slot} type="button"
-        className={`${slotClass} h-[36px] w-[53px] flex-col gap-0 px-0.5 py-0.5`}
-        style={def ? { borderColor: rarityOf(def).color } : undefined}
+        className={`${slotClass} inventory-slot aspect-square w-full flex-col gap-0 px-0.5 py-0.5`}
+        style={def ? { boxShadow: `inset 0 0 0 2px ${rarityOf(def).color}` } : undefined}
         aria-label={def ? `${SLOT_LABEL[slot]}: ${def.name}, raridade ${rarityOf(def).label}` : `${SLOT_LABEL[slot]}: vazio`}
         title={def ? `${def.name} (${rarityOf(def).label})` : SLOT_LABEL[slot]}
         onClick={() => def
           ? setSelection({ kind: "equip-slot", slot })
           : showToast(`Slot de ${SLOT_LABEL[slot].toLowerCase()} vazio, cara. Equipa um item da bag de mão ou da mochila, ou compra na loja.`)}>
         <span className={def ? "" : "opacity-25 grayscale"} aria-hidden="true">
-          <ItemIcon kind={def ? def.icon : SLOT_GHOST_ICON[slot]} size={21} />
+          <ItemIcon kind={def ? def.icon : SLOT_GHOST_ICON[slot]} size={24} />
         </span>
         <span className={`text-center text-[7px] font-black uppercase leading-[8px] tracking-wide ${def ? "" : "text-white/40"}`}
           style={def ? { color: rarityOf(def).color } : undefined}>
@@ -12628,8 +12821,8 @@ export function App() {
     const def = equipById(hero.equipped?.[slot]);
     return (
       <button key={slot} type="button"
-        className={`${stoneSlotClass} h-full w-full flex-col gap-0.5 px-1 py-1 active:brightness-125`}
-        style={def ? { borderColor: rarityOf(def).color, boxShadow: `inset 0 0 0 1px ${rarityOf(def).color}, inset 0 -6px 10px rgba(0,0,0,0.55)` } : undefined}
+        className={`${stoneSlotClass} inventory-slot inventory-slot-armor-big aspect-square flex-col gap-0.5 px-1 py-1`}
+        style={def ? { boxShadow: `inset 0 0 0 2px ${rarityOf(def).color}` } : undefined}
         aria-label={def ? `${SLOT_LABEL[slot]}: ${def.name}, raridade ${rarityOf(def).label}` : `${SLOT_LABEL[slot]}: vazio`}
         title={def ? `${def.name} (${rarityOf(def).label})` : SLOT_LABEL[slot]}
         onClick={() => def
@@ -12794,6 +12987,81 @@ export function App() {
   const warriorPtsLeft = warriorPointsRemaining(warriorLevels, hero.level);
   const warriorTreeScreen = sidePanel === "personagem" && heroPage === "habilidades"
     && hero.vocation === "guerreiro" && warriorViewTab === "arvore";
+  /* Habilidades equipadas nos lugares das antigas caixas ATQ/DEF
+     do painel inferior (pedido de Cauã em 2026-12-17, print das
+     caixas "ATQ 64" / "DEF 8"): em cima a de Ataque equipada, em
+     baixo a de Defesa, utilizáveis ali mesmo pelo mesmo
+     useWarriorSkill de antes — sem botão duplicado flutuando no
+     mapa. Barra VERDE embaixo do ícone diminuindo enquanto o
+     buff dura; quando a duração acaba, barra VERMELHA carregando
+     até a recarga terminar (a recarga só começa depois do buff).
+     Ramo sem habilidade comprada vira slot vazio que abre a tela
+     de Habilidades. As outras vocações, que não têm a árvore,
+     mantêm as caixas ATQ/DEF como estavam. */
+  const renderWarriorSkillSlot = (branch: "ataque" | "defesa") => {
+    const branchLabel = branch === "ataque" ? "Ataque" : "Defesa";
+    const id = equippedWarriorSkillId(warriorLevels, warriorEquippedOf(hero), branch);
+    if (!id) {
+      return (
+        <button key={branch} type="button"
+          onClick={() => {
+            setWarriorViewTab("arvore");
+            setHeroPage("habilidades");
+            openSidePanel("personagem");
+          }}
+          aria-label={`Slot de habilidade de ${branchLabel} vazio: nenhuma comprada ainda. Toque para abrir Habilidades`}
+          title={`${branchLabel}: nenhuma habilidade comprada — toque para abrir Habilidades`}
+          aria-haspopup="dialog"
+          className="vale-skill-slot relative flex h-[53px] w-full flex-col items-center justify-center gap-0.5 rounded-md border-2 border-dashed border-[#8a8272]/70 bg-gradient-to-b from-[#3a3a38] to-[#262624] px-0.5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.75)] active:brightness-140">
+          <span aria-hidden="true" className="text-base font-black leading-none text-[#ffe9b8]/60">+</span>
+          <span aria-hidden="true" className="text-[8px] font-black uppercase leading-none tracking-wide text-[#ffe9b8]/70">{branchLabel}</span>
+        </button>
+      );
+    }
+    const def = warriorSkillDef(id);
+    const buff = combatUi.warriorBuffs[id];
+    /* limitado à duração cheia: o relógio pode estar um instante
+       atrasado no clique e mostrar mais tempo do que o buff dura */
+    const buffLeft = Math.min(buff?.durationMs ?? 0,
+      Math.max(0, (buff?.until ?? 0) - combatNow));
+    /* recarga de verdade só depois do buff: enquanto ele dura, o
+       pronta-em ainda inclui o tempo restante do buff */
+    const cdLeft = buffLeft > 0 ? 0
+      : Math.max(0, (combatUi.warriorCd[id] ?? 0) - combatNow);
+    const indicator = warriorSkillIndicator(
+      def, combatNow, combatUi.warriorCd[id] ?? 0,
+      buff?.until ?? 0, buff?.durationMs ?? 0);
+    const noMana = hero.mp < def.mana;
+    const ready = buffLeft <= 0 && cdLeft <= 0 && !noMana && !hero.mounted;
+    return (
+      <button key={branch} type="button"
+        onClick={() => useWarriorSkill(id)}
+        aria-label={`Usar habilidade de ${branchLabel} equipada: ${def.name} nível ${warriorLevels[id]} por ${warriorSkillDurationSec(def, warriorLevels[id] ?? 1)} segundos, custa ${def.mana} de mana, recarga de ${def.cooldownSec} segundos depois que acabar${buffLeft > 0 ? `, ativa por mais ${(buffLeft / 1000).toFixed(1)} segundos` : cdLeft > 0 ? `, recarregando por ${(cdLeft / 1000).toFixed(1)} segundos` : ""}${noMana && buffLeft <= 0 && cdLeft <= 0 ? ", mana insuficiente" : ""}`}
+        title={`${branchLabel}: ${def.name} · Nv. ${warriorLevels[id]}`}
+        /* sem o quadradão azul/vermelho atrás (pedido de Cauã em
+           2026-12-17): só a moldura com o ícone dentro, direto
+           sobre o painel; a barra verde/vermelha de duração e
+           recarga continua embaixo do ícone */
+        className="vale-skill-slot relative flex h-[53px] w-full items-center justify-center bg-transparent active:scale-95"
+        style={{
+          opacity: ready || buffLeft > 0 ? 1 : 0.88,
+          filter: indicator.phase === "duration"
+            ? "drop-shadow(0 0 7px rgba(77,255,94,0.9))"
+            : undefined,
+        }}>
+        <WarriorSkillIcon id={id} size={44} />
+        {/* barra verde da duração / vermelha da recarga, embaixo
+            do ícone, no mesmo lugar nas duas fases */}
+        {indicator.phase !== "ready" && (
+          <span aria-hidden="true" className="warrior-skill-timer">
+            <span
+              className={`warrior-skill-timer-fill warrior-skill-timer-${indicator.phase}`}
+              style={{ width: `${Math.round(indicator.fraction * 100)}%` }} />
+          </span>
+        )}
+      </button>
+    );
+  };
   /* treinamento de combate nos valores mostrados: a faixa do
      básico leva o multiplicador do treino básico e a da
      habilidade o do treino de habilidade, igual ao dano real */
@@ -13317,75 +13585,23 @@ export function App() {
           Online: {onlineCount}
         </p>
 
-        {/* barra de habilidades ativas da árvore do Guerreiro:
-            só as desbloqueadas, com mana, recarga e buff ativo;
-            Último Suspiro aparece como aviso enquanto recarrega.
-            Indicador embaixo do ícone (2026-12-17, pedido de
-            Cauã): barra VERDE diminuindo enquanto o buff dura
-            (Fúria/Defesa Implacável); quando a duração acaba,
-            barra VERMELHA carregando até a recarga terminar.
-            Nas instantâneas, só a vermelha. Só visual: tempos,
-            custos e efeitos são os de sempre. */}
-        {hero.vocation === "guerreiro" && WARRIOR_ACTIVE_IDS.some((id) => (warriorLevels[id] ?? 0) > 0) && (
-          <div className="absolute bottom-[5.6rem] right-3 z-20 flex flex-col items-end gap-1.5"
-            role="group" aria-label="Barra de habilidades ativas do Guerreiro">
-            {WARRIOR_ACTIVE_IDS.filter((id) => (warriorLevels[id] ?? 0) > 0).map((id) => {
-              const def = warriorSkillDef(id);
-              const branch = WARRIOR_BRANCHES.find((b) => b.id === def.branch) ?? WARRIOR_BRANCHES[0]!;
-              const cdLeft = Math.max(0, (combatUi.warriorCd[id] ?? 0) - combatNow);
-              const buffUntil = id === "furia" ? combatUi.furiaUntil
-                : id === "defesa-implacavel" ? combatUi.defesaUntil : 0;
-              const buffLeft = Math.max(0, buffUntil - combatNow);
-              const indicator = warriorSkillIndicator(
-                def, combatNow, combatUi.warriorCd[id] ?? 0, buffUntil);
-              const noMana = hero.mp < def.mana;
-              const ready = cdLeft <= 0 && !noMana && !hero.mounted;
-              return (
-                <button key={id} type="button"
-                  onClick={() => useWarriorSkill(id)}
-                  aria-label={`Usar ${def.name} nível ${warriorLevels[id]}, custa ${def.mana} de mana, recarga ${def.cooldownSec} segundos${buffLeft > 0 ? `, ativa por mais ${(buffLeft / 1000).toFixed(1)} segundos` : cdLeft > 0 ? `, recarregando por ${(cdLeft / 1000).toFixed(1)} segundos` : ""}${noMana && cdLeft <= 0 ? ", mana insuficiente" : ""}`}
-                  className="relative flex h-12 w-12 flex-col items-center justify-start rounded-md border-[3px] pt-[3px] shadow-[0_4px_10px_rgba(0,0,0,0.55)] active:scale-95"
-                  style={{
-                    borderColor: indicator.phase === "duration" ? "#4dff5e"
-                      : indicator.phase === "cooldown" ? "#8a1f14" : "#000",
-                    background: `linear-gradient(180deg, ${branch.color}, ${branch.dark})`,
-                    opacity: ready || buffLeft > 0 ? 1 : 0.88,
-                    boxShadow: indicator.phase === "duration"
-                      ? "0 0 12px rgba(77,255,94,0.85), inset 0 2px 0 rgba(255,255,255,0.35)"
-                      : "inset 0 2px 0 rgba(255,255,255,0.3), inset 0 -4px 0 rgba(0,0,0,0.5)",
-                  }}>
-                  <WarriorSkillIcon id={id} size={24} />
-                  <span className="text-[9px] font-black leading-none text-white drop-shadow-[0_1px_0_rgba(0,0,0,0.8)]">
-                    {buffLeft > 0 ? `${(buffLeft / 1000).toFixed(1)}s`
-                      : cdLeft > 0 ? `${(cdLeft / 1000).toFixed(cdLeft >= 10000 ? 0 : 1)}s`
-                        : `${def.mana} MP`}
-                  </span>
-                  {indicator.phase !== "ready" && (
-                    <span aria-hidden="true" className="warrior-skill-timer">
-                      <span
-                        className={`warrior-skill-timer-fill warrior-skill-timer-${indicator.phase}`}
-                        style={{ width: `${Math.round(indicator.fraction * 100)}%` }} />
-                    </span>
-                  )}
-                  <span aria-hidden="true" className="absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-sm border border-black bg-[#ffd23e] px-0.5 text-[9px] font-black leading-none text-[#5a3a00]">
-                    {warriorLevels[id]}
-                  </span>
-                </button>
-              );
-            })}
-            {(warriorLevels["ultimo-suspiro"] ?? 0) > 0 && combatUi.ultimoReadyAt > combatNow && (
-              <p role="status"
-                aria-label={`Último Suspiro recarregando por ${Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)} segundos`}
-                className="flex w-12 flex-col items-center gap-1 rounded-sm border-2 border-black bg-[#0f3520]/92 px-1 py-1 text-[10px] font-black leading-none text-[#7dff8a]">
-                <span>Suspiro {Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)}s</span>
-                {/* mesma barra vermelha de recarga das ativas */}
-                <span aria-hidden="true" className="warrior-skill-timer warrior-skill-timer-inline">
-                  <span className="warrior-skill-timer-fill warrior-skill-timer-cooldown"
-                    style={{ width: `${Math.round(Math.max(0, Math.min(1, 1 - (combatUi.ultimoReadyAt - combatNow) / 90_000)) * 100)}%` }} />
-                </span>
-              </p>
-            )}
-          </div>
+        {/* Último Suspiro (passiva de Vitalidade) recarregando:
+            aviso pequeno no mapa com a mesma barra vermelha. As
+            habilidades de Ataque e Defesa equipadas não flutuam
+            mais aqui: ficam utilizáveis no painel inferior, nos
+            lugares das antigas caixas ATQ/DEF. */}
+        {hero.vocation === "guerreiro"
+          && (warriorLevels["ultimo-suspiro"] ?? 0) > 0
+          && combatUi.ultimoReadyAt > combatNow && (
+          <p role="status"
+            aria-label={`Último Suspiro recarregando por ${Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)} segundos`}
+            className="absolute bottom-[5.6rem] right-3 z-20 flex w-12 flex-col items-center gap-1 rounded-sm border-2 border-black bg-[#0f3520]/92 px-1 py-1 text-[10px] font-black leading-none text-[#7dff8a] shadow-[0_4px_10px_rgba(0,0,0,0.55)]">
+            <span>Suspiro {Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)}s</span>
+            <span aria-hidden="true" className="warrior-skill-timer warrior-skill-timer-inline">
+              <span className="warrior-skill-timer-fill warrior-skill-timer-cooldown"
+                style={{ width: `${Math.round(Math.max(0, Math.min(1, 1 - (combatUi.ultimoReadyAt - combatNow) / 90_000)) * 100)}%` }} />
+            </span>
+          </p>
         )}
 
         {/* botão de ação: com mob perto vira a habilidade da vocação
@@ -13431,6 +13647,7 @@ export function App() {
             O painel inferior continua visível embaixo dela. */}
         {inventoryOpen && (
           <div className="absolute inset-0 z-[24] flex justify-center p-2 pt-safe sm:p-3"
+            style={inventoryFrameVars}
             onClick={(e) => { if (e.target === e.currentTarget) { playSound(520); setInventoryOpen(false); } }}>
             <div role="dialog" aria-modal="true"
               aria-label={inventoryMode === "inventario"
@@ -13459,19 +13676,24 @@ export function App() {
                 </button>
               </div>
 
-              {/* miolo escuro com a grade */}
-              <div className="min-h-0 flex-1 p-2.5"
+              {/* miolo escuro com a grade de quadros bem
+                  quadrados (1:1, igual à foto de Cauã): o miolo
+                  é o contêiner de medida e cada slot usa o menor
+                  lado entre a largura da coluna e a altura da
+                  fileira, para nunca virar retângulo nem estourar
+                  a janela (ver .inventory-slot-* no theme.css) */}
+              <div className="min-h-0 flex-1 p-2.5 [container-type:size]"
                 style={{ background: "radial-gradient(ellipse 95% 80% at 50% 38%, #1d2822 0%, #121a15 55%, #0b100d 100%)" }}>
                 {inventoryMode === "inventario" ? (
                   <div
-                    className="grid h-full grid-cols-4 grid-rows-4 gap-1.5"
+                    className="grid h-full grid-cols-4 content-center justify-items-center gap-1.5"
                     aria-label={backpackCount === 0
                       ? `Grade da mochila: 16 slots vazios, nada guardado aqui. A bag de mão é separada e tem ${handCount} de ${HAND_CAPACITY} slots ocupados`
                       : `Grade da mochila: ${backpackCount} de ${BACKPACK_CAPACITY} slots ocupados. A bag de mão é separada e tem ${handCount} de ${HAND_CAPACITY}`}>
                     {backpackEntries.map((entry) => (
                       <button key={entry.key} type="button"
-                        className={`${stoneSlotClass} h-full w-full active:brightness-125`}
-                        style={entry.rarity ? { borderColor: RARITY_BY_ID[entry.rarity].color, boxShadow: `inset 0 0 0 1px ${RARITY_BY_ID[entry.rarity].color}, inset 0 -6px 10px rgba(0,0,0,0.55)` } : undefined}
+                        className={`${stoneSlotClass} inventory-slot inventory-slot-backpack aspect-square`}
+                        style={entry.rarity ? { boxShadow: `inset 0 0 0 2px ${RARITY_BY_ID[entry.rarity].color}` } : undefined}
                         aria-label={entry.aria}
                         onClick={entry.onClick}>
                         <ItemIcon kind={entry.icon} size={54} />
@@ -13486,7 +13708,7 @@ export function App() {
                     ))}
                     {Array.from({ length: Math.max(0, BACKPACK_CAPACITY - backpackEntries.length) }).map((_, i) => (
                       <button key={`vazio-${i}`} type="button"
-                        className={`${stoneSlotClass} h-full w-full active:brightness-110`}
+                        className={`${stoneSlotClass} inventory-slot inventory-slot-backpack aspect-square`}
                         aria-label={`Slot vazio da mochila ${backpackEntries.length + i + 1} de ${BACKPACK_CAPACITY}`}
                         onClick={() => showToast("Slot vazio da mochila, cara. Toque num item da bag de mão e escolha Guardar na mochila para trazer ele pra cá.")} />
                     ))}
@@ -13498,7 +13720,7 @@ export function App() {
                      anel embaixo. As contagens das bags ficam
                      discretas no rodapé da janela, sem ocupar
                      slot de equipamento */
-                  <div className="grid h-full grid-cols-3 grid-rows-3 gap-1.5"
+                  <div className="grid h-full grid-cols-3 grid-rows-3 content-center justify-items-center gap-1.5"
                     aria-label={`Armadura de ${hero.name}: elmo e colar em cima, armadura e escudo dos lados, arma, botas e anel embaixo`}>
                     {renderEquipCellBig("elmo")}
                     <div className={`${stoneSlotClass} relative row-span-2 h-full w-full overflow-visible border-[#8a8272] bg-gradient-to-b from-[#5d6878] to-[#3d4452]`}
@@ -13563,7 +13785,8 @@ export function App() {
           joystick onde ficava a armadura ao redor do boneco e, à
           direita, as setinhas circulares alternando entre a bag
           de mão (9 slots, só o que está na mão) e a armadura */}
-      <div className="vale-bottom-panel shrink-0 border-t-[3px] border-black bg-gradient-to-b from-[#5c5a55] via-[#4c4a46] to-[#373532] px-2 pt-1.5 pb-safe shadow-[inset_0_2px_0_rgba(255,255,255,0.14)]">
+      <div className="vale-bottom-panel shrink-0 border-t-[3px] border-black bg-gradient-to-b from-[#5c5a55] via-[#4c4a46] to-[#373532] px-2 pt-1.5 pb-safe shadow-[inset_0_2px_0_rgba(255,255,255,0.14)]"
+        style={inventoryFrameVars}>
         <div className="vale-bottom-inner mx-auto max-w-3xl pb-1">
           <div className="vale-bottom-row vale-bottom-row-main flex items-stretch gap-2">
             {/* coluna dourada: herói em cima, menu no meio, livro de quest embaixo */}
@@ -13689,11 +13912,16 @@ export function App() {
             </div>
           </div>
 
-          {/* joystick à esquerda, onde ficava a armadura ao redor
-              do boneco; à direita, as setinhas circulares alternam
-              entre a bag de mão e a armadura */}
-          <div className="vale-bottom-row vale-bottom-row-controls mt-1.5 flex items-start justify-between gap-2">
-            <div className="vale-joystick-wrap shrink-0">
+          {/* joystick à esquerda; as duas habilidades (Ataque em
+              cima, Defesa embaixo) bem no meio do painel, na
+              coluna central da grade; a bag de mão encostada na
+              lateral direita, com as setinhas circulares
+              alternando entre ela e a armadura (pedido de Cauã em
+              2026-12-17). Em pé, o theme.css põe essa mesma ordem
+              na faixa de baixo: ouro/party/atalhos à esquerda,
+              habilidades no centro e bag na direita */}
+          <div className="vale-bottom-row vale-bottom-row-controls mt-1.5 grid grid-cols-[1fr_auto_1fr] items-start gap-2">
+            <div className="vale-joystick-wrap shrink-0 justify-self-start">
               <p className="vale-joystick-label mb-1 flex h-8 items-center text-[10px] font-black uppercase tracking-wider text-[#e6ddc4]">Joystick</p>
               {/* joystick da folha de Cauã: a arte recortada entra
                   como está e a seta da direção empurrada acende em
@@ -13722,21 +13950,38 @@ export function App() {
               </div>
             </div>
 
-            {/* ataque e defesa no meio, como os dois slots do print */}
-            <div className="vale-bottom-stats flex w-[46px] shrink-0 flex-col gap-1.5 pt-9 sm:w-14">
-              <div className={`${slotClass} h-[53px] flex-col px-0.5`} aria-label={`Ataque total ${attackTotal}`}>
-                <span className="text-[9px] font-black uppercase tracking-wide text-[#ffe9b8]/70">Ataque</span>
-                <span className="text-lg font-black leading-none text-[#ff8a70]">{attackTotal}</span>
-                <span className="text-[9px] font-bold leading-tight text-[#ffe9b8]/80">ATQ</span>
-              </div>
-              <div className={`${slotClass} h-[53px] flex-col px-0.5`} aria-label={`Defesa total ${defenseTotal}, reduz o dano recebido em ${Math.floor(defenseTotal / 2)}`}>
-                <span className="text-[9px] font-black uppercase tracking-wide text-[#ffe9b8]/70">Defesa</span>
-                <span className="text-lg font-black leading-none text-[#7ac2ff]">{defenseTotal}</span>
-                <span className="text-[9px] font-bold leading-tight text-[#ffe9b8]/80">-{Math.floor(defenseTotal / 2)} dano</span>
-              </div>
+            {/* Guerreiro: as habilidades equipadas de Ataque (em
+                cima) e Defesa (embaixo) utilizáveis nos lugares
+                das antigas caixas ATQ/DEF, com a barra verde da
+                duração e a vermelha da recarga embaixo do ícone.
+                Outras vocações mantêm as caixas de ataque/defesa. */}
+            <div className="vale-bottom-stats flex w-[46px] shrink-0 flex-col gap-1.5 justify-self-center pt-9 sm:w-14"
+              role={hero.vocation === "guerreiro" ? "group" : undefined}
+              aria-label={hero.vocation === "guerreiro"
+                ? "Habilidades equipadas do Guerreiro: Ataque em cima, Defesa embaixo"
+                : undefined}>
+              {hero.vocation === "guerreiro" ? (
+                <>
+                  {renderWarriorSkillSlot("ataque")}
+                  {renderWarriorSkillSlot("defesa")}
+                </>
+              ) : (
+                <>
+                  <div className={`${slotClass} h-[53px] flex-col px-0.5`} aria-label={`Ataque total ${attackTotal}`}>
+                    <span className="text-[9px] font-black uppercase tracking-wide text-[#ffe9b8]/70">Ataque</span>
+                    <span className="text-lg font-black leading-none text-[#ff8a70]">{attackTotal}</span>
+                    <span className="text-[9px] font-bold leading-tight text-[#ffe9b8]/80">ATQ</span>
+                  </div>
+                  <div className={`${slotClass} h-[53px] flex-col px-0.5`} aria-label={`Defesa total ${defenseTotal}, reduz o dano recebido em ${Math.floor(defenseTotal / 2)}`}>
+                    <span className="text-[9px] font-black uppercase tracking-wide text-[#ffe9b8]/70">Defesa</span>
+                    <span className="text-lg font-black leading-none text-[#7ac2ff]">{defenseTotal}</span>
+                    <span className="text-[9px] font-bold leading-tight text-[#ffe9b8]/80">-{Math.floor(defenseTotal / 2)} dano</span>
+                  </div>
+                </>
+              )}
             </div>
 
-            <div className="vale-bottom-bag w-[172px] shrink-0">
+            <div className="vale-bottom-bag w-[152px] shrink-0 justify-self-end">
               <div className="vale-bag-header mb-1 flex h-8 items-center justify-between gap-1">
                 <p className="flex min-w-0 flex-col justify-center">
                   <span className="truncate text-[10px] font-black uppercase leading-tight tracking-wider text-[#e6ddc4]">
@@ -13775,10 +14020,10 @@ export function App() {
                    e anel embaixo, só equipamento real equipado.
                    Contagens mão/mochila ficam discretas no
                    título do painel, sem ocupar slot */
-                <div className="vale-armor-grid grid grid-cols-3 gap-1"
+                <div className="vale-armor-grid mx-auto grid w-full max-w-[152px] grid-cols-3 gap-1"
                   aria-label={`Armadura de ${hero.name}: personagem no meio, com elmo, colar, armadura, escudo, arma, botas e anel ao redor`}>
                   {renderEquipCell("elmo")}
-                  <div className={`${slotClass} relative row-span-2 h-[76px] w-[53px] overflow-visible border-[#8a8272] bg-gradient-to-b from-[#5d6878] to-[#3d4452]`}
+                  <div className={`${slotClass} relative row-span-2 h-full w-full overflow-visible border-[#8a8272] bg-gradient-to-b from-[#5d6878] to-[#3d4452]`}
                     role="img" aria-label={`${hero.name}, ${v.label} nível ${hero.level}, vestindo os equipamentos ao redor`}>
                     {/* largura e altura fixas iguais às do canvas,
                         igual à seleção: sem isso a caixa absoluta
@@ -13799,20 +14044,24 @@ export function App() {
                   {renderEquipCell("anel")}
                 </div>
               ) : (
-              /* bag de mão 3x3 inteira aparente sem descer a
-                 tela: 3 fileiras de 36px + 2 vãos de 4px = 116px,
-                 9 slots só com o que está na mão (a mochila é
-                 separada e não aparece aqui) */
-              <div className="vale-bag-grid grid grid-cols-3 gap-1"
+              /* bag de mão 3x3 de slots bem quadrados e iguais
+                 (1:1, referência MMORPG de Cauã): grade de até
+                 152px centralizada, espaçamento uniforme, moldura
+                 metálica escura medieval com fundo interno escuro
+                 texturizado (.hand-bag-slot no theme.css, só aqui —
+                 mochila e armadura não mudam), item centralizado
+                 sem deformar, 9 slots só com o que está na mão
+                 (a mochila é separada e não aparece aqui) */
+              <div className="vale-bag-grid mx-auto grid w-full max-w-[152px] grid-cols-3 gap-1"
                 aria-label={handCount === 0
                   ? `Grade da bag de mão: 9 slots vazios. A mochila é separada e tem ${backpackCount} de ${BACKPACK_CAPACITY} slots ocupados`
                   : `Grade da bag de mão: ${handCount} de ${HAND_CAPACITY} slots ocupados. A mochila é separada e tem ${backpackCount} de ${BACKPACK_CAPACITY}`}>
                 {handEntries.map((entry) => (
-                  <button key={entry.key} type="button" className={`${slotClass} h-[36px] w-[53px]`}
-                    style={entry.rarity ? { borderColor: RARITY_BY_ID[entry.rarity].color } : undefined}
+                  <button key={entry.key} type="button" className={`${slotClass} inventory-slot hand-bag-slot aspect-square w-full`}
+                    style={entry.rarity ? { "--hand-rarity": RARITY_BY_ID[entry.rarity].color } as CSSProperties : undefined}
                     aria-label={entry.aria}
                     onClick={entry.onClick}>
-                    <ItemIcon kind={entry.icon} size={28} />
+                    <ItemIcon kind={entry.icon} size={32} />
                     {entry.tag && entry.rarity && (
                       <span className="absolute left-0.5 top-0.5 rounded px-0.5 text-[7px] font-black leading-tight text-[#241a10]"
                         style={{ backgroundColor: RARITY_BY_ID[entry.rarity].color }}>{entry.tag}</span>
@@ -13823,7 +14072,7 @@ export function App() {
                   </button>
                 ))}
                 {Array.from({ length: Math.max(0, HAND_CAPACITY - handEntries.length) }).map((_, i) => (
-                  <span key={`vazio-${i}`} aria-hidden="true" className={`${slotClass} h-[36px] w-[53px] opacity-60`} />
+                  <span key={`vazio-${i}`} aria-hidden="true" className={`${slotClass} inventory-slot hand-bag-slot aspect-square w-full`} />
                 ))}
               </div>
               )}
@@ -14247,7 +14496,8 @@ export function App() {
                     const selBranch = WARRIOR_BRANCHES.find((b) => b.id === selDef.branch) ?? WARRIOR_BRANCHES[0]!;
                     const buyCheck = canBuyWarriorSkill(warriorLevels, selectedWarriorSkill, hero.level);
                     return (
-                      <div className="warrior-tree warrior-tree-screen">
+                      <div className="warrior-tree warrior-tree-screen"
+                        style={{ "--warrior-backdrop": `url("${new URL(backdropHabilidadesUrl, document.baseURI).href}")` } as CSSProperties}>
                         {/* tela de habilidades enxuta (2026-12-17,
                             pedido de Cauã): só placa de título com
                             voltar/fechar, a lista e o rodapé — sem
@@ -14303,8 +14553,9 @@ export function App() {
                                     aria-label={`${sk.name}, seção ${branch.label}, nível ${lvl} de 5, ${lvl} de 5 estrelas${locked && sk.prereq ? `, bloqueada: precisa de ${warriorSkillDef(sk.prereq.id).name} nível ${sk.prereq.level}` : lvl >= 5 ? ", nível máximo" : ", disponível"}. Toque para abrir a tela da habilidade`}
                                     aria-pressed={selected}
                                     className={`warrior-row warrior-row-${branch.id} ${locked ? "warrior-row-locked" : ""} ${selected ? "warrior-row-selected" : ""}`}>
-                                    <span aria-hidden="true" className={`warrior-row-icon ${canEvolve ? "warrior-row-icon-ready" : ""}`}>
-                                      <img src={WARRIOR_SKILL_ICON_URLS[sk.id]} alt="" />
+                                    <span aria-hidden="true" className={`warrior-row-icon warrior-frame ${canEvolve ? "warrior-row-icon-ready" : ""}`}>
+                                      <img className="warrior-frame-img" src={molduraHabilidadeUrl} alt="" />
+                                      <img className="warrior-frame-skill" src={WARRIOR_SKILL_ICON_URLS[sk.id]} alt="" />
                                       {locked && (
                                         <span className="warrior-lock">
                                           <svg viewBox="0 0 24 24" className="h-4 w-4"><path d="M7 11 V8 a5 5 0 0 1 10 0 v3" fill="none" stroke="#171008" strokeWidth="3" /><rect x="5" y="11" width="14" height="9" fill="#171008" /><circle cx="12" cy="15.5" r="2" fill="#ffd23e" /></svg>
@@ -14329,7 +14580,11 @@ export function App() {
                                     <span className="warrior-row-side" aria-hidden="true">
                                       <span className={`warrior-row-level ${lvl >= 5 ? "warrior-row-level-max" : ""}`}>Nv. {lvl}/5</span>
                                       <span className="warrior-row-status">
-                                        {locked ? "Bloqueada ›" : lvl >= 5 ? "Máximo ›" : canEvolve ? "Aumentar ›" : "Abrir ›"}
+                                        {locked ? "Bloqueada ›"
+                                          : sk.kind === "buff" && sk.branch !== "vitalidade"
+                                            && equippedWarriorSkillId(warriorLevels, warriorEquippedOf(hero), sk.branch) === sk.id
+                                            ? "No mapa ›"
+                                            : lvl >= 5 ? "Máximo ›" : canEvolve ? "Aumentar ›" : "Abrir ›"}
                                       </span>
                                     </span>
                                   </button>
@@ -14389,8 +14644,7 @@ export function App() {
                           const maximizeCount = buyCheck.ok
                             ? Math.min(5 - selLvl, warriorPtsLeft) : 0;
                           const maximizeTarget = selLvl + maximizeCount;
-                          const kindLabel = selDef.kind === "buff" ? "Buff"
-                            : selDef.kind === "ativa" ? "Ativa na barra" : "Passiva";
+                          const kindLabel = selDef.kind === "buff" ? "Buff por tempo" : "Passiva";
                           return (
                           <div className="warrior-skill-screen" role="dialog" aria-modal="true"
                             aria-label={`Tela da habilidade ${selDef.name}, nível ${selLvl} de 5`}>
@@ -14411,8 +14665,9 @@ export function App() {
                             </div>
                             <div className="warrior-skill-scroll">
                               <div className={`warrior-skill-hero warrior-skill-hero-${selDef.branch}`}>
-                                <span className="warrior-skill-icon" aria-hidden="true">
-                                  <img src={WARRIOR_SKILL_ICON_URLS[selDef.id]} alt="" />
+                                <span className="warrior-skill-icon warrior-frame" aria-hidden="true">
+                                  <img className="warrior-frame-img" src={molduraHabilidadeUrl} alt="" />
+                                  <img className="warrior-frame-skill" src={WARRIOR_SKILL_ICON_URLS[selDef.id]} alt="" />
                                   <span className="warrior-detail-badge">{selLvl}/5</span>
                                 </span>
                                 <span className="warrior-stars warrior-skill-stars" role="img"
@@ -14460,9 +14715,11 @@ export function App() {
                                       : "nenhum"}
                                     {" · "}{kindLabel}
                                     {selDef.mana > 0 ? ` · Custo: ${selDef.mana} MP` : ""}
-                                    {selDef.cooldownSec > 0 ? ` · Recarga: ${selDef.cooldownSec} segundos` : ""}
-                                    {selDef.durationSec ? ` · Dura ${selDef.durationSec}s` : ""}
-                                    {selDef.kind === "passiva" && selDef.id !== "ultimo-suspiro" ? " · Sempre ligada" : ""}
+                                    {selDef.kind === "buff"
+                                      ? ` · Dura ${warriorSkillDurationSec(selDef, Math.max(1, selLvl))}s · Recarga: ${selDef.cooldownSec}s depois que acabar`
+                                      : selDef.cooldownSec > 0
+                                        ? ` · Recarga: ${selDef.cooldownSec} segundos`
+                                        : " · Sempre ligada"}
                                   </p>
                                   <ul className="warrior-skill-levels">
                                     {[1, 2, 3, 4, 5].map((lvl) => (
@@ -14484,16 +14741,46 @@ export function App() {
                                 </div>
                               )}
                             </div>
+                            {selDef.kind === "buff" && selLvl > 0 && selLvl < 5 && (() => {
+                              const branch = selDef.branch === "defesa" ? "defesa" : "ataque";
+                              const isEquipped = equippedWarriorSkillId(
+                                warriorLevels, warriorEquippedOf(hero), branch) === selDef.id;
+                              return (
+                                <button type="button"
+                                  className={`warrior-skill-btn warrior-equip-btn ${isEquipped ? "warrior-skill-btn-info" : "warrior-skill-btn-choose"}`}
+                                  disabled={isEquipped}
+                                  onClick={() => chooseWarriorSkill(selDef.id)}
+                                  aria-label={isEquipped
+                                    ? `${selDef.name} já é a habilidade de ${branch === "ataque" ? "Ataque" : "Defesa"} equipada no botão do mapa`
+                                    : `Escolher ${selDef.name} como a habilidade de ${branch === "ataque" ? "Ataque" : "Defesa"} do botão do mapa`}>
+                                  <span className="warrior-skill-btn-main">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 6" fill="none" stroke="#ffd23e" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                    {isEquipped ? "Equipada no mapa" : "Escolher p/ o mapa"}
+                                  </span>
+                                  <span className="warrior-skill-btn-sub">
+                                    {isEquipped
+                                      ? `Botão de ${branch === "ataque" ? "Ataque" : "Defesa"}`
+                                      : `Vira o botão de ${branch === "ataque" ? "Ataque" : "Defesa"}`}
+                                  </span>
+                                </button>
+                              );
+                            })()}
                             <div className={`warrior-skill-actions ${selLvl >= 5 ? "warrior-skill-actions-max" : ""}`}>
                               {selLvl >= 5 ? (
                                 <button type="button" className="warrior-skill-btn warrior-skill-btn-choose"
                                   onClick={() => {
-                                    playSound(760);
                                     setWarriorDetailOpen(false);
                                     setWarriorDetailInfoOpen(false);
-                                    setWarriorNotice(`${selDef.name} escolhida — nível máximo (5/5), já vale no combate.`);
+                                    if (selDef.kind === "buff") {
+                                      chooseWarriorSkill(selDef.id);
+                                    } else {
+                                      playSound(760);
+                                      setWarriorNotice(`${selDef.name} escolhida — nível máximo (5/5), já vale no combate.`);
+                                    }
                                   }}
-                                  aria-label={`Escolher ${selDef.name}, nível máximo 5 de 5, e voltar à lista de habilidades`}>
+                                  aria-label={selDef.kind === "buff"
+                                    ? `Escolher ${selDef.name}, nível máximo 5 de 5, como a habilidade equipada no botão do mapa e voltar à lista`
+                                    : `Escolher ${selDef.name}, nível máximo 5 de 5, e voltar à lista de habilidades`}>
                                   <span className="warrior-skill-btn-main">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 6" fill="none" stroke="#ffd23e" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
                                     Escolher

@@ -88,7 +88,6 @@ import frentePassoCorpoUrl from "./assets/principal-frente-passo-corpo.png";
 import frentePassoEscudoUrl from "./assets/principal-frente-passo-escudo.png";
 import frentePassoEspadaUrl from "./assets/principal-frente-passo-espada.png";
 import type { Dir, Gender } from "./game";
-import { drawCanvasSpriteFrame, loadCanvasSprite } from "./sprite-assets";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -223,10 +222,15 @@ export const PRINCIPAL_ANIM_SECONDS: Record<PrincipalAnim, number> = {
   sentado: 1.0,
 };
 
+const atlases: Partial<Record<Gender, HTMLImageElement>> = {};
 function atlasImage(gender: Gender): HTMLImageElement {
-  return loadCanvasSprite(
-    gender === "feminino" ? atlasPrincipalFemininaUrl : atlasPrincipalUrl,
-  );
+  let img = atlases[gender];
+  if (!img) {
+    img = new Image();
+    img.src = gender === "feminino" ? atlasPrincipalFemininaUrl : atlasPrincipalUrl;
+    atlases[gender] = img;
+  }
+  return img;
 }
 
 /** Desenha a célula inteira do quadro com o eixo do corpo em
@@ -240,15 +244,18 @@ export function drawPrincipalFrame(
 ) {
   if (frameIndex < 0 || frameIndex >= FRAME_COUNT) return;
   const img = atlasImage(gender);
-  const frameX = frameIndex % CELL_COLS;
-  const frameY = Math.floor(frameIndex / CELL_COLS);
-  drawCanvasSpriteFrame(
-    ctx, img, frameX, frameY, CELL_W, CELL_H,
-    cx,
-    feetY + (CELL_H - CELL_GROUND_Y) * scale,
-    CELL_W * scale,
-    CELL_H * scale,
+  if (!img.complete || img.naturalWidth === 0) return;
+  const sx = (frameIndex % CELL_COLS) * CELL_W;
+  const sy = Math.floor(frameIndex / CELL_COLS) * CELL_H;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    img, sx, sy, CELL_W, CELL_H,
+    cx - CELL_ANCHOR_X * scale,
+    feetY - CELL_GROUND_Y * scale,
+    CELL_W * scale, CELL_H * scale,
   );
+  ctx.restore();
 }
 
 /* Frente aprovada imagem por imagem: duas fotos soltas em

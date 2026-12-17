@@ -1,0 +1,8 @@
+{
+  "schema_version": "hatch.probe_ui_session.v1",
+  "socket": "/home/hatch/workspace/ts-spaces/jogo-2d-rpg/.harness/probe-ui/sock",
+  "slug": "jogo-2d-rpg",
+  "url": "https://artifact-capture.invalid/spaces/v2/hatch-audit-84abcb19-05f9-4d3a-b339-e7e0b33f2c47/",
+  "audit_session_id": "fc5b4369-11c4-4880-a5da-4cc7718ed504",
+  "pid": 13743
+}

@@ -101,10 +101,20 @@ def main() -> None:
                 depth -= 1
                 if depth == 0:
                     bounds.append(i + 1)
+        # corte guloso: cada parte fecha na última fronteira de
+        # regra que ainda cabe no limite (o @layer utilities do
+        # Tailwind é uma regra única de ~75 KB; juntar ele com o
+        # começo do arquivo estourava o limite de upload)
         cuts = []
-        for k in range(1, parts_count):
-            target = len(text) * k // parts_count
-            cuts.append(min(bounds, key=lambda b: abs(b - target)))
+        start = 0
+        for bound in bounds:
+            if bound - start > 70_000 and cuts != [bound]:
+                prev = max((b for b in bounds if start < b < bound),
+                           default=None)
+                if prev is not None:
+                    cuts.append(prev)
+                    start = prev
+        cuts = sorted(set(cuts))
         pieces = []
         start = 0
         for cut in sorted(set(cuts)):

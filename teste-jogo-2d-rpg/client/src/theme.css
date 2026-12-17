@@ -325,6 +325,13 @@ body { font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; }
     min-height: 0;
     flex: 1 1 0;
   }
+  /* habilidade equipada no lugar da caixa ATQ/DEF: ocupa a
+     mesma altura que a caixa ocupava na coluna */
+  .vale-bottom-stats > button.vale-skill-slot {
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0;
+  }
   .vale-bottom-stats > div > span:first-child {
     order: 1;
     font-size: 0;
@@ -402,8 +409,10 @@ body { font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; }
    joga em pé no celular e não viu diferença nenhuma. Agora a
    mesma interface vale em pé também, adaptada em duas faixas
    na ordem da foto: Herói/Menu/Missões + joystick à esquerda,
-   pergaminho da missão no centro e ATQ/DEF à direita na faixa
-   de cima; ouro/party/atalhos e bag de mão na faixa de baixo.
+   pergaminho da missão no centro na faixa de cima; na de
+   baixo, ouro/party/atalhos à esquerda, as habilidades de
+   Ataque/Defesa bem no meio e a bag de mão na lateral direita
+   (2026-12-17).
    Minimapa ganha a moldura dourada com o nome da área embaixo,
    igual à foto, e o botão Ação fica translúcido. Só
    reorganização visual: números, itens e botões são os reais. */
@@ -413,9 +422,16 @@ body { font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; }
     padding-left: 0.45rem;
     padding-right: 0.45rem;
   }
+  /* Faixa de cima: Herói/Menu/Missões, joystick e pergaminho
+     ocupando o resto. Faixa de baixo: ouro/party/atalhos à
+     esquerda, as duas habilidades bem no meio do painel
+     (coluna central flexível, com a bag de 152px à direita
+     equilibrando os ~153px da esquerda) e a bag de mão
+     encostada na lateral direita — pedido de Cauã em
+     2026-12-17 ("bag mais pro lado, habilidades bem no meio") */
   .vale-bottom-inner {
     display: grid;
-    grid-template-columns: 3rem 6.1rem minmax(0, 1fr) 2.95rem;
+    grid-template-columns: 3rem 6.1rem minmax(3.2rem, 1fr) minmax(7.5rem, 9.5rem);
     grid-template-rows: auto auto;
     align-items: stretch;
     gap: 0.45rem;
@@ -449,25 +465,37 @@ body { font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; }
 
   .vale-quest-scroll {
     grid-row: 1;
-    grid-column: 3;
+    grid-column: 3 / span 2;
     min-height: 0;
     padding: 0.45rem 0.55rem;
     overflow: hidden;
   }
   .vale-quest-scroll > p:nth-child(2) { font-size: 12.5px; line-height: 1.3; }
 
+  /* habilidades bem no meio do painel: coluna central da
+     faixa de baixo, entre ouro/party/atalhos e a bag, com os
+     dois slots empilhados e centrados na vertical da faixa */
   .vale-bottom-stats {
-    grid-row: 1;
-    grid-column: 4;
-    width: auto;
+    grid-row: 2;
+    grid-column: 3;
+    width: min(3.4rem, 100%);
+    justify-self: center;
+    align-self: center;
     padding-top: 0;
-    gap: 0.4rem;
+    gap: 0.55rem;
     min-height: 0;
   }
   .vale-bottom-stats > div {
-    height: auto;
+    height: 3.65rem;
     min-height: 0;
-    flex: 1 1 0;
+    flex: none;
+  }
+  /* habilidade equipada: slot quadrado no centro do painel,
+     Ataque em cima e Defesa embaixo */
+  .vale-bottom-stats > button.vale-skill-slot {
+    height: 3.65rem;
+    min-height: 0;
+    flex: none;
   }
   .vale-bottom-stats > div > span:first-child {
     order: 1;
@@ -500,13 +528,19 @@ body { font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; }
   .vale-bottom-side > div:last-child { flex: 0 0 2.6rem; }
   .vale-bottom-side > div:last-child > button { height: auto; min-height: 0; }
 
+  /* bag de mão mais pro lado: coluna própria encostada na
+     lateral direita do painel, grade ocupando a coluna toda
+     sem margem sobrando à direita */
   .vale-bottom-bag {
     grid-row: 2;
-    grid-column: 3 / span 2;
+    grid-column: 4;
     width: auto;
+    justify-self: stretch;
     min-height: 0;
   }
   .vale-bag-header { height: 1.6rem; margin-bottom: 0.25rem; }
+  .vale-bag-grid,
+  .vale-armor-grid { margin-left: auto; margin-right: 0; }
   .vale-bag-grid > *,
   .vale-armor-grid > * { width: auto; }
 
@@ -670,6 +704,11 @@ html.vale-paisagem .vale-top-hud {
     min-height: 0;
   }
   html.vale-paisagem .vale-bottom-stats > div {
+    height: auto;
+    min-height: 0;
+    flex: 1 1 0;
+  }
+  html.vale-paisagem .vale-bottom-stats > button.vale-skill-slot {
     height: auto;
     min-height: 0;
     flex: 1 1 0;
@@ -1610,6 +1649,8 @@ html.vale-girado .vale-quest-scroll > p:nth-child(2) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .warrior-skill-actions-max { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* escolher/equipar no mapa: linha cheia acima de Aumentar/Maximizar */
+.warrior-equip-btn { flex: none; width: 100%; min-height: 52px; }
 .warrior-skill-btn {
   min-height: 64px; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -1842,4 +1883,211 @@ html.vale-girado .vale-quest-scroll > p:nth-child(2) {
 }
 @media (prefers-reduced-motion: reduce) {
   .warrior-skill-timer-fill { transition: none; }
+}
+
+/* Moldura da habilidade (2026-12-17, pedido de Cauã): a imagem
+   que ele mandou, recortada como está (37x37, moldura dourada
+   com miolo escuro), com o ícone da habilidade dentro do miolo
+   — na lista de Habilidades, na tela da habilidade e nos botões
+   de Ataque/Defesa do mapa. O miolo escuro da moldura vai de
+   5px a 31px dos 37px, então o ícone ocupa 13.5%..86.5% e
+   preenche o miolo inteiro (cover, sem sobrar faixa escura).
+   A moldura substitui a borda dourada desenhada em CSS nesses
+   ícones; tamanhos e o resto da tela ficam como estavam. Só
+   apresentação: sistema, pontos, compra, save e reset intactos. */
+.warrior-frame {
+  position: relative; display: block; flex: none;
+}
+.warrior-frame > .warrior-frame-img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  display: block; object-fit: fill;
+  image-rendering: pixelated; background: none;
+  border-radius: 0; pointer-events: none;
+}
+.warrior-frame > .warrior-frame-skill {
+  position: absolute;
+  left: 13.5%; top: 13.5%; width: 73%; height: 73%;
+  display: block; object-fit: cover; object-position: center;
+  image-rendering: pixelated; background: none;
+  border-radius: 0; pointer-events: none;
+}
+/* lista e tela da habilidade: sem a borda/padding dourados de
+   CSS — quem emoldura agora é a imagem de Cauã */
+.warrior-tree-screen .warrior-row-icon,
+.warrior-tree-screen .warrior-skill-icon {
+  border: 0; padding: 0; background: none;
+  box-shadow: none;
+  filter: drop-shadow(0 3px 0 rgba(0,0,0,0.6));
+}
+.warrior-tree-screen .warrior-skill-icon {
+  filter: drop-shadow(0 4px 0 rgba(0,0,0,0.6))
+    drop-shadow(0 0 14px rgba(255,210,62,0.35));
+}
+/* bloqueada: só a habilidade apaga, a moldura fica como está */
+.warrior-tree-screen .warrior-row-locked .warrior-frame-img { filter: none; }
+.warrior-tree-screen .warrior-row-locked .warrior-frame-skill {
+  filter: saturate(0.2) brightness(0.55);
+}
+/* selo de nível por cima da moldura, como antes */
+.warrior-tree-screen .warrior-skill-icon .warrior-detail-badge { z-index: 3; }
+
+/* Backdrop da interface de Habilidades (2026-12-17, pedido de
+   Cauã): a imagem que ele mandou, recortada como está (53x53,
+   painel cinza quadriculado com borda preta), repetida em
+   ladrilho no tamanho natural como fundo da tela de
+   Habilidades, das seções, das linhas de habilidade, da tela
+   da habilidade e do quadro do ícone dela — no lugar da
+   madeira/pedra desenhadas em CSS nesses fundos. Título,
+   botões, moldura dourada da habilidade, textos e números
+   ficam como estavam; só o fundo muda. Só apresentação:
+   sistema, pontos, compra, save e reset intactos. */
+.warrior-tree-screen,
+.warrior-tree-screen .warrior-skill-screen,
+.warrior-tree-screen .warrior-section,
+.warrior-tree-screen .warrior-row,
+.warrior-tree-screen .warrior-skill-hero {
+  background-color: #3f4241;
+  background-image: var(--warrior-backdrop);
+  background-repeat: repeat;
+  background-size: 53px 53px;
+  background-position: 0 0;
+  image-rendering: pixelated;
+}
+/* nome bloqueado legível sobre o cinza do backdrop */
+.warrior-tree-screen .warrior-row-locked .warrior-row-name { color: #e8e2d0; }
+
+/* Quadros do inventário (2026-12-17, pedido de Cauã): as duas
+   imagens que ele mandou, recortadas como estão (35x35 cada,
+   quadro de pedra escura) — parado de fundo e, enquanto o
+   slot está apertado, o clicado no lugar, fazendo o movimento
+   que ele mostrou. Vale para a bag de mão e a armadura do
+   painel inferior e para a grade da mochila e a armadura da
+   janela grande; tamanhos, itens, contagens e toques ficam
+   como estavam, e a raridade continua no anel interno colorido.
+   As duas imagens ficam empilhadas (a de baixo escondida) para
+   o clicado já estar carregado e trocar sem piscar. */
+.inventory-slot {
+  background-color: #222628;
+  background-image: var(--inv-quadro-parado), var(--inv-quadro-clicado);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  background-position: center;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+button.inventory-slot:active {
+  background-image: var(--inv-quadro-clicado), var(--inv-quadro-parado);
+  filter: none;
+}
+/* Quadro bem quadrado (1:1, foto de Cauã de 2026-12-17): nada
+   de retângulo. Na janela grande o miolo é o contêiner de
+   medida (container-type: size no App) e o slot usa o menor
+   lado entre a coluna e a fileira — mochila 4 fileiras,
+   armadura 3 — centralizado na célula, sem estourar a janela
+   em tela baixa. No painel inferior a grade tem até 152px
+   (slot de 48x48px em pé); deitado, a grade vira o contêiner
+   e o slot encolhe pelo lado menor do mesmo jeito. */
+.inventory-slot-backpack,
+.inventory-slot-armor-big {
+  align-self: center;
+  justify-self: center;
+  min-height: 0;
+}
+.inventory-slot-backpack {
+  width: min(100%, calc((100cqh - 18px) / 4));
+}
+.inventory-slot-armor-big {
+  width: min(100%, calc((100cqh - 12px) / 3));
+}
+@media (orientation: landscape) and (min-width: 560px) {
+  .vale-bag-grid,
+  .vale-armor-grid { container-type: size; }
+  .vale-bag-grid > .inventory-slot,
+  .vale-armor-grid > .inventory-slot {
+    width: min(100%, calc((100cqh - 8px) / 3));
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 1 / 1;
+    align-self: center;
+    /* bag mais pro lado: slots encostados na lateral direita */
+    justify-self: end;
+  }
+}
+html.vale-paisagem .vale-bag-grid,
+html.vale-paisagem .vale-armor-grid { container-type: size; }
+html.vale-paisagem .vale-bag-grid > .inventory-slot,
+html.vale-paisagem .vale-armor-grid > .inventory-slot {
+  width: min(100%, calc((100cqh - 8px) / 3));
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 1 / 1;
+  align-self: center;
+  /* bag mais pro lado: slots encostados na lateral direita */
+  justify-self: end;
+}
+
+/* Bag de mão (2026-12-17, referência MMORPG de Cauã): só os 9
+   slots 3x3 do painel inferior ganham moldura individual
+   metálica escura medieval — chanfro claro em cima/à esquerda,
+   sombra embaixo/à direita, anel interno de metal e fundo
+   interno escuro com textura discreta de pedra. Todos
+   perfeitamente quadrados (1:1) e do mesmo tamanho pela grade
+   3 colunas iguais com espaçamento uniforme; item centralizado
+   pelo flex do slot, sem deformar. Mochila, armadura, painel do
+   personagem, habilidades, botões e lógica ficam como estavam.
+   A raridade continua visível como anel interno colorido
+   (--hand-rarity, vinda do App; sem raridade, transparente). */
+.vale-bag-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.inventory-slot.hand-bag-slot {
+  aspect-ratio: 1 / 1;
+  border: 2px solid #0a0c0d;
+  border-radius: 3px;
+  background-color: #1e2224;
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.4px),
+    radial-gradient(rgba(0, 0, 0, 0.5) 1px, transparent 1.4px),
+    linear-gradient(145deg, #3a4043 0%, #272c2e 45%, #1b1f21 100%);
+  background-size: 7px 7px, 9px 9px, 100% 100%;
+  background-position: 0 0, 3px 4px, center;
+  background-repeat: repeat, repeat, no-repeat;
+  box-shadow:
+    inset 0 0 0 1px rgba(190, 200, 205, 0.55),
+    inset 0 0 0 3px #14181a,
+    inset 0 0 0 4px var(--hand-rarity, transparent),
+    inset 0 3px 5px rgba(255, 255, 255, 0.14),
+    inset 0 -7px 10px rgba(0, 0, 0, 0.65),
+    inset 3px 0 7px rgba(0, 0, 0, 0.35),
+    inset -3px 0 7px rgba(0, 0, 0, 0.35),
+    0 1px 2px rgba(0, 0, 0, 0.6);
+  image-rendering: auto;
+}
+button.inventory-slot.hand-bag-slot:active {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1.4px),
+    radial-gradient(rgba(0, 0, 0, 0.55) 1px, transparent 1.4px),
+    linear-gradient(145deg, #23282a 0%, #191d1f 55%, #121516 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(150, 160, 165, 0.45),
+    inset 0 0 0 3px #0d1012,
+    inset 0 0 0 4px var(--hand-rarity, transparent),
+    inset 0 5px 10px rgba(0, 0, 0, 0.8),
+    inset 0 -2px 4px rgba(255, 255, 255, 0.08),
+    0 1px 2px rgba(0, 0, 0, 0.6);
+  filter: none;
+}
+/* item sempre no centro do quadrado, na proporção original */
+.inventory-slot.hand-bag-slot > canvas,
+.inventory-slot.hand-bag-slot > img {
+  position: relative;
+  z-index: 1;
+  margin: auto;
+  object-fit: contain;
+}
+.inventory-slot.hand-bag-slot > span {
+  z-index: 2;
 }
