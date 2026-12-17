@@ -16,4 +16,4 @@ RPG 2D top-down em pixel art, jogável no celular pelo link público.
 Este repositório é público e **não** contém senhas, tokens, `.env`, código do
 Traje do Criador, chave de Pedidos nem saves/contas de jogadores.
 Variáveis de ambiente do servidor (Neon/Vercel) devem ser configuradas no
-provedor ao republicar. Veja `LEIA-ME.txt` para detalhes da atualização de 2026-12-16.
+provedor ao republicar. Veja `LEIA-ME.txt` para detalhes da atualização de 2026-12-17.

@@ -19,8 +19,12 @@ type PartyInfo, type PartyInvite, type PartySelf, type RemotePlayer,
 import {
 cleanPool, emptyPool, poolSlotCount, type SharedPool,
 } from "./marriage-pool";
+/* nome é só letra: sem vulgar, sem número e sem caractere
+   especial — mesmo filtro do servidor (api/_nomes.js), para
+   recusar já na tela de criar personagem/conta */
+import { mensagemNome, problemaNome } from "./nomes";
 import {
-AREAS, CALABOUCO_ENTRY, CALABOUCO_EXIT_FRONT, CALABOUCO_ROOM, CALABOUCO_WALL, CAVE_FLOOR, CAVE_INTERACTS, CAVE_PROPS, CRIADOR_LOOK, PRINCIPAL_LPC_LOOK, ABOBORA_LOOK, MUSCULOSO_LOOK, isHeroPackStyle, ESCADA_CALABOUCO, MAMACO_DIRT, MAMACO_PROPS, MAP_H, MASMORRA_CHEGADA, MASMORRA_FOREGROUND, MASMORRA_PORTAL_AZUL, MASMORRA_RECT, MAP_W, MONSTERS, NPCS, SPAWNS, TAVERN_DOOR, TAVERN_ENTRY, TAVERN_EXIT_FRONT, TAVERN_ROOM, FLORESTA_PAZ_TREES, FLORESTA_PAZ_TUFTS, VILAREJO_FENCE_SEGMENTS, VILAREJO_FLOWERS, VILAREJO_SPAWN, VILAREJO_TREES, VILAREJO_TUFTS, VOCATIONS,
+AREAS, CALABOUCO_ENTRY, CALABOUCO_EXIT_FRONT, CALABOUCO_ROOM, CALABOUCO_WALL, CAVE_FLOOR, CAVE_INTERACTS, CAVE_PROPS, CRIADOR_LOOK, PRINCIPAL_LPC_LOOK, ABOBORA_LOOK, MUSCULOSO_LOOK, CACHECOL_LOOK, isHeroPackStyle, ESCADA_CALABOUCO, MAMACO_DIRT, MAMACO_PROPS, MAP_H, MASMORRA_CHEGADA, MASMORRA_FOREGROUND, MASMORRA_PORTAL_AZUL, MASMORRA_RECT, MAP_W, MONSTERS, NPCS, SPAWNS, TAVERN_DOOR, TAVERN_ENTRY, TAVERN_EXIT_FRONT, TAVERN_ROOM, FLORESTA_PAZ_TREES, FLORESTA_PAZ_TUFTS, VILAREJO_FENCE_SEGMENTS, VILAREJO_FLOWERS, VILAREJO_SPAWN, VILAREJO_TREES, VILAREJO_TUFTS, VOCATIONS,
 calaboucoCollides, cavePropCollides, drawChicken, drawGothicProp, drawHouse, drawHouseSign, drawItemIcon, drawMonster, drawNode, houseCollisionRects, houseDepthY,
 drawCalaboucoRoom, drawDecor, drawMamacoProp, drawMasmorra, drawMasmorraForeground, drawNatureProp, drawPontePedra, drawPortal, drawPortalDaPraca, drawRock, drawSign, drawTavernRoom, drawTree, drawVilarejoFence, drawVilarejoFlower, drawVilarejoTree, drawVilarejoTuft, drawOesteChest, drawOesteAmbient, drawTrailProp,
 florestaPazCollides, isMasmorra, oesteCollides, oesteDirtAt, aldeiaDirtAt, camposDirtAt, trailCollides, mamacoSceneryCollides, masmorraCollides, pontePedraCollides, pontePedraSafeY, portalPracaCollides, tavernCollides, vilarejoCollides, vilarejoInsideFence,
@@ -28,6 +32,14 @@ TRAIL_CATALOG, addedTrailHouses, editedTrailChest, editedTrailFlowers, editedTra
 type Appearance, type AreaId, type Gender, type ChickenState, type Dir, type MonsterType, type NpcDef, type Vocation
 } from "./game";
 import { drawPerson } from "./characters";
+/* Árvore de Habilidades do Guerreiro (teste): estrutura, pontos,
+   pré-requisitos e bônus derivados dos níveis comprados */
+import {
+WARRIOR_ACTIVE_IDS, WARRIOR_BRANCHES, WARRIOR_SKILLS, applyWarriorDamageReduction,
+canBuyWarriorSkill, emptyWarriorSkills, sanitizeWarriorSkills, warriorBonuses,
+warriorPointsRemaining, warriorPointsSpent, warriorPointsTotal, warriorSkillDef,
+warriorSkillValue, type WarriorSkillId, type WarriorSkillLevels,
+} from "./guerreiro-arvore";
 import { GOLDEN_ANIM_SECONDS, type GoldenAnim } from "./golden";
 import { COELHO_ANIM_SECONDS, drawCoelhoPortrait, type CoelhoAnim } from "./coelho";
 import { PRATEADO_ANIM_SECONDS, type PrateadoAnim } from "./prateado";
@@ -36,12 +48,29 @@ import { SOMBRIO_ANIM_SECONDS, type SombrioAnim } from "./sombrio";
 import { PRINCIPAL_ANIM_SECONDS, type PrincipalAnim } from "./principal";
 import { drawGrassTile, drawMamacoGrassTile, drawStoneGroundTile, drawVilarejoDirtTile, drawVilarejoGrassTile, drawWaterEllipse, drawWaterRect, drawWindFlower, drawWindTuft } from "./chao";
 import menuInicialUrl from "./assets/menu-inicial.jpg";
+import menuBotaoHeroiUrl from "./assets/menu-botao-heroi.png";
+import menuBotaoMenuUrl from "./assets/menu-botao-menu.png";
+import menuBotaoMissoesUrl from "./assets/menu-botao-missoes.png";
 /* Barra de HP/mana/XP/level: a foto que Cauã mandou recortada
    INTEIRA, numa peça só (retrato, medalhões e as três barras
    juntos, fundo transparente), sem separar barra por barra.
    Por cima dela vão só o preenchimento proporcional, os
    números reais dentro das barras e o nível real na plaquinha. */
 import hudInteiroUrl from "./assets/hud-inteiro.png";
+/* Árvore do Guerreiro: retrato e os 12 ícones recortados como
+   estão da imagem de referência oficial de Cauã (2026-12-17) */
+import arvoreIconeGolpeUrl from "./assets/arvore-icone-golpe-poderoso.png";
+import arvoreIconeCorteUrl from "./assets/arvore-icone-corte-giratorio.png";
+import arvoreIconeFuriaUrl from "./assets/arvore-icone-furia.png";
+import arvoreIconeMortalUrl from "./assets/arvore-icone-ataque-mortal.png";
+import arvoreIconeEscudoUrl from "./assets/arvore-icone-escudo-reforcado.png";
+import arvoreIconeBloqueioUrl from "./assets/arvore-icone-bloqueio.png";
+import arvoreIconeResistenciaUrl from "./assets/arvore-icone-resistencia.png";
+import arvoreIconeImplacavelUrl from "./assets/arvore-icone-defesa-implacavel.png";
+import arvoreIconeVitalidadeUrl from "./assets/arvore-icone-vitalidade.png";
+import arvoreIconeRegeneracaoUrl from "./assets/arvore-icone-regeneracao.png";
+import arvoreIconeForcaUrl from "./assets/arvore-icone-forca-fisica.png";
+import arvoreIconeSuspiroUrl from "./assets/arvore-icone-ultimo-suspiro.png";
 
 /* Mochila marrom pixel art que Cauã mandou, recortada como está
    (fundo transparente), no botão do inventário grande. */
@@ -1027,9 +1056,84 @@ const attributeAttackBonus = (hero: Hero | null | undefined) =>
   heroAttributesOf(hero).atk * ATTRIBUTE_BONUS.atk;
 const attributeDefenseBonus = (hero: Hero | null | undefined) =>
   heroAttributesOf(hero).def * ATTRIBUTE_BONUS.def;
-/** Defesa de verdade: equipamentos + atributo Defesa. */
+/** Defesa de verdade: equipamentos + atributo Defesa + árvore
+    do Guerreiro (Escudo Reforçado, dobrado com escudo equipado).
+    A parte da árvore é derivada dos níveis comprados, nunca
+    gravada no save. warriorTreeBonusesOf é definido logo abaixo,
+    junto do treinamento de combate. */
 const defenseTotalOf = (hero: Hero | null | undefined) =>
-  equipBonuses(hero).def + attributeDefenseBonus(hero);
+  equipBonuses(hero).def + attributeDefenseBonus(hero)
+  + (hero ? warriorTreeBonusesOf(hero).def : 0);
+
+/* Treinamento de combate (teste, sistema do primo): bater treina.
+   Golpe básico que acerta +1 XP de treino, habilidade que acerta
+   +2 XP, separados um do outro. A cada 25 XP o grau sobe 1, até
+   o grau 10, e cada grau dá +1% de dano daquele tipo de golpe
+   (máximo +10%). Save antigo sem o campo entra grau 0 nos dois,
+   sem perder nada. */
+interface CombatTraining { basicXp: number; skillXp: number }
+const TRAINING_XP_PER_GRADE = 25;
+const TRAINING_MAX_GRADE = 10;
+const TRAINING_MAX_XP = TRAINING_XP_PER_GRADE * TRAINING_MAX_GRADE;
+const emptyCombatTraining = (): CombatTraining => ({ basicXp: 0, skillXp: 0 });
+function combatTrainingOf(hero: Hero | null | undefined): CombatTraining {
+  const t = hero?.combatTraining;
+  return {
+    basicXp: Math.min(TRAINING_MAX_XP, clampCount(t?.basicXp)),
+    skillXp: Math.min(TRAINING_MAX_XP, clampCount(t?.skillXp)),
+  };
+}
+const trainingGradeOf = (xp: number) =>
+  Math.min(TRAINING_MAX_GRADE, Math.floor(clampCount(xp) / TRAINING_XP_PER_GRADE));
+/** Multiplicador de dano do treino: grau 0 = 1, grau 10 = 1,10. */
+const trainingMultiplierOf = (xp: number) => 1 + trainingGradeOf(xp) / 100;
+
+/* Árvore de Habilidades do Guerreiro (teste, especificação
+   aprovada): 12 habilidades em 3 ramos, 1 ponto por nível acima
+   do 1 (retroativo), custo 1, máximo 5, pré-requisito em cadeia.
+   O save guarda só os níveis comprados; todo bônus abaixo é
+   recalculado deles — maxHp salvo continua sendo o base (vocação
+   + nível + atributo HP) e o HP máximo de verdade é
+   effectiveMaxHpOf. Só Guerreiro; outras vocações intactas. */
+function warriorSkillsOf(hero: Hero | null | undefined): WarriorSkillLevels {
+  if (!hero) return emptyWarriorSkills();
+  return sanitizeWarriorSkills(hero.warriorSkills, hero.level, hero.vocation === "guerreiro");
+}
+function warriorTreeBonusesOf(hero: Hero) {
+  return warriorBonuses(warriorSkillsOf(hero), !!hero.equipped?.escudo);
+}
+/** HP máximo de verdade: base salvo + Vitalidade/Força Física. */
+const effectiveMaxHpOf = (hero: Hero) => hero.maxHp + warriorTreeBonusesOf(hero).maxHp;
+/** Ícones pixel art das 12 habilidades, recortados como estão
+    da imagem de referência oficial da árvore (2026-12-17). */
+const WARRIOR_SKILL_ICON_URLS: Record<WarriorSkillId, string> = {
+  "golpe-poderoso": arvoreIconeGolpeUrl,
+  "corte-giratorio": arvoreIconeCorteUrl,
+  "furia": arvoreIconeFuriaUrl,
+  "ataque-mortal": arvoreIconeMortalUrl,
+  "escudo-reforcado": arvoreIconeEscudoUrl,
+  "bloqueio": arvoreIconeBloqueioUrl,
+  "resistencia": arvoreIconeResistenciaUrl,
+  "defesa-implacavel": arvoreIconeImplacavelUrl,
+  "vitalidade": arvoreIconeVitalidadeUrl,
+  "regeneracao": arvoreIconeRegeneracaoUrl,
+  "forca-fisica": arvoreIconeForcaUrl,
+  "ultimo-suspiro": arvoreIconeSuspiroUrl,
+};
+function WarriorSkillIcon({ id, size = 34 }: { id: WarriorSkillId; size?: number }) {
+  return (
+    <img src={WARRIOR_SKILL_ICON_URLS[id]} alt="" aria-hidden="true"
+      width={size} height={size}
+      style={{ imageRendering: "pixelated", objectFit: "cover", borderRadius: 4, display: "block" }} />
+  );
+}
+
+/** Ataque de verdade: vocação + nível + equipamentos + atributo
+    Ataque + Força Física da árvore. */
+const attackTotalOf = (hero: Hero) =>
+  VOCATIONS[hero.vocation].atk + (hero.level - 1) * 2
+  + equipBonuses(hero).atk + attributeAttackBonus(hero)
+  + warriorTreeBonusesOf(hero).atk;
 
 /* Traje do Criador: exclusivo de Cauã, criador do jogo. Quem não
    desbloqueou não vê sinal nenhum dele nos menus: nem traje, nome,
@@ -1065,16 +1169,17 @@ async function isCreatorCode(typed: string): Promise<boolean> {
   return false;
 }
 
-/* Casamento (teste): cônjuge pode ser um NPC adulto do jogo ou
-   outro jogador online. Casando, SÓ o gold dos dois vira um
-   saldo único sincronizado (somando ao casar, sem duplicar nem
-   perder); inventário, bags e equipamentos continuam
-   separados, de cada um, por enquanto. No divórcio só o gold
-   divide meio a meio. Save antigo sem o campo = solteiro. */
+/* Casamento (teste): cônjuge só pode ser outro jogador online
+   — NPC não tem opção de casar (pedido de Cauã). Casando, SÓ o
+   gold dos dois vira um saldo único sincronizado (somando ao
+   casar, sem duplicar nem perder); inventário, bags e
+   equipamentos continuam separados, de cada um, por enquanto.
+   No divórcio só o gold divide meio a meio. Save antigo sem o
+   campo = solteiro; save casado com NPC entra solteiro, sem
+   perder gold nem item (o NPC não tinha gold guardado). */
 interface SpouseInfo {
-  kind: "npc" | "player";
+  kind: "player";
   name: string;
-  npcId?: string;
   marriageId?: string;
   partnerId?: string;
   since: number;
@@ -1139,6 +1244,16 @@ interface Hero extends Appearance {
       Defesa), todos 0 no começo; maxHp/maxMp já incluem o bônus
       de HP/Mana, ataque/defesa somam o bônus nas contas */
   attributes?: HeroAttributes;
+  /** treinamento de combate: XP de treino do golpe básico e da
+      habilidade, separados; save antigo sem o campo = grau 0 */
+  combatTraining?: CombatTraining;
+  /** Árvore do Guerreiro: SÓ os níveis comprados de cada
+      habilidade (0..5). Nenhum bônus é somado nos atributos
+      salvos — HP/ataque/defesa da árvore são recalculados
+      destes níveis a cada uso, sem duplicar ao carregar.
+      Save antigo sem o campo = árvore zerada com os pontos
+      retroativos do nível esperando. Outras vocações: vazio. */
+  warriorSkills?: WarriorSkillLevels;
   hp: number; maxHp: number; mp: number; maxMp: number;
   gold: number; potions: number;
   /** poções de mana (azuis, drop dos slimes do Vilarejo da Paz):
@@ -1356,12 +1471,6 @@ const newHeroId = (): string => {
   try { crypto.getRandomValues(bytes); } catch { /* segue com Date.now */ }
   return `h-${Date.now().toString(36)}-${[...bytes].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
 };
-/* NPCs adultos que aceitam pedido de casamento conversando com
-   eles (crianças da vila/aldeia ficam fora, claro) */
-const MARRIAGEABLE_NPC_IDS = new Set([
-  "moca", "pai", "ravi", "mira", "tobe", "lino", "anciao", "lina", "tom",
-]);
-
 /* Minimapa com névoa de exploração (referência em vídeo de Cauã):
    o mapa começa todo preto e vai abrindo em quadradinhos
    coloridos conforme o herói anda, revelando ao redor dele em
@@ -1488,6 +1597,7 @@ function styleLabel(hero: Hero): string {
   return hero.style === "criador" ? "Traje do Criador"
     : hero.style === "abobora" ? "Cabeça de Abóbora"
     : hero.style === "musculoso" ? "Musculoso"
+    : hero.style === "cachecol-vermelho" ? "Guerreiro do Cachecol Vermelho"
     : "Personagem Principal";
 }
 
@@ -1499,7 +1609,7 @@ const usesPrincipalAnim = (style: Appearance["style"]): boolean =>
   style === "principal" || style === "cavaleiro" ||
   style === "capa-vermelha" || style === "preto" ||
   style === "capa-azul" || style === "cavaleiro-preto" ||
-  style === "leon" || style === "abobora" || style === "musculoso" || style === "gato" || style === "principal-lpc" || isHeroPackStyle(style);
+  style === "leon" || style === "abobora" || style === "musculoso" || style === "gato" || style === "principal-lpc" || style === "cachecol-vermelho" || isHeroPackStyle(style);
 
 /** Visual jogável de um jogador: Jogador Principal novo
     (principal/padrão) para todo mundo, menos quem escolheu
@@ -1509,7 +1619,7 @@ const usesPrincipalAnim = (style: Appearance["style"]): boolean =>
     antiga, com outro traje salvo, também aparece como o
     Principal novo aqui. */
 function playableAppearance<T extends Appearance>(app: T): T {
-  if (app.style === "criador" || app.style === "abobora" || app.style === "musculoso" || app.style === "principal-lpc") return app;
+  if (app.style === "criador" || app.style === "abobora" || app.style === "musculoso" || app.style === "principal-lpc" || app.style === "cachecol-vermelho") return app;
   return { ...app, ...PRINCIPAL_LPC_LOOK, gender: app.gender, vocation: app.vocation };
 }
 
@@ -1708,11 +1818,12 @@ function normalizeSave(raw: unknown): SaveData | null {
   const criadorVestido = rawHero.style === "criador" && criadorUnlocked;
   const aboboraVestido = rawHero.style === "abobora";
   const musculosoVestido = rawHero.style === "musculoso";
+  const cachecolVestido = rawHero.style === "cachecol-vermelho";
   const hero: Hero = {
     ...(rawHero as Hero),
     name: rawHero.name,
     vocation,
-    ...(criadorVestido ? CRIADOR_LOOK : aboboraVestido ? ABOBORA_LOOK : musculosoVestido ? MUSCULOSO_LOOK : PRINCIPAL_LPC_LOOK),
+    ...(criadorVestido ? CRIADOR_LOOK : aboboraVestido ? ABOBORA_LOOK : musculosoVestido ? MUSCULOSO_LOOK : cachecolVestido ? CACHECOL_LOOK : PRINCIPAL_LPC_LOOK),
     gender: savedGender,
     outfitsUnlocked: false,
     outfitChosen: true,
@@ -1726,16 +1837,17 @@ function normalizeSave(raw: unknown): SaveData | null {
     criadorUnlocked,
     mounted: rawHero.mounted === true,
     /* casamento: save antigo sem os campos entra solteiro e com
-       id próprio, sem perder nada; cônjuge só vale bem formado */
+       id próprio, sem perder nada; cônjuge só vale jogador
+       online bem formado — casado com NPC em save antigo entra
+       solteiro, com o gold e o inventário intactos */
     heroId: typeof rawHero.heroId === "string" && rawHero.heroId.length >= 4
       ? rawHero.heroId : newHeroId(),
     spouse: rawHero.spouse &&
-      (rawHero.spouse.kind === "npc" || rawHero.spouse.kind === "player") &&
+      rawHero.spouse.kind === "player" &&
       typeof rawHero.spouse.name === "string" && rawHero.spouse.name.trim()
       ? {
           kind: rawHero.spouse.kind,
           name: rawHero.spouse.name.slice(0, 40),
-          npcId: typeof rawHero.spouse.npcId === "string" ? rawHero.spouse.npcId : undefined,
           marriageId: typeof rawHero.spouse.marriageId === "string" ? rawHero.spouse.marriageId : undefined,
           partnerId: typeof rawHero.spouse.partnerId === "string" ? rawHero.spouse.partnerId : undefined,
           since: clampCount(rawHero.spouse.since),
@@ -1750,9 +1862,27 @@ function normalizeSave(raw: unknown): SaveData | null {
         ))]
       : [],
     attributes,
+    /* treinamento de combate: save antigo sem o campo entra
+       grau 0 nos dois, sem perder nada; valor torto é aparado */
+    combatTraining: {
+      basicXp: Math.min(TRAINING_MAX_XP, clampCount(rawHero.combatTraining?.basicXp)),
+      skillXp: Math.min(TRAINING_MAX_XP, clampCount(rawHero.combatTraining?.skillXp)),
+    },
+    /* árvore do Guerreiro: só os níveis comprados, limpos de
+       pré-requisito/pontos; save antigo entra zerado com os
+       pontos retroativos do nível. O bônus de HP da árvore NÃO
+       entra no maxHp salvo (senão duplicava a cada carregamento):
+       maxHp segue base e o HP atual apara no máximo efetivo */
+    warriorSkills: sanitizeWarriorSkills(rawHero.warriorSkills, level, vocation === "guerreiro"),
     level,
     xp: clampCount(rawHero.xp),
-    hp: Math.max(0, Math.min(maxHp, clampCount(rawHero.hp))),
+    hp: Math.max(0, Math.min(
+      maxHp + warriorBonuses(
+        sanitizeWarriorSkills(rawHero.warriorSkills, level, vocation === "guerreiro"),
+        !!equipped.escudo,
+      ).maxHp,
+      clampCount(rawHero.hp),
+    )),
     maxHp,
     mp: Math.max(0, Math.min(maxMp, clampCount(rawHero.mp))),
     maxMp,
@@ -1922,7 +2052,8 @@ interface RemoteEnt {
   speech: string; speechUntil: number;
 }
 /* menu ao tocar em alguém no mapa (jogador online ou NPC):
-   Adicionar amigo, Ver perfil e Casar (pedido de Cauã).
+   Adicionar amigo e Ver perfil; Casar só para jogador online,
+   NPC não tem essa opção (pedido de Cauã).
    view "perfil" mostra os dados reais da pessoa na mesma
    janelinha; voltar retorna às opções. */
 type PersonMenu =
@@ -2122,6 +2253,14 @@ interface MapCombat {
   companionAttackStartedAt: number; companionAttackUntil: number;
   floaters: MapFloater[];
   bursts: MapBurst[];
+  /* Árvore do Guerreiro em combate (só relógio da sessão, não
+     vai para o save): recarga de cada ativa, Fúria e Defesa
+     Implacável ativas com o % delas, recarga do Último Suspiro
+     (90s) e próximo tick da Regeneração (5s) */
+  warriorCd: Partial<Record<WarriorSkillId, number>>;
+  furiaUntil: number; furiaPct: number;
+  defesaUntil: number; defesaPct: number;
+  ultimoReadyAt: number; regenNextAt: number;
   partyStartAt: number; partyPending: boolean;
 }
 const freshCombat = (): MapCombat => ({
@@ -2129,6 +2268,8 @@ const freshCombat = (): MapCombat => ({
   attackCount: 0, heroAttackStartedAt: 0, heroAttackUntil: 0, heroSkillFx: false,
   heroHurtStartedAt: 0, heroHurtUntil: 0, heroDeathStartedAt: 0, heroDeathUntil: 0,
   companionAttackStartedAt: 0, companionAttackUntil: 0, floaters: [], bursts: [],
+  warriorCd: {}, furiaUntil: 0, furiaPct: 0, defesaUntil: 0, defesaPct: 0,
+  ultimoReadyAt: 0, regenNextAt: 0,
   partyStartAt: 0, partyPending: false,
 });
 /* NPC da vila com os recortes da folha: passeia devagar perto do
@@ -3879,15 +4020,14 @@ export function App() {
   const seenInviteRef = useRef("");
   const partySeenAtRef = useRef(0);
   const inviteSeenAtRef = useRef(0);
-  /* casamento (teste): pedido recebido de jogador online,
+  /* casamento (só jogador online): pedido recebido,
      pedido enviado esperando resposta, casamento juntando o
-     gold, confirmações de pedir para NPC e de divorciar.
+     gold e confirmação de divorciar.
      householdRef é o último saldo de gold já sincronizado com
      o servidor (versão + gold) deste personagem. */
   const [incomingProposal, setIncomingProposal] = useState<MarriageProposal | null>(null);
   const [outgoingProposal, setOutgoingProposal] = useState<MarriageProposal | null>(null);
   const [pendingMerge, setPendingMerge] = useState<MarriageInfo | null>(null);
-  const [npcProposal, setNpcProposal] = useState<NpcDef | null>(null);
   const [divorceConfirm, setDivorceConfirm] = useState(false);
   const [marriageBusy, setMarriageBusy] = useState(false);
   const householdRef = useRef<{ marriageId: string; version: number; gold: number } | null>(null);
@@ -3945,16 +4085,41 @@ export function App() {
   const [calaboucoConfirm, setCalaboucoConfirm] = useState<0 | 1 | 2>(0);
   /* batalha automática no mapa: alvo atual e recarga da habilidade,
      para o botão de ação virar a habilidade da vocação perto do mob */
-  const [combatUi, setCombatUi] = useState<{ targetId: number | null; skillReadyAt: number }>(
-    { targetId: null, skillReadyAt: 0 },
-  );
+  const [combatUi, setCombatUi] = useState<{
+    targetId: number | null; skillReadyAt: number;
+    warriorCd: Partial<Record<WarriorSkillId, number>>;
+    furiaUntil: number; furiaPct: number;
+    defesaUntil: number; defesaPct: number; ultimoReadyAt: number;
+  }>({ targetId: null, skillReadyAt: 0, warriorCd: {}, furiaUntil: 0, furiaPct: 0, defesaUntil: 0, defesaPct: 0, ultimoReadyAt: 0 });
   const [combatNow, setCombatNow] = useState(0);
+  /* árvore do Guerreiro na tela de Habilidades: aviso de compra/
+     reset e confirmação do reset gratuito */
+  const [warriorNotice, setWarriorNotice] = useState("");
+  const [confirmWarriorReset, setConfirmWarriorReset] = useState(false);
+  const [selectedWarriorSkill, setSelectedWarriorSkill] = useState<WarriorSkillId>("golpe-poderoso");
+  /* tela de detalhe da habilidade (2026-12-17, organização do
+     vídeo de Cauã): tocar numa linha da lista abre a tela dela
+     com descrição, estrelas e pontos restantes; abaixo de 5
+     estrelas os botões são Aumentar / Maximizar / Detalhes e
+     com 5 estrelas só Escolher / Detalhes. "Detalhes" abre as
+     informações completas dentro da própria tela. */
+  const [warriorDetailOpen, setWarriorDetailOpen] = useState(false);
+  const [warriorDetailInfoOpen, setWarriorDetailInfoOpen] = useState(false);
+  /* tela própria da árvore: "treino" guarda ataque básico,
+     habilidade da vocação e treinamento fora dela, sem vazar */
+  const [warriorViewTab, setWarriorViewTab] = useState<"arvore" | "treino">("arvore");
   useEffect(() => {
-    if (combatUi.targetId === null) return;
+    /* relógio da barra/recargas: anda com mob perto ou com
+       recarga/buff da árvore pendente, e para quando acaba */
+    const pending = Math.max(
+      combatUi.skillReadyAt, combatUi.furiaUntil, combatUi.defesaUntil,
+      combatUi.ultimoReadyAt, ...Object.values(combatUi.warriorCd).map((v) => v ?? 0),
+    );
+    if (combatUi.targetId === null && pending <= performance.now()) return;
     setCombatNow(performance.now());
     const id = window.setInterval(() => setCombatNow(performance.now()), 200);
     return () => window.clearInterval(id);
-  }, [combatUi.targetId]);
+  }, [combatUi]);
   /* quando o Guerreiro Dourado foi equipado no Status (animação de transformação) */
   const [goldenTransformAt] = useState(0);
   /* quando o Coelho Sombrio foi equipado no Status (lampejo das asas) */
@@ -3975,6 +4140,10 @@ export function App() {
   const [creatorCodePromptOpen, setCreatorCodePromptOpen] = useState(false);
   const creatorNameTapsRef = useRef({ count: 0, lastAt: 0 });
   const [toast, setToast] = useState("");
+  /* "Bem-vindo de volta" fica como estava antes da melhoria
+     das notificações (correção de Cauã em 2026-12-17): faixa
+     fina centralizada própria, fora da fila lateral */
+  const [welcomeToast, setWelcomeToast] = useState("");
   const [interactLabel, setInteractLabel] = useState("");
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   /* painel inferior direito: as setinhas circulares alternam entre
@@ -4104,16 +4273,41 @@ export function App() {
   const portalAzulSeladoRef = useRef(false);
   const dialogueEffectRef = useRef<(() => void) | null>(null);
   const combatRef = useRef<MapCombat>(freshCombat());
-  const combatUiRef = useRef<{ targetId: number | null; skillReadyAt: number }>(
-    { targetId: null, skillReadyAt: 0 },
-  );
+  const combatUiRef = useRef<{
+    targetId: number | null; skillReadyAt: number;
+    warriorCd: Partial<Record<WarriorSkillId, number>>;
+    furiaUntil: number; furiaPct: number;
+    defesaUntil: number; defesaPct: number; ultimoReadyAt: number;
+  }>({ targetId: null, skillReadyAt: 0, warriorCd: {}, furiaUntil: 0, furiaPct: 0, defesaUntil: 0, defesaPct: 0, ultimoReadyAt: 0 });
   const resetCombat = () => {
-    combatRef.current = freshCombat();
-    combatUiRef.current = { targetId: null, skillReadyAt: 0 };
-    setCombatUi({ targetId: null, skillReadyAt: 0 });
+    /* recargas e buffs da árvore sobrevivem à troca de área/
+       alvo (senão trocar de mapa zerava recarga de graça) */
+    const prev = combatRef.current;
+    combatRef.current = {
+      ...freshCombat(),
+      warriorCd: prev.warriorCd, furiaUntil: prev.furiaUntil, furiaPct: prev.furiaPct,
+      defesaUntil: prev.defesaUntil, defesaPct: prev.defesaPct,
+      ultimoReadyAt: prev.ultimoReadyAt, regenNextAt: prev.regenNextAt,
+      partyStartAt: prev.partyStartAt, partyPending: prev.partyPending,
+    };
+    combatUiRef.current = {
+      targetId: null, skillReadyAt: 0, warriorCd: prev.warriorCd,
+      furiaUntil: prev.furiaUntil, furiaPct: prev.furiaPct,
+      defesaUntil: prev.defesaUntil, defesaPct: prev.defesaPct,
+      ultimoReadyAt: prev.ultimoReadyAt,
+    };
+    setCombatUi(combatUiRef.current);
   };
   const interactRef = useRef<{ kind: string; id: string; label: string } | null>(null);
   const toastTimer = useRef<number>(0);
+  /* fila dos avisos (2026-12-17, pedido de Cauã: notificação
+     poluindo a tela): um aviso por vez, no máximo dois
+     esperando, repetido igual agrupa com ×N em vez de
+     empilhar/reabrir faixa nova a cada drop igual */
+  const toastCurrentRef = useRef("");
+  const toastRepeatRef = useRef(1);
+  const toastQueueRef = useRef<{ msg: string; duration: number; count: number }[]>([]);
+  const welcomeToastTimer = useRef<number>(0);
   const floaterId = useRef(0);
   const companionRef = useRef({
     x: 728, y: 728, dir: "down" as Dir, frame: 0, moving: false, walkDist: 0,
@@ -4139,12 +4333,12 @@ export function App() {
      não foi fechado com "Agora não" e não está atrás de outra
      janela maior: casamento, chat ou diálogo) */
   const friendModalRequest = !chatOpen && !incomingProposal && !pendingMerge &&
-    !npcProposal && !dialogue
+    !dialogue
     ? incomingFriendRequests.find(
         (r) => !dismissedFriendRequestIds.includes(r.id),
       ) ?? null
     : null;
-  pausedRef.current = !!(dialogue || shopOpen || bagOpen || inventoryOpen || confirmReset || calaboucoConfirm || selection || sidePanel || chatOpen || pedidosOpen || partyInviteIn || accountOpen || incomingProposal || pendingMerge || npcProposal || divorceConfirm || personMenu || friendModalRequest);
+  pausedRef.current = !!(dialogue || shopOpen || bagOpen || inventoryOpen || confirmReset || calaboucoConfirm || selection || sidePanel || chatOpen || pedidosOpen || partyInviteIn || accountOpen || incomingProposal || pendingMerge || divorceConfirm || personMenu || friendModalRequest);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   /* colisão da árvore composta acompanha o interruptor do OPTION:
@@ -4205,10 +4399,70 @@ export function App() {
     setSidePanel(panel);
   };
 
-  const showToast = (msg: string) => {
-    setToast(msg);
+  /* avisos do jogo (pedido de Cauã em 2026-12-17: as
+     notificações poluíam a tela — a faixa larga no centro
+     tapava personagem e mapa a cada drop). Agora todo aviso
+     é uma faixinha fina e pequena encostada na lateral
+     esquerda (ver renders), some rápido conforme o tamanho
+     do texto, nunca empilha: um por vez, fila de no máximo
+     dois esperando (o mais novo ganha o lugar do mais velho
+     da fila, sem backlog) e aviso repetido igual — drop da
+     mesma poção, por exemplo — agrupa no mesmo aviso com
+     ×N, só renovando o tempo curto. */
+  const displayToast = (msg: string, duration: number, count: number) => {
+    toastCurrentRef.current = msg;
+    toastRepeatRef.current = count;
+    setToast(count > 1 ? `${msg} ×${count}` : msg);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(""), 3400);
+    toastTimer.current = window.setTimeout(advanceToast, duration);
+  };
+  const advanceToast = () => {
+    const next = toastQueueRef.current.shift();
+    if (next) {
+      displayToast(next.msg, next.duration, next.count);
+    } else {
+      toastCurrentRef.current = "";
+      toastRepeatRef.current = 1;
+      setToast("");
+    }
+  };
+  const showToast = (msg: string, durationMs?: number) => {
+    const clean = msg.trim();
+    if (!clean) return;
+    /* tempo curto de leitura: aviso curtinho some em ~1,7s,
+       texto longo ganha no máximo 3,2s — nada fica 3,4s+
+       tapando o mapa como antes */
+    const duration = Math.max(1200, Math.min(
+      durationMs ?? (clean.length > 110 ? 3000 : clean.length > 55 ? 2300 : 1750),
+      3200,
+    ));
+    if (toastCurrentRef.current === clean) {
+      /* repetido igual: agrupa com ×N no aviso que já está
+         na tela, sem faixa nova nem pilha */
+      displayToast(clean, Math.min(duration, 2000), toastRepeatRef.current + 1);
+      return;
+    }
+    if (toastCurrentRef.current) {
+      const queued = toastQueueRef.current.find((q) => q.msg === clean);
+      if (queued) {
+        queued.count += 1;
+        return;
+      }
+      if (toastQueueRef.current.length >= 2) toastQueueRef.current.shift();
+      toastQueueRef.current.push({ msg: clean, duration, count: 1 });
+      return;
+    }
+    displayToast(clean, duration, 1);
+  };
+
+  /* "Bem-vindo de volta": como estava antes (correção de
+     Cauã em 2026-12-17) — faixa fina centralizada e tempo
+     original (1,5s), fora da fila lateral das outras
+     notificações */
+  const showWelcomeToast = (msg: string, durationMs: number) => {
+    setWelcomeToast(msg);
+    window.clearTimeout(welcomeToastTimer.current);
+    welcomeToastTimer.current = window.setTimeout(() => setWelcomeToast(""), durationMs);
   };
 
   /* ---------- editor completo da trilha (teste) ---------- */
@@ -4266,8 +4520,8 @@ export function App() {
         x: ent?.x ?? home.x, y: ent?.y ?? home.y,
         /* Fantasma da Trilha e Vampiros do Oeste aparecem
            mesmo com as áreas limpas (teste visível sem
-           restaurar o mapa); só somem se Cauã apagar eles de
-           propósito no editor */
+           restaurar o mapa); só somem se Cauã apagar eles
+           de propósito no editor */
         removed: spawn.type === "fantasma-oeste" || spawn.type.startsWith("vampiro-")
           ? trailObjectExplicitlyRemoved(`mob-${i}`) : home.removed,
         hitR: 44, hitTop: 84, added: false,
@@ -4657,10 +4911,10 @@ export function App() {
     SPAWNS.forEach((spawn, i) => {
       if (isTrailArea(spawn.area)) {
         const home = editedTrailPos(`mob-${i}`, spawn.x, spawn.y);
-        /* Fantasma da Trilha e Vampiros do Oeste: nascem mesmo
-           com as áreas limpas (só o chão), para o teste ficar
-           visível; apagar/mover eles pelo editor continua
-           valendo */
+        /* Fantasma da Trilha e Vampiros do Oeste: nascem
+           mesmo com as áreas limpas (só o chão), para o teste
+           ficar visível; apagar/mover eles pelo editor
+           continua valendo */
         const removed = spawn.type === "fantasma-oeste" || spawn.type.startsWith("vampiro-")
           ? trailObjectExplicitlyRemoved(`mob-${i}`) : home.removed;
         if (removed) return;
@@ -5088,7 +5342,7 @@ export function App() {
           botas: h.equipped?.botas ?? null,
         },
         hp: h.hp,
-        maxHp: h.maxHp,
+        maxHp: effectiveMaxHpOf(h),
         bagSlots: poolSlotCount(poolOfHero(h, progressRef.current)),
         spouseName: h.spouse?.name ?? "",
         write, chatSince: chatSinceRef.current,
@@ -5153,12 +5407,12 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen]);
 
-  /* ---------- casamento (teste): NPC e jogador online ----------
-     Casou, SÓ o gold dos dois vira um saldo único sincronizado
-     (somando ao casar); inventário, bags e equipamentos
-     continuam separados, de cada um, por enquanto. Com NPC o
-     saldo é o do herói (NPC não tem gold guardado). Com
-     jogador online o saldo mora no servidor: cada ganho/gasto
+  /* ---------- casamento (teste): só jogador online ----------
+     NPC não tem opção de casar. Casou com jogador online, SÓ o
+     gold dos dois vira um saldo único sincronizado (somando ao
+     casar); inventário, bags e equipamentos continuam
+     separados, de cada um, por enquanto. O saldo mora no
+     servidor: cada ganho/gasto
      sincroniza com versão e o cônjuge adota; mudança dos dois
      ao mesmo tempo junta pela diferença. Divórcio divide só o
      gold meio a meio; a parte de quem estiver offline fica
@@ -5639,43 +5893,11 @@ export function App() {
     buzz(18);
   };
 
-  const confirmNpcMarriage = () => {
-    const h = heroRef.current;
-    const npc = npcProposal;
-    if (!h || !npc) return;
-    setNpcProposal(null);
-    if (h.spouse) {
-      showToast(`Você já é casado com ${h.spouse.name}. Para casar de novo, primeiro se divorcia em Herói > Status.`);
-      return;
-    }
-    const nextHero: Hero = {
-      ...h,
-      spouse: { kind: "npc", name: npc.name, npcId: npc.id, since: Date.now() },
-    };
-    heroRef.current = nextHero;
-    setHero(nextHero);
-    playSound(880, 0.2); buzz(60);
-    showToast(`Casados! Você e ${npc.name} agora dividem o gold: ${h.gold} de ouro no saldo dos dois. Seu inventário continua seu.`);
-    sayCompanion(`Casou com ${npc.name}, cara! Agora o gold é dos dois, inventário de cada um!`, 4200);
-    persistRef.current();
-  };
-
   const confirmDivorce = async () => {
     const h = heroRef.current;
     if (!h?.spouse || marriageBusy) return;
     const spouse = h.spouse;
     setDivorceConfirm(false);
-    if (spouse.kind === "npc") {
-      /* NPC não tinha gold guardado: o saldo era o seu, então
-         no divórcio o gold e o inventário ficam todos com você */
-      const nextHero: Hero = { ...h, spouse: null };
-      heroRef.current = nextHero;
-      setHero(nextHero);
-      playSound(440, 0.16);
-      showToast(`Divórcio com ${spouse.name} concluído. Seu gold (${h.gold} de ouro) e seu inventário continuam seus.`);
-      persistRef.current();
-      return;
-    }
     const identity = marriageIdentityNow();
     if (!identity || !spouse.marriageId) return;
     setMarriageBusy(true);
@@ -5697,7 +5919,7 @@ export function App() {
     householdRef.current = save.household ?? null;
     mergeSubmittedRef.current = "";
     setIncomingProposal(null); setOutgoingProposal(null); setPendingMerge(null);
-    setNpcProposal(null); setDivorceConfirm(false);
+    setDivorceConfirm(false);
     setPersonMenu(null); setFriends([]);
     setIncomingFriendRequests([]); setOutgoingFriendRequests([]);
     outgoingFriendRef.current = [];
@@ -5757,7 +5979,7 @@ export function App() {
     if (activeSlotRef.current === slotIndex && heroRef.current?.name === save.hero.name) {
       setSelectedSlot(slotIndex);
       setScreen("game");
-      showToast(`Bem-vindo de volta, ${save.hero.name}!`);
+      showWelcomeToast(`Bem-vindo de volta, ${save.hero.name}!`, 1500);
       if (companionActiveRef.current && !companionWaitingRef.current) {
         const compSpawn = nearestFreePoint(posRef.current.x - 72, posRef.current.y + 28, areaRef.current);
         companionRef.current.x = compSpawn.x;
@@ -5769,7 +5991,7 @@ export function App() {
     /* salva o personagem anterior antes de trocar, sem misturar */
     if (screenRef.current === "game") persistRef.current();
     applySaveToGame(save, slotIndex);
-    showToast(`Bem-vindo de volta, ${save.hero.name}!`);
+    showWelcomeToast(`Bem-vindo de volta, ${save.hero.name}!`, 1500);
   };
 
   /* ---------- criar personagem num slot vazio ---------- */
@@ -5784,8 +6006,13 @@ export function App() {
   };
 
   const startGame = () => {
-    const name = fName.trim();
+    const name = fName.normalize("NFC").trim().replace(/\s+/g, " ");
     if (!name) { setNameError("Escreva um nome para o herói."); return; }
+    const problema = problemaNome(name);
+    if (problema) {
+      setNameError(mensagemNome(problema, "heroi"));
+      return;
+    }
     const slotIndex = creatingSlot ?? slotsRef.current.findIndex((s) => !s);
     if (slotIndex < 0 || slotsRef.current[slotIndex]) {
       setNameError("Esse slot já tem um personagem. Volte e escolha um slot vazio.");
@@ -5801,6 +6028,8 @@ export function App() {
       level: 1, xp: 0, hp: v.hp, maxHp: v.hp, mp: v.mp, maxMp: v.mp, gold: 40, potions: 0, manaPotions: 0,
       /* todo jogador começa com 0 de atributo e 0 pontos */
       attributes: emptyAttributes(),
+      combatTraining: emptyCombatTraining(),
+      warriorSkills: emptyWarriorSkills(),
       equipped: defaultEquipped(fVocation), bagEquip: [],
       handEquip: [], backpackEquip: [],
       potionBag: "mao", manaPotionBag: "mao", herbBag: "mao", crystalBag: "mao",
@@ -5838,7 +6067,7 @@ export function App() {
     playSound(760);
     setScreen("game");
     window.setTimeout(() => sayCompanion("A gente nasceu no Vilarejo da Paz, cara! Fala com a Lume pra pegar a primeira quest!", 4600), 600);
-    showToast(`Bem-vindo ao Vale do Amanhecer, ${heroRef.current?.name ?? "herói"}! Você nasceu no Vilarejo da Paz, com 40 de ouro e as bags vazias. Fale com a Lume e pegue a primeira quest: Mate 20 slimes. O portal para a Vila do Amanhecer só libera depois de entregar essa quest.`);
+    showToast(`Bem-vindo ao Vale do Amanhecer, ${heroRef.current?.name ?? "herói"}! Fale com a Lume.`);
   };
 
   /* ---------- apagar um personagem (só com confirmação) ---------- */
@@ -6017,9 +6246,21 @@ export function App() {
   const submitAccount = async () => {
     const origin = accountOrigin;
     const mode = accountMode;
-    const username = accountUser.trim();
-    if (!/^[A-Za-z0-9_.-]{3,20}$/.test(username)) {
-      setAccountError("Usuário precisa ter de 3 a 20 letras, números, ponto, traço ou underline, sem espaço.");
+    const username = accountUser.normalize("NFC").trim();
+    if (mode === "criar") {
+      /* conta nova: só letras, sem vulgar, número ou símbolo */
+      const problema = problemaNome(username, { espaco: false });
+      if (problema) {
+        setAccountError(mensagemNome(problema, "usuario"));
+        return;
+      }
+      if (!/^\p{L}{3,20}$/u.test(username)) {
+        setAccountError("Usuário precisa ter de 3 a 20 letras, sem espaço.");
+        return;
+      }
+    } else if (!/^[\p{L}0-9_.-]{3,20}$/u.test(username)) {
+      /* entrar aceita usuário antigo com número/símbolo */
+      setAccountError("Confere o usuário: de 3 a 20 caracteres, sem espaço.");
       return;
     }
     if (accountPassword.length < 8) {
@@ -6224,13 +6465,17 @@ export function App() {
       }
       if (levelsGained > 0) {
         const points = levelsGained * ATTRIBUTE_POINTS_PER_LEVEL;
+        const skillPoints = h.vocation === "guerreiro" ? levelsGained : 0;
         window.setTimeout(() => showToast(
-          `Subiu para o nível ${level}! Vida e mana restauradas. +${points} ponto(s) de atributo para distribuir em Herói > Atributos.`,
+          `Subiu para o nível ${level}! Vida e mana restauradas. +${points} ponto(s) de atributo em Herói > Atributos${skillPoints > 0 ? ` e +${skillPoints} ponto(s) de habilidade em Herói > Habilidades` : ""}.`,
         ), 60);
       }
       return {
         ...h, level, xp: cur, maxHp, maxMp, gold: h.gold + gold,
-        hp: levelsGained > 0 ? maxHp : h.hp, mp: levelsGained > 0 ? maxMp : Math.min(maxMp, h.mp + 4),
+        /* vida cheia é o máximo efetivo (base novo + árvore),
+           sem gravar o bônus da árvore no maxHp salvo */
+        hp: levelsGained > 0 ? maxHp + warriorTreeBonusesOf(h).maxHp : h.hp,
+        mp: levelsGained > 0 ? maxMp : Math.min(maxMp, h.mp + 4),
       };
     });
   };
@@ -6283,8 +6528,9 @@ export function App() {
       attributes: emptyAttributes(),
       maxHp,
       maxMp,
-      /* HP/MP atuais ajustam ao máximo novo, sem matar o herói */
-      hp: h.hp > 0 ? Math.max(1, Math.min(h.hp, maxHp)) : 0,
+      /* HP/MP atuais ajustam ao máximo novo (base + árvore),
+         sem matar o herói */
+      hp: h.hp > 0 ? Math.max(1, Math.min(h.hp, maxHp + warriorTreeBonusesOf(h).maxHp)) : 0,
       mp: Math.min(h.mp, maxMp),
     };
     setHero(next);
@@ -6294,6 +6540,101 @@ export function App() {
     setConfirmAttributeReset(false);
     setAttributeNotice(
       `Atributos resetados! ${attributePointsTotal(h.level)} ponto(s) para distribuir de novo.`,
+    );
+  };
+
+  /* ---------- árvore de habilidades do Guerreiro ----------
+     Comprar grava só o nível da habilidade no personagem; o
+     bônus aparece na hora porque tudo é derivado dos níveis.
+     Reset gratuito devolve todos os pontos, recalcula HP
+     máximo/atributos na hora e preserva pelo menos 1 HP. */
+  const buyWarriorSkill = (id: WarriorSkillId) => {
+    const h = heroRef.current;
+    if (!h || h.vocation !== "guerreiro") return;
+    const levels = warriorSkillsOf(h);
+    const check = canBuyWarriorSkill(levels, id, h.level);
+    if (!check.ok) {
+      playSound(220, 0.12);
+      setWarriorNotice(check.reason);
+      return;
+    }
+    const def = warriorSkillDef(id);
+    const next: Hero = {
+      ...h,
+      warriorSkills: { ...levels, [id]: (levels[id] ?? 0) + 1 },
+    };
+    setHero(next);
+    heroRef.current = next;
+    persistRef.current();
+    playSound(880, 0.1);
+    setConfirmWarriorReset(false);
+    setWarriorNotice(
+      `${def.name} nível ${next.warriorSkills?.[id]}! ${def.effectText(next.warriorSkills?.[id] ?? 1)}. Restam ${warriorPointsRemaining(next.warriorSkills ?? levels, h.level)} ponto(s).`,
+    );
+  };
+
+  /* Maximizar (tela de detalhe): sobe a habilidade o máximo que
+     der de uma vez — até 5 estrelas, limitado pelos pontos
+     restantes — passando pela MESMA checagem de compra nível a
+     nível (pré-requisito e pontos), e grava uma vez só no save.
+     Sem ponto ou com pré-requisito faltando, não sobe nada. */
+  const maximizeWarriorSkill = (id: WarriorSkillId) => {
+    const h = heroRef.current;
+    if (!h || h.vocation !== "guerreiro") return;
+    let levels = warriorSkillsOf(h);
+    const firstCheck = canBuyWarriorSkill(levels, id, h.level);
+    if (!firstCheck.ok) {
+      playSound(220, 0.12);
+      setWarriorNotice(firstCheck.reason);
+      return;
+    }
+    while (canBuyWarriorSkill(levels, id, h.level).ok) {
+      levels = { ...levels, [id]: (levels[id] ?? 0) + 1 };
+    }
+    const def = warriorSkillDef(id);
+    const next: Hero = { ...h, warriorSkills: levels };
+    setHero(next);
+    heroRef.current = next;
+    persistRef.current();
+    playSound(880, 0.14);
+    setConfirmWarriorReset(false);
+    setWarriorNotice(
+      `${def.name} nível ${levels[id]}! ${def.effectText(levels[id] ?? 1)}. Restam ${warriorPointsRemaining(levels, h.level)} ponto(s).`,
+    );
+  };
+
+  const resetWarriorSkills = () => {
+    const h = heroRef.current;
+    if (!h || h.vocation !== "guerreiro") return;
+    const levels = warriorSkillsOf(h);
+    if (warriorPointsSpent(levels) <= 0) {
+      playSound(220, 0.12);
+      setConfirmWarriorReset(false);
+      setWarriorNotice("Nenhum ponto gasto ainda na árvore.");
+      return;
+    }
+    const next: Hero = {
+      ...h,
+      warriorSkills: emptyWarriorSkills(),
+      /* HP máximo recalcula na hora (sem Vitalidade/Força o
+         teto volta ao base salvo): HP atual apara, mínimo 1 */
+      hp: h.hp > 0 ? Math.max(1, Math.min(h.hp, h.maxHp)) : 0,
+    };
+    /* buffs da árvore acabam junto; a recarga do Último Suspiro
+       fica, para resetar e recomprar não virar cura infinita */
+    combatRef.current.furiaUntil = 0;
+    combatRef.current.furiaPct = 0;
+    combatRef.current.defesaUntil = 0;
+    combatRef.current.defesaPct = 0;
+    combatRef.current.warriorCd = {};
+    syncCombatUi();
+    setHero(next);
+    heroRef.current = next;
+    persistRef.current();
+    playSound(660, 0.14);
+    setConfirmWarriorReset(false);
+    setWarriorNotice(
+      `Árvore resetada de graça! ${warriorPointsTotal(h.level)} ponto(s) para distribuir de novo.`,
     );
   };
 
@@ -6317,8 +6658,15 @@ export function App() {
   const syncCombatUi = () => {
     const c = combatRef.current;
     const prev = combatUiRef.current;
-    if (prev.targetId !== c.targetId || prev.skillReadyAt !== c.skillReadyAt) {
-      combatUiRef.current = { targetId: c.targetId, skillReadyAt: c.skillReadyAt };
+    if (prev.targetId !== c.targetId || prev.skillReadyAt !== c.skillReadyAt
+      || prev.warriorCd !== c.warriorCd || prev.furiaUntil !== c.furiaUntil
+      || prev.defesaUntil !== c.defesaUntil || prev.ultimoReadyAt !== c.ultimoReadyAt) {
+      combatUiRef.current = {
+        targetId: c.targetId, skillReadyAt: c.skillReadyAt, warriorCd: c.warriorCd,
+        furiaUntil: c.furiaUntil, furiaPct: c.furiaPct,
+        defesaUntil: c.defesaUntil, defesaPct: c.defesaPct,
+        ultimoReadyAt: c.ultimoReadyAt,
+      };
       setCombatUi(combatUiRef.current);
     }
   };
@@ -6344,6 +6692,7 @@ export function App() {
     : h.style === "leon" ? "#c98a2d"
     : h.style === "abobora" ? "#e8761a"
     : h.style === "musculoso" ? "#d9a066"
+    : h.style === "cachecol-vermelho" ? "#e8452c"
     : h.style === "gato" ? "#e8761a"
     : h.style === "sombrio" ? "#a855f7"
     : h.style === "criador" ? "#38bdf8"
@@ -6517,19 +6866,22 @@ export function App() {
       const paiQuestNote = loboFloresta && peleDropped
         && (progressRef.current.paiQuest ?? 0) === 1
         ? peltsTotal >= PAI_PELT_GOAL
-          ? ` Peles: ${PAI_PELT_GOAL}/${PAI_PELT_GOAL}! Volta ao Pai na Floresta e entrega a quest!`
-          : ` Peles para a quest do Pai: ${peltsTotal}/${PAI_PELT_GOAL}.`
+          ? ` · peles ${PAI_PELT_GOAL}/${PAI_PELT_GOAL}, entrega ao Pai!`
+          : ` · peles ${peltsTotal}/${PAI_PELT_GOAL}`
         : "";
+      /* texto curto do drop (2026-12-17): só o que caiu, sem
+         "O Slime Verde deixou cair: ... (bag de mão)!" ocupando
+         a tela — repetido igual agrupa com ×N no showToast */
       if (got.length) {
         showToast(
-          `O ${def.name} deixou cair: ${got.map((g) => `${g.name} (${g.place === "mao" ? "bag de mão" : "mochila"})`).join(", ")}!${got.some((g) => g.equip) ? " Toque no equipamento para equipar." : ""}${missed.length ? ` ${missed.join(", ")} ficou para trás: bags cheias.` : ""}${ouroNoLugar > 0 ? ` A Espada de Gelo virou +${ouroNoLugar} de ouro, porque você já tem uma.` : ""}${paiQuestNote}`,
+          `+ ${got.map((g) => g.name).join(" · ")}${got.some((g) => g.equip) ? " · toque p/ equipar" : ""}${missed.length ? ` · ${missed.join(", ")} ficou (bags cheias)` : ""}${ouroNoLugar > 0 ? ` · +${ouroNoLugar} ouro (Espada de Gelo repetida)` : ""}${paiQuestNote}`,
         );
       } else if (missed.length) {
-        showToast(`O ${def.name} deixou cair: ${missed.join(", ")}, mas a bag de mão e a mochila estão cheias e ficou para trás. Libera um slot e volta!${ouroNoLugar > 0 ? ` A Espada de Gelo virou +${ouroNoLugar} de ouro, porque você já tem uma.` : ""}`);
+        showToast(`Bags cheias — ${missed.join(", ")} ficou para trás${ouroNoLugar > 0 ? ` · +${ouroNoLugar} ouro (Espada de Gelo repetida)` : ""}`);
       } else if (ouroNoLugar > 0) {
-        showToast(`O ${def.name} deixou cair a Espada de Gelo (Mítica), mas você já tem uma — virou +${ouroNoLugar} de ouro!`);
+        showToast(`+${ouroNoLugar} ouro — já tinha a Espada de Gelo`);
       } else if (def.boss || def.guardian) {
-        showToast(`Vitória! O ${def.name} caiu! +${rewardXp} de experiência e +${rewardGold} de ouro.`);
+        showToast(`Vitória! +${rewardXp} XP · +${rewardGold} ouro`);
       }
     }
     gainRewards(rewardXp, rewardGold + ouroNoLugar);
@@ -6711,18 +7063,33 @@ export function App() {
 
   /* golpe do herói (automático ou habilidade): mesmo dano de antes,
      com a animação/efeito do traje no próprio mapa */
-  const heroHitMonster = (m: MonsterEnt, skill: boolean) => {
+  const heroHitMonster = (
+    m: MonsterEnt, skill: boolean,
+    opts?: { multiplier?: number; train?: boolean },
+  ) => {
     const h = heroRef.current;
     if (!h || !m.alive) return;
-    const v = VOCATIONS[h.vocation];
     const crit = Math.random() < 0.12;
-    let dmg = Math.round(
-      (v.atk + (h.level - 1) * 2 + equipBonuses(h).atk + attributeAttackBonus(h) + irand(0, 5))
-      * (skill ? 1.85 : 1) * (crit ? 1.6 : 1),
-    );
-    dmg = Math.max(3, dmg);
+    /* treinamento de combate: o grau de antes do golpe entra no
+       dano de verdade (+1% por grau, até +10%), separado entre
+       golpe básico e habilidade */
+    const trainingBefore = combatTrainingOf(h);
+    const trainingXpBefore = skill ? trainingBefore.skillXp : trainingBefore.basicXp;
     const c = combatRef.current;
     const now = performance.now();
+    /* Fúria ativa (árvore do Guerreiro) aumenta TODO dano do
+       herói enquanto dura; attackTotalOf já inclui a Força
+       Física. multiplier troca o 1,85 da habilidade da vocação
+       pelo % da ativa da árvore (Golpe/Corte/Mortal). Em party
+       o dano calculado aqui vai para o servidor (kind), igual
+       ao golpe comum. */
+    const furiaMult = now < c.furiaUntil ? 1 + c.furiaPct / 100 : 1;
+    let dmg = Math.round(
+      (attackTotalOf(h) + irand(0, 5))
+      * (opts?.multiplier ?? (skill ? 1.85 : 1)) * (crit ? 1.6 : 1)
+      * trainingMultiplierOf(trainingXpBefore) * furiaMult,
+    );
+    dmg = Math.max(3, dmg);
     c.attackCount += 1;
     c.heroAttackStartedAt = now;
     c.heroAttackUntil = now + (skill ? 680 : 460);
@@ -6744,9 +7111,33 @@ export function App() {
     playSound(skill ? 880 : 620, 0.09);
     buzz(crit ? 60 : 25);
     damageMonster(m, dmg, "#ffffff", crit, skill ? "skill" : "attack");
+    /* golpe que acertou treina: básico +1 XP, habilidade +2 XP,
+       no campo separado de cada um (teto no domínio máximo).
+       Depois do damageMonster para não atropelar drop/recompensa
+       de uma eventual morte do mob neste mesmo golpe. */
+    const trainingGain = opts?.train === false ? 0 : skill ? 2 : 1;
+    const trainingXpAfter = Math.min(TRAINING_MAX_XP, trainingXpBefore + trainingGain);
+    if (trainingXpAfter > trainingXpBefore) {
+      updateHero((cur) => {
+        const curTraining = combatTrainingOf(cur);
+        return {
+          ...cur,
+          combatTraining: skill
+            ? { ...curTraining, skillXp: Math.min(TRAINING_MAX_XP, curTraining.skillXp + trainingGain) }
+            : { ...curTraining, basicXp: Math.min(TRAINING_MAX_XP, curTraining.basicXp + trainingGain) },
+        };
+      });
+      const gradeAfter = trainingGradeOf(trainingXpAfter);
+      if (gradeAfter > trainingGradeOf(trainingXpBefore)) {
+        showToast(skill
+          ? `Treinamento de habilidade grau ${gradeAfter}/10 · +${gradeAfter}% de dano`
+          : `Treinamento básico grau ${gradeAfter}/10 · +${gradeAfter}% de dano`);
+        playSound(920, 0.14);
+      }
+    }
     if (skill && h.vocation === "sacerdote") {
-      const heal = Math.round(h.maxHp * 0.18);
-      updateHero((cur) => ({ ...cur, hp: Math.min(cur.maxHp, cur.hp + heal) }));
+      const heal = Math.round(effectiveMaxHpOf(h) * 0.18);
+      updateHero((cur) => ({ ...cur, hp: Math.min(effectiveMaxHpOf(cur), cur.hp + heal) }));
       addMapFloater(pos.x, pos.y - 92, `+${heal}`, "#7dff8a");
     }
   };
@@ -6775,7 +7166,7 @@ export function App() {
      antes de entregar a quest dos slimes — acorda no Vilarejo
      da Paz, onde nasceu. Nunca teleporta para a praça no início. */
   const reviveHero = () => {
-    updateHero((cur) => ({ ...cur, hp: cur.maxHp, mp: cur.maxMp, mounted: false }));
+    updateHero((cur) => ({ ...cur, hp: effectiveMaxHpOf(cur), mp: cur.maxMp, mounted: false }));
     mountTransitionRef.current = null;
     autoRef.current = null;
     pendingCheckpointRef.current = false;
@@ -6853,8 +7244,47 @@ export function App() {
       }
       return;
     }
-    const hp = h.hp - dmg;
-    addMapFloater(posRef.current.x, posRef.current.y - 92, `-${dmg}${crit ? " CRÍTICO!" : ""}`, crit ? "#ffd23e" : "#ff6b5c");
+    /* Árvore do Guerreiro no dano recebido: Bloqueio (chance de
+       metade), Resistência e Defesa Implacável ativa reduzem em
+       %, empilhando com teto de 75% — nunca invulnerável.
+       EXCEÇÃO DO GUARDIÃO: contra ele nenhuma das três reduz
+       (nem o Último Suspiro salva): os 1000 dele continuam
+       letais e os dois avisos da escada continuam verdadeiros.
+       O Cauã jr, quando segura o golpe, leva o dano cheio de
+       antes (a árvore é do herói, não dele). */
+    const isGuardiao = m.type === "guardiao" || !!def.guardian;
+    const tree = warriorTreeBonusesOf(h);
+    const nowHit = performance.now();
+    const blocked = !isGuardiao && tree.blockChancePct > 0
+      && Math.random() * 100 < tree.blockChancePct;
+    const heroDmg = isGuardiao ? dmg : applyWarriorDamageReduction(dmg, {
+      resistPct: tree.resistPct,
+      implacavelPct: nowHit < combatRef.current.defesaUntil
+        ? combatRef.current.defesaPct : 0,
+      blocked,
+    }).dmg;
+    let hp = h.hp - heroDmg;
+    addMapFloater(posRef.current.x, posRef.current.y - 92,
+      `-${heroDmg}${blocked ? " BLOQUEADO!" : ""}${crit ? " CRÍTICO!" : ""}`,
+      blocked ? "#7ac2ff" : crit ? "#ffd23e" : "#ff6b5c");
+    /* Último Suspiro: caiu abaixo de 20% do HP máximo efetivo
+       (mas não morreu) e a recarga de 90s já passou: cura o %
+       comprado sobre o HP máximo efetivo, uma vez por recarga.
+       Golpe que mata de uma vez não dispara — e contra o
+       Guardião ele nunca dispara. */
+    const effMaxHp = effectiveMaxHpOf(h);
+    if (!isGuardiao && hp > 0 && tree.ultimoPct > 0
+      && hp < effMaxHp * 0.2 && nowHit >= combatRef.current.ultimoReadyAt) {
+      const heal = Math.round(effMaxHp * tree.ultimoPct / 100);
+      hp = Math.min(effMaxHp, hp + heal);
+      combatRef.current.ultimoReadyAt = nowHit + 90_000;
+      syncCombatUi();
+      addMapFloater(posRef.current.x, posRef.current.y - 124,
+        `ÚLTIMO SUSPIRO +${heal}`, "#7dff8a");
+      addMapBurst(posRef.current.x, posRef.current.y - 40, "#7dff8a", true);
+      playSound(760, 0.16);
+      showToast(`Último Suspiro! +${heal} de vida. Recarga de 90s.`);
+    }
     /* mordida do lobo: clarão maior no herói, junto do número */
     addMapBurst(posRef.current.x, posRef.current.y - 40, "#ff6b5c", isFlorestaWolf(m));
     if (hp <= 0 && usesPrincipalAnim(h.style)) {
@@ -6968,11 +7398,131 @@ export function App() {
   const useSkillRef = useRef(useSkill);
   useSkillRef.current = useSkill;
 
+  /* ativa da árvore do Guerreiro (barra de habilidades): custo
+     de mana e recarga próprios de cada uma, efeito real no
+     combate. Fúria/Defesa Implacável são buffs e não precisam
+     de alvo; Golpe/Mortal batem no alvo atual; Corte Giratório
+     atinge até 4 alvos, um em cada célula vizinha cardinal. */
+  const useWarriorSkill = (id: WarriorSkillId) => {
+    const h = heroRef.current;
+    if (!h || pausedRef.current || h.vocation !== "guerreiro" || h.hp <= 0) return;
+    const def = warriorSkillDef(id);
+    const levels = warriorSkillsOf(h);
+    const lvl = levels[id] ?? 0;
+    if (lvl <= 0) return;
+    if (h.mounted) {
+      showToast("Desmonta da Raposa de Fogo para lutar, cara.");
+      return;
+    }
+    const c = combatRef.current;
+    const now = performance.now();
+    if (now < (c.warriorCd[id] ?? 0)) {
+      showToast(`${def.name} recarregando...`);
+      return;
+    }
+    if (h.mp < def.mana) {
+      showToast(`Mana insuficiente para ${def.name} (custa ${def.mana} MP).`);
+      playSound(220, 0.12);
+      return;
+    }
+    const value = warriorSkillValue(levels, id);
+    /* alvos das ativas de dano, resolvidos antes de gastar mana */
+    let primary: MonsterEnt | null = null;
+    let corteTargets: MonsterEnt[] = [];
+    if (id === "golpe-poderoso" || id === "ataque-mortal") {
+      primary = nearestCombatTarget();
+      if (!primary) { showToast(`Chegue perto de um monstro para usar ${def.name}.`); return; }
+    } else if (id === "corte-giratorio") {
+      /* quatro células vizinhas, máximo 4 alvos, um por lado:
+         por bloco são os blocos cardinais; andando livre, o mob
+         mais perto de cada lado dentro do alcance */
+      if (settingsRef.current.gridMovement) {
+        const seen = new Set<string>();
+        for (const a of adjacentCombatTargets()) {
+          if (seen.has(a.dir)) continue;
+          seen.add(a.dir);
+          corteTargets.push(a.mob);
+        }
+      } else {
+        const pos = posRef.current;
+        const bySide = new Map<string, { mob: MonsterEnt; d: number }>();
+        for (const m of monstersRef.current) {
+          if (m.area !== areaRef.current || !m.alive) continue;
+          const dx = m.x - pos.x;
+          const dy = m.y - pos.y;
+          const d = Math.hypot(dx, dy);
+          if (d > heroRangeFor(m)) continue;
+          const side = Math.abs(dx) >= Math.abs(dy)
+            ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "down" : "up");
+          const cur = bySide.get(side);
+          if (!cur || d < cur.d) bySide.set(side, { mob: m, d });
+        }
+        corteTargets = [...bySide.values()].map((e) => e.mob);
+      }
+      corteTargets = corteTargets.slice(0, 4);
+      primary = corteTargets.find((m) => m.id === c.targetId)
+        ?? nearestCombatTarget() ?? corteTargets[0] ?? null;
+      if (!primary || corteTargets.length === 0) {
+        showToast("Nenhum inimigo nos quatro lados para o Corte Giratório.");
+        return;
+      }
+      if (!corteTargets.includes(primary)) corteTargets = [primary, ...corteTargets].slice(0, 4);
+    }
+    updateHero((cur) => ({ ...cur, mp: cur.mp - def.mana }));
+    c.warriorCd = { ...c.warriorCd, [id]: now + def.cooldownSec * 1000 };
+    if (id === "furia") {
+      c.furiaUntil = now + (def.durationSec ?? 8) * 1000;
+      c.furiaPct = value;
+      c.heroAttackStartedAt = now;
+      c.heroAttackUntil = now + 460;
+      c.heroSkillFx = true;
+      addMapFloater(posRef.current.x, posRef.current.y - 92, `FÚRIA +${value}%`, "#ff8a70");
+      addMapBurst(posRef.current.x, posRef.current.y - 40, "#e8452c", true);
+      playSound(720, 0.14);
+      buzz(40);
+    } else if (id === "defesa-implacavel") {
+      c.defesaUntil = now + (def.durationSec ?? 5) * 1000;
+      c.defesaPct = value;
+      addMapFloater(posRef.current.x, posRef.current.y - 92, `DEFESA -${value}%`, "#7ac2ff");
+      addMapBurst(posRef.current.x, posRef.current.y - 40, "#3d8bff", true);
+      playSound(520, 0.14);
+      buzz(40);
+    } else if (primary) {
+      c.heroNextAt = now + HERO_ATTACK_MS;
+      c.targetId = primary.id;
+      if (id === "corte-giratorio") {
+        /* principal leva o % cheio; os outros lados, metade */
+        heroHitMonster(primary, true, { multiplier: value / 100 });
+        for (const m of corteTargets) {
+          if (m.id !== primary.id && m.alive) {
+            heroHitMonster(m, true, { multiplier: value / 200, train: false });
+          }
+        }
+      } else if (id === "ataque-mortal") {
+        const execute = primary.hp < primary.maxHp * 0.3 ? 1.5 : 1;
+        heroHitMonster(primary, true, { multiplier: (value / 100) * execute });
+      } else {
+        heroHitMonster(primary, true, { multiplier: value / 100 });
+      }
+    }
+    syncCombatUi();
+  };
+
   /* passo do combate, chamado pelo loop do mapa a cada quadro */
   const combatStep = (now: number) => {
     const h = heroRef.current;
     const c = combatRef.current;
     if (!h || h.hp <= 0) return; // caído (morte do principal): sem atacar nem apanhar
+    /* Regeneração (árvore do Guerreiro): +HP a cada 5s até o
+       máximo efetivo, mesmo sem mob por perto */
+    const regen = warriorTreeBonusesOf(h).regenPer5s;
+    if (regen > 0 && now >= c.regenNextAt) {
+      c.regenNextAt = now + 5000;
+      const effMax = effectiveMaxHpOf(h);
+      if (h.hp < effMax) {
+        updateHero((cur) => ({ ...cur, hp: Math.min(effectiveMaxHpOf(cur), cur.hp + regen) }));
+      }
+    }
     const pos = posRef.current;
     let target = nearestCombatTarget();
     if ((target?.id ?? null) !== c.targetId) {
@@ -7565,7 +8115,7 @@ export function App() {
             return;
           }
           setProgress((q) => ({ ...q, quest: 8, crystals: Math.max(0, q.crystals - 3) }));
-          setHero((cur) => (cur ? { ...cur, gold: cur.gold + 150, potions: cur.potions + 3, potionBag: place, hp: cur.maxHp, mp: cur.maxMp } : cur));
+          setHero((cur) => (cur ? { ...cur, gold: cur.gold + 150, potions: cur.potions + 3, potionBag: place, hp: effectiveMaxHpOf(cur), mp: cur.maxMp } : cur));
           showToast(`Você entregou os 3 cristais — eles saíram da ${stackBagOf(h, "cristal") === "mao" ? "bag de mão" : "mochila"}. Missão final cumprida! +150 de ouro e +3 poções na ${place === "mao" ? "bag de mão" : "mochila"}.`);
           sayCompanion("A gente salvou o Vale, cara!");
         }, "Entregar os cristais e concluir a missão");
@@ -7635,8 +8185,8 @@ export function App() {
     });
     const carried = (kind === "erva" ? progressRef.current.herbs : progressRef.current.crystals) + 1;
     showToast(kind === "erva"
-      ? `Você coletou uma erva dourada! Foi para a ${place === "mao" ? "bag de mão" : "mochila"} (agora você carrega ${carried} lá).`
-      : `Você coletou um cristal roxo! Foi para a ${place === "mao" ? "bag de mão" : "mochila"} (agora você carrega ${carried} lá).`);
+      ? `+ Erva dourada (${carried})`
+      : `+ Cristal roxo (${carried})`);
   };
 
   /* pedir para o Cauã jr esperar aqui ou voltar a seguir */
@@ -8027,9 +8577,9 @@ export function App() {
   const rest = () => {
     const h = heroRef.current; if (!h) return;
     const compHurt = companionActiveRef.current && companionHpRef.current < companionMaxHp(h.level);
-    if (h.hp >= h.maxHp && h.mp >= h.maxMp && !compHurt) { showToast("Vocês já estão totalmente descansados."); return; }
+    if (h.hp >= effectiveMaxHpOf(h) && h.mp >= h.maxMp && !compHurt) { showToast("Vocês já estão totalmente descansados."); return; }
     if (h.gold < 10) { showToast("Ouro insuficiente para descansar (10 de ouro)."); return; }
-    setHero({ ...h, gold: h.gold - 10, hp: h.maxHp, mp: h.maxMp });
+    setHero({ ...h, gold: h.gold - 10, hp: effectiveMaxHpOf(h), mp: h.maxMp });
     if (companionActiveRef.current) setCompanionHp(companionMaxHp(h.level));
     showToast(companionActiveRef.current
       ? "Você e o Cauã jr descansaram e recuperaram vida e mana por completo."
@@ -8070,17 +8620,10 @@ export function App() {
     const h = heroRef.current; if (!h) return;
     setSelection(null);
     if (h.potions <= 0) { showToast("Sem poções na bag de mão nem na mochila."); return; }
-    if (h.hp >= h.maxHp) { showToast("Sua vida já está cheia."); return; }
-    const heal = Math.round(h.maxHp * 0.45);
+    if (h.hp >= effectiveMaxHpOf(h)) { showToast("Sua vida já está cheia."); return; }
+    const heal = Math.round(effectiveMaxHpOf(h) * 0.45);
     const where = stackBagOf(h, "pocao") === "mao" ? "bag de mão" : "mochila";
-    setHero({ ...h, potions: h.potions - 1, hp: Math.min(h.maxHp, h.hp + heal) });
-    heroRef.current = { ...h, potions: h.potions - 1, hp: Math.min(h.maxHp, h.hp + heal) };
-    const pbPotion = partyBattleRef.current;
-    const monPotion = pbPotion
-      ? monstersRef.current.find((x) => x.id === pbPotion.monsterId) : undefined;
-    if (pbPotion?.status === "active" && monPotion) {
-      void sendPartyHit(monPotion, "potion", 0, heal);
-    }
+    setHero({ ...h, potions: h.potions - 1, hp: Math.min(effectiveMaxHpOf(h), h.hp + heal) });
     showToast(h.potions - 1 > 0
       ? `Poção usada: +${heal} de vida. Restam ${h.potions - 1} na ${where}.`
       : `Poção usada: +${heal} de vida. Era a última — saiu da ${where}.`);
@@ -9833,10 +10376,10 @@ export function App() {
             }));
             playSound(980, 0.09); buzz(22);
             if (blueNext >= MOCA_FLOWER_GOAL && yellowNext >= MOCA_FLOWER_GOAL) {
-              showToast(`Você catou a última flor! Azuis ${blueNext}/${MOCA_FLOWER_GOAL} e amarelas ${yellowNext}/${MOCA_FLOWER_GOAL} — volte à Lume no Vilarejo da Paz para entregar!`);
+              showToast(`Flores completas! Entrega pra Lume no Vilarejo da Paz`);
               sayCompanion("Juntamos todas as flores, cara! Bora entregar pra Lume!");
             } else {
-              showToast(`Você catou uma flor ${flower.color}! Azuis ${blueNext}/${MOCA_FLOWER_GOAL}, amarelas ${yellowNext}/${MOCA_FLOWER_GOAL}.`);
+              showToast(`+ Flor ${flower.color} · azuis ${blueNext}/${MOCA_FLOWER_GOAL} · amarelas ${yellowNext}/${MOCA_FLOWER_GOAL}`);
             }
             break;
           }
@@ -10765,12 +11308,6 @@ export function App() {
                   ent ? walkPhaseFromDistance(ent.walkDist) : undefined);
               }
               label(ctx, npc.name, nx, ny - 68);
-              /* NPC casado com o herói: cônjuge acima do nome dele */
-              const heroSpouseNpc = heroRef.current?.spouse;
-              const npcIsSpouse = heroSpouseNpc?.kind === "npc" && heroSpouseNpc.npcId === npc.id;
-              if (npcIsSpouse && heroRef.current) {
-                spouseLabel(ctx, heroRef.current.name, nx, ny - 68);
-              }
               /* sinal de quest pulando na cabeça do NPC (pedido
                  de Cauã, fluxo do vídeo): ? dourado = tem quest
                  pra PEGAR; ! dourado = quest concluída pronta
@@ -10810,9 +11347,7 @@ export function App() {
                 npc.id === "anciao" && ([2, 4, 7].includes(q) || (q === 6 && progressRef.current.bossDefeated)) ? "!" : "";
               if (marker) {
                 const jump = Math.abs(Math.sin(t * 5.2 + npc.x * 0.01)) * 9;
-                /* com a linha de cônjuge acima do nome, o ?/!
-                   sobe junto para não ficar por cima dela */
-                const my = ny - (npcIsSpouse ? 108 : 86) - jump;
+                const my = ny - 86 - jump;
                 ctx.save();
                 ctx.font = "900 34px 'Trebuchet MS', Verdana, sans-serif";
                 ctx.textAlign = "center";
@@ -11272,7 +11807,8 @@ export function App() {
       return;
     }
     /* tocar em alguém (jogador online ou NPC) abre o menu da
-       pessoa — Adicionar amigo, Ver perfil e Casar — em vez de
+       pessoa — Adicionar amigo e Ver perfil, e Casar só se for
+       jogador online — em vez de
        andar até lá. A caixa é justa no corpo do boneco (nome
        fica acima, fora dela) para o clique de andar perto de
        gente continuar andando; quem estiver mais perto do
@@ -11482,6 +12018,9 @@ export function App() {
               autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false}
               placeholder="ex.: caua"
               className="mt-1 w-full rounded-2xl border-[3px] border-[#c9a86a] bg-[#fff8e2] px-4 py-3 font-bold text-[#3a2410] outline-none focus:border-[#c98a2d]" />
+            {accountMode === "criar" && (
+              <p className="mt-1 text-xs font-semibold text-[#7a5a30]">Login novo é só letras, cara — sem nome vulgar, sem número e sem caractere especial.</p>
+            )}
             <label className="mt-3 block font-black" htmlFor="account-password">Senha</label>
             <input id="account-password" maxLength={128} type="password" value={accountPassword}
               onChange={(e) => setAccountPassword(e.target.value)}
@@ -11682,7 +12221,7 @@ export function App() {
           </div>
         </div>
         {toast && (
-          <p role="status" className="toast-pop absolute inset-x-3 top-3 z-30 mx-auto w-fit max-w-full rounded-2xl border-[3px] border-[#c98a2d] bg-[#2b1c10]/95 px-4 py-2.5 text-center text-sm font-bold text-[#ffe9b8] shadow-2xl">
+          <p role="status" className="toast-pop pointer-events-none absolute left-2 top-3 z-30 w-fit max-w-[72%] rounded-lg border border-[#c98a2d]/45 bg-[#1d1408]/78 px-2.5 py-1 text-left text-[12px] font-semibold leading-snug text-[#ffe9b8] shadow-md backdrop-blur-[2px]">
             {toast}
           </p>
         )}
@@ -11943,7 +12482,7 @@ export function App() {
           )}
 
           {toast && (
-            <p role="status" className="toast-pop mx-auto mb-2 w-fit max-w-full shrink-0 rounded-2xl border-[3px] border-[#c98a2d] bg-[#2b1c10]/95 px-4 py-2.5 text-center text-sm font-bold text-[#ffe9b8] shadow-2xl">
+            <p role="status" className="toast-pop pointer-events-none mb-2 ml-2 w-fit max-w-[72%] shrink-0 self-start rounded-lg border border-[#c98a2d]/45 bg-[#1d1408]/78 px-2.5 py-1 text-left text-[12px] font-semibold leading-snug text-[#ffe9b8] shadow-md backdrop-blur-[2px]">
               {toast}
             </p>
           )}
@@ -12091,7 +12630,7 @@ export function App() {
                 <HeroPreviewBox width={170} height={158} size={380}><HeroSprite app={preview} size={380} dir="down" equipped={defaultEquipped(fVocation)} cycleDirections /></HeroPreviewBox>
               </div>
               <p className="rounded-full bg-black/55 px-4 py-1 text-sm font-black text-[#ffe9b8]">
-                {fName.trim() || "Seu herói"} · {VOCATIONS[fVocation].label}
+                {fName.trim() && !problemaNome(fName.trim()) ? fName.normalize("NFC").trim().replace(/\s+/g, " ") : "Seu herói"} · {VOCATIONS[fVocation].label}
               </p>
             </div>
             <div className="bg-[#f3dfae] px-4 py-5 text-[#3a2410] sm:px-6">
@@ -12102,7 +12641,9 @@ export function App() {
                 className="mt-1 w-full rounded-xl border-[3px] border-[#8a5a2b] bg-[#fff8e2] px-4 py-3 text-lg font-bold text-[#3a2410] outline-none focus:border-[#c98a2d]"
                 placeholder="Escreva um nome"
               />
-              {nameError && <p role="alert" className="mt-1 text-sm font-bold text-[#b52a22]">{nameError}</p>}
+              {nameError
+                ? <p role="alert" className="mt-1 text-sm font-bold text-[#b52a22]">{nameError}</p>
+                : <p className="mt-1 text-xs font-semibold text-[#7a5a30]">Só letras, cara — sem nome vulgar, sem número e sem caractere especial.</p>}
 
               <p className="mt-5 text-sm font-black uppercase tracking-wide text-[#7a4a00]">Personagem</p>
               <p className="mt-2 text-sm font-semibold leading-snug text-[#7a5a30]">
@@ -12159,7 +12700,6 @@ export function App() {
   const skillTarget = combatUi.targetId !== null;
   const skillCdLeft = Math.max(0, combatUi.skillReadyAt - combatNow);
   const skillReady = skillTarget && skillCdLeft <= 0 && hero.mp >= v.skillCost && !hero.mounted;
-  const bonuses = equipBonuses(hero);
   const weaponDef = equipById(hero.equipped?.arma);
   const weaponKind = weaponDef?.icon ?? "espada";
   /* só uma setinha do joystick acende: cima, baixo, esquerda ou direita */
@@ -12448,16 +12988,40 @@ export function App() {
   const attrs = heroAttributesOf(hero);
   const attrPointsRemaining = attributePointsRemaining(hero);
   const attrPointsSpent = attributePointsSpent(attrs);
-  const defenseTotal = bonuses.def + attrs.def * ATTRIBUTE_BONUS.def;
-  const attackTotal = v.atk + (hero.level - 1) * 2 + bonuses.atk + attrs.atk * ATTRIBUTE_BONUS.atk;
-  const skillMin = Math.round(attackTotal * 1.85);
-  const skillMax = Math.round((attackTotal + 5) * 1.85);
+  const defenseTotal = defenseTotalOf(hero);
+  const attackTotal = attackTotalOf(hero);
+  /* HP máximo de verdade na tela (base + árvore do Guerreiro) */
+  const effMaxHp = effectiveMaxHpOf(hero);
+  const warriorLevels = warriorSkillsOf(hero);
+  const warriorPtsLeft = warriorPointsRemaining(warriorLevels, hero.level);
+  const warriorTreeScreen = sidePanel === "personagem" && heroPage === "habilidades"
+    && hero.vocation === "guerreiro" && warriorViewTab === "arvore";
+  /* treinamento de combate nos valores mostrados: a faixa do
+     básico leva o multiplicador do treino básico e a da
+     habilidade o do treino de habilidade, igual ao dano real */
+  const combatTraining = combatTrainingOf(hero);
+  const basicTrainingGrade = trainingGradeOf(combatTraining.basicXp);
+  const skillTrainingGrade = trainingGradeOf(combatTraining.skillXp);
+  const basicMin = Math.max(3, Math.round(attackTotal * trainingMultiplierOf(combatTraining.basicXp)));
+  const basicMax = Math.max(3, Math.round((attackTotal + 5) * trainingMultiplierOf(combatTraining.basicXp)));
+  const skillMin = Math.max(3, Math.round(attackTotal * 1.85 * trainingMultiplierOf(combatTraining.skillXp)));
+  const skillMax = Math.max(3, Math.round((attackTotal + 5) * 1.85 * trainingMultiplierOf(combatTraining.skillXp)));
+  const trainingRows = [
+    {
+      label: "Golpe básico", xp: combatTraining.basicXp, grade: basicTrainingGrade,
+      gain: "+1 XP de treino por golpe que acerta", barClass: "from-[#e8452c] to-[#ff8a70]",
+    },
+    {
+      label: `Habilidade · ${v.skill}`, xp: combatTraining.skillXp, grade: skillTrainingGrade,
+      gain: "+2 XP de treino por habilidade que acerta", barClass: "from-[#9b5de5] to-[#c77dff]",
+    },
+  ];
   /* linhas da tela de Atributos, igual ao print: HP, Mana, Ataque
      e Defesa com o nível de cada um e o bônus que ele dá */
   const attributeRows: { key: AttributeKey; label: string; level: number; sub: string }[] = [
     {
       key: "hp", label: "HP", level: attrs.hp,
-      sub: `+${attrs.hp * ATTRIBUTE_BONUS.hp} de HP máximo · cada ponto +${ATTRIBUTE_BONUS.hp} · agora ${hero.hp}/${hero.maxHp}`,
+      sub: `+${attrs.hp * ATTRIBUTE_BONUS.hp} de HP máximo · cada ponto +${ATTRIBUTE_BONUS.hp} · agora ${hero.hp}/${effMaxHp}`,
     },
     {
       key: "mana", label: "Mana", level: attrs.mana,
@@ -12525,13 +13089,13 @@ export function App() {
             da plaquinha "Lv." */}
         <div className="vale-top-hud pointer-events-none absolute left-1 top-1 z-20 w-[min(11rem,45vw)] pt-safe sm:w-[12rem]"
           role="img"
-          aria-label={`Vida ${hero.hp} de ${hero.maxHp}, mana ${hero.mp} de ${hero.maxMp}, experiência ${hero.xp} de ${xpNext(hero.level)}, nível ${hero.level}`}>
+          aria-label={`Vida ${hero.hp} de ${effMaxHp}, mana ${hero.mp} de ${hero.maxMp}, experiência ${hero.xp} de ${xpNext(hero.level)}, nível ${hero.level}`}>
           <div className="relative">
             <img src={hudInteiroUrl} alt="" draggable={false}
               className="block w-full select-none" />
             {([
               {
-                cur: hero.hp, max: hero.maxHp,
+                cur: hero.hp, max: effMaxHp,
                 box: { left: "38.3%", top: "17.9%", width: "59.8%", height: "12.7%" },
                 fill: "linear-gradient(to bottom, #ff8a66 0%, #f0232e 42%, #c40f22 72%, #8f0a1c 100%)",
               },
@@ -12577,10 +13141,26 @@ export function App() {
           )}
         </div>
 
-        {/* aviso */}
+        {/* "Bem-vindo de volta": faixa fina e leve centralizada,
+            só a largura do texto, como estava antes — Cauã
+            pediu para manter este aviso assim (2026-12-17);
+            só as outras notificações foram para a lateral */}
+        {welcomeToast && (
+          <div role="status" className="pointer-events-none absolute inset-x-0 top-32 z-[26] flex justify-center px-4">
+            <p className="welcome-pop w-fit max-w-full rounded-xl border border-[#c98a2d]/70 bg-[#2b1c10]/78 px-3 py-1 text-center text-[13px] font-semibold leading-snug text-[#ffe9b8] shadow-md backdrop-blur-[2px]">{welcomeToast}</p>
+          </div>
+        )}
+
+        {/* aviso: faixinha fina e pequena encostada na lateral
+            esquerda, logo abaixo das barrinhas — longe do
+            personagem no centro e do minimapa, sem tapar o
+            mapa (pedido de Cauã em 2026-12-17). Um por vez,
+            fila curta e repetido agrupado no showToast. Com
+            party aberta, desce para não tapar o painel do
+            grupo, que mora no mesmo canto. */}
         {toast && (
-          <div role="status" className="pointer-events-none absolute left-1/2 top-32 z-[25] w-[92%] max-w-md -translate-x-1/2">
-            <p className="toast-pop rounded-2xl border-[3px] border-[#c98a2d] bg-[#2b1c10]/95 px-4 py-3 text-center text-sm font-bold text-[#ffe9b8] shadow-2xl">{toast}</p>
+          <div role="status" className={`pointer-events-none absolute left-2 z-[25] max-w-[62%] sm:max-w-[46%] ${ONLINE_ENABLED && party && party.members.length >= 3 ? "top-[22rem]" : ONLINE_ENABLED && party && party.members.length >= 2 ? "top-[18.5rem]" : "top-[8.4rem]"}`}>
+            <p className="toast-pop w-fit rounded-lg border border-[#c98a2d]/45 bg-[#1d1408]/72 px-2.5 py-1 text-left text-[12px] font-semibold leading-snug text-[#ffe9b8] shadow-md backdrop-blur-[2px]">{toast}</p>
           </div>
         )}
 
@@ -13000,6 +13580,57 @@ export function App() {
           Online: {onlineCount}
         </p>
 
+        {/* barra de habilidades ativas da árvore do Guerreiro:
+            só as desbloqueadas, com mana, recarga e buff ativo;
+            Último Suspiro aparece como aviso enquanto recarrega */}
+        {hero.vocation === "guerreiro" && WARRIOR_ACTIVE_IDS.some((id) => (warriorLevels[id] ?? 0) > 0) && (
+          <div className="absolute bottom-[5.6rem] right-3 z-20 flex flex-col items-end gap-1.5"
+            role="group" aria-label="Barra de habilidades ativas do Guerreiro">
+            {WARRIOR_ACTIVE_IDS.filter((id) => (warriorLevels[id] ?? 0) > 0).map((id) => {
+              const def = warriorSkillDef(id);
+              const branch = WARRIOR_BRANCHES.find((b) => b.id === def.branch) ?? WARRIOR_BRANCHES[0]!;
+              const cdLeft = Math.max(0, (combatUi.warriorCd[id] ?? 0) - combatNow);
+              const buffLeft = id === "furia"
+                ? Math.max(0, combatUi.furiaUntil - combatNow)
+                : id === "defesa-implacavel"
+                  ? Math.max(0, combatUi.defesaUntil - combatNow) : 0;
+              const noMana = hero.mp < def.mana;
+              const ready = cdLeft <= 0 && !noMana && !hero.mounted;
+              return (
+                <button key={id} type="button"
+                  onClick={() => useWarriorSkill(id)}
+                  aria-label={`Usar ${def.name} nível ${warriorLevels[id]}, custa ${def.mana} de mana, recarga ${def.cooldownSec} segundos${cdLeft > 0 ? `, recarregando por ${(cdLeft / 1000).toFixed(1)} segundos` : ""}${buffLeft > 0 ? `, ativa por mais ${(buffLeft / 1000).toFixed(1)} segundos` : ""}${noMana && cdLeft <= 0 ? ", mana insuficiente" : ""}`}
+                  className="relative flex h-12 w-12 flex-col items-center justify-center rounded-md border-[3px] shadow-[0_4px_10px_rgba(0,0,0,0.55)] active:scale-95"
+                  style={{
+                    borderColor: buffLeft > 0 ? "#ffd23e" : "#000",
+                    background: `linear-gradient(180deg, ${branch.color}, ${branch.dark})`,
+                    opacity: ready || buffLeft > 0 ? 1 : 0.62,
+                    boxShadow: buffLeft > 0
+                      ? "0 0 12px rgba(255,210,62,0.9), inset 0 2px 0 rgba(255,255,255,0.35)"
+                      : "inset 0 2px 0 rgba(255,255,255,0.3), inset 0 -4px 0 rgba(0,0,0,0.5)",
+                  }}>
+                  <WarriorSkillIcon id={id} size={26} />
+                  <span className="text-[9px] font-black leading-none text-white drop-shadow-[0_1px_0_rgba(0,0,0,0.8)]">
+                    {cdLeft > 0 ? `${(cdLeft / 1000).toFixed(cdLeft >= 10000 ? 0 : 1)}s`
+                      : buffLeft > 0 ? `${(buffLeft / 1000).toFixed(1)}s`
+                        : `${def.mana} MP`}
+                  </span>
+                  <span aria-hidden="true" className="absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-sm border border-black bg-[#ffd23e] px-0.5 text-[9px] font-black leading-none text-[#5a3a00]">
+                    {warriorLevels[id]}
+                  </span>
+                </button>
+              );
+            })}
+            {(warriorLevels["ultimo-suspiro"] ?? 0) > 0 && combatUi.ultimoReadyAt > combatNow && (
+              <p role="status"
+                aria-label={`Último Suspiro recarregando por ${Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)} segundos`}
+                className="rounded-sm border-2 border-black bg-[#0f3520]/92 px-1.5 py-1 text-[10px] font-black leading-none text-[#7dff8a]">
+                Suspiro {Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)}s
+              </p>
+            )}
+          </div>
+        )}
+
         {/* botão de ação: com mob perto vira a habilidade da vocação
             (mana + recarga); sem mob, é a interação de sempre */}
         <button type="button"
@@ -13182,40 +13813,19 @@ export function App() {
             <nav aria-label="Herói, menu e missões" className="vale-bottom-nav flex shrink-0 flex-col gap-1">
               {([
                 {
-                  panel: "personagem" as SidePanel, label: "Herói", short: "Herói",
-                  icon: (
-                    <svg viewBox="0 0 40 40" className="h-6 w-6" aria-hidden="true">
-                      <circle cx="20" cy="10" r="6.5" fill="#ffe9b8" stroke="#5a3a00" strokeWidth="2.4" />
-                      <path d="M20 18 C12 18 8.5 24 8 34 L15 34 L16.5 26 L23.5 26 L25 34 L32 34 C31.5 24 28 18 20 18 Z" fill="#ffe9b8" stroke="#5a3a00" strokeWidth="2.4" strokeLinejoin="round" />
-                    </svg>
-                  ),
+                  panel: "personagem" as SidePanel, label: "Herói", short: "Herói", img: menuBotaoHeroiUrl,
                 },
                 {
-                  panel: "menu" as SidePanel, label: "Menu do jogo", short: "Menu",
-                  icon: (
-                    <svg viewBox="0 0 40 40" className="h-6 w-6" aria-hidden="true">
-                      <path d="M11 5 H29 a3 3 0 0 1 3 3 V32 a3 3 0 0 1-3 3 H11 a3 3 0 0 1-3-3 V8 a3 3 0 0 1 3-3 Z" fill="#f3dfae" stroke="#5a3a00" strokeWidth="2.4" />
-                      <path d="M8 9 C12 6 16 12 20 9 C24 6 28 12 32 9 M8 31 C12 28 16 34 20 31 C24 28 28 34 32 31" fill="none" stroke="#c98a2d" strokeWidth="2.2" />
-                      <path d="M14 16 H26 M14 21 H26 M14 26 H21" stroke="#7a4a00" strokeWidth="2.6" strokeLinecap="round" />
-                    </svg>
-                  ),
+                  panel: "menu" as SidePanel, label: "Menu do jogo", short: "Menu", img: menuBotaoMenuUrl,
                 },
                 {
-                  panel: "missoes" as SidePanel, label: `Missões: ${questActiveTotal} ativa, ${questRemaining} faltam, ${questDoneTotal} concluídas`, short: "Missões",
-                  icon: (
-                    <svg viewBox="0 0 40 40" className="h-6 w-6" aria-hidden="true">
-                      <path d="M20 10 C15 6.5 9 6 5 7.5 V32 C9 30.5 15 31 20 34.5 C25 31 31 30.5 35 32 V7.5 C31 6 25 6.5 20 10 Z" fill="#f3dfae" stroke="#5a3a00" strokeWidth="2.4" strokeLinejoin="round" />
-                      <path d="M20 10 V34.5" stroke="#c98a2d" strokeWidth="2.4" />
-                      <path d="M9.5 13.5 C12 12.7 15 13 17.5 14.5 M9.5 19 C12 18.2 15 18.5 17.5 20 M22.5 14.5 C25 13 28 12.7 30.5 13.5 M22.5 20 C25 18.5 28 18.2 30.5 19" fill="none" stroke="#7a4a00" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
-                  ),
+                  panel: "missoes" as SidePanel, label: `Missões: ${questActiveTotal} ativa, ${questRemaining} faltam, ${questDoneTotal} concluídas`, short: "Missões", img: menuBotaoMissoesUrl,
                 },
               ]).map((b) => (
                 <button key={b.panel} type="button" onClick={() => openSidePanel(b.panel)}
                   aria-label={b.label} title={b.label} aria-haspopup="dialog"
-                  className="relative flex h-[37px] w-[50px] flex-col items-center justify-center rounded-md border-2 border-[#c98a2d] bg-gradient-to-b from-[#57452e] via-[#453723] to-[#2e2416] shadow-[0_4px_10px_rgba(0,0,0,0.55),inset_0_2px_4px_rgba(255,233,184,0.35)] outline outline-1 outline-black/80 active:brightness-140">
-                  {b.icon}
-                  <span className="text-[8px] font-black leading-none text-[#ffe9b8]">{b.short}</span>
+                  className="relative flex h-[37px] w-[50px] items-center justify-center bg-transparent p-0 active:brightness-140">
+                  <img src={b.img} alt="" draggable={false} className="pointer-events-none h-full w-full select-none object-contain [image-rendering:pixelated]" />
                   {b.panel === "missoes" && questActiveTotal > 0 && (
                     <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-[#5a3a00] bg-[#ffd23e] px-1 text-[11px] font-black text-[#5a3a00] shadow">!</span>
                   )}
@@ -13470,7 +14080,9 @@ export function App() {
         <div className="absolute inset-0 z-30 bg-black/60 p-2 pb-safe pt-safe sm:p-4">
           <div role="dialog" aria-modal="true" aria-label={`Menu do herói ${hero.name}`}
             className="mx-auto flex h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-[3px] border-[#17130d] bg-[#575343] shadow-2xl outline outline-1 outline-[#c98a2d]/70">
-            {/* barra superior: seta dupla de voltar, nome do herói, X para o jogo */}
+            {/* barra superior: seta dupla de voltar, nome do herói, X para o jogo
+                (a árvore do Guerreiro tem cabeçalho próprio, sem esta barra) */}
+            {!warriorTreeScreen && (
             <div className="relative flex shrink-0 items-center gap-1 border-b-[3px] border-black/70 bg-gradient-to-b from-[#4b4b4b] via-[#333333] to-[#202020] px-1.5 py-1 shadow-[inset_0_2px_0_rgba(255,255,255,0.18)]">
               <span aria-hidden="true" className="pointer-events-none absolute inset-1 rounded-lg border border-[#8a8272]/50" />
               <button type="button"
@@ -13505,8 +14117,9 @@ export function App() {
                 </svg>
               </button>
             </div>
+            )}
 
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className={warriorTreeScreen ? "min-h-0 flex-1 overflow-hidden" : "min-h-0 flex-1 overflow-y-auto"}>
               {heroPage === "lista" && (
                 <>
                   <div className="flex items-center gap-3 border-b border-black/40 bg-[#4a463c] px-4 py-2">
@@ -13518,8 +14131,8 @@ export function App() {
                       <div className="mt-1.5 space-y-1 text-[11px] font-black text-white">
                         <div className="flex items-center gap-2">
                           <span className="w-7 shrink-0 text-red-200">HP</span>
-                          <span className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full border border-black/60 bg-[#5a1610]"><span className="block h-full bg-gradient-to-r from-[#e8452c] to-[#ff8a70]" style={{ width: `${Math.max(0, (hero.hp / hero.maxHp) * 100)}%` }} /></span>
-                          <span className="shrink-0">{hero.hp}/{hero.maxHp}</span>
+                          <span className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full border border-black/60 bg-[#5a1610]"><span className="block h-full bg-gradient-to-r from-[#e8452c] to-[#ff8a70]" style={{ width: `${Math.max(0, (hero.hp / effMaxHp) * 100)}%` }} /></span>
+                          <span className="shrink-0">{hero.hp}/{effMaxHp}</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="w-7 shrink-0 text-blue-200">MP</span>
@@ -13538,7 +14151,7 @@ export function App() {
                     {([
                       {
                         page: "status" as HeroPage, label: "Status",
-                        sub: `${v.label} · Nv. ${hero.level} · HP ${hero.hp}/${hero.maxHp}`,
+                        sub: `${v.label} · Nv. ${hero.level} · HP ${hero.hp}/${effMaxHp}`,
                         icon: (
                           <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
                             <path d="M14 5 H34 a4 4 0 0 1 4 4 V39 a4 4 0 0 1-4 4 H14 a4 4 0 0 1-4-4 V9 a4 4 0 0 1 4-4 Z" fill="#f3dfae" stroke="#5a3a00" strokeWidth="2.6" />
@@ -13564,7 +14177,9 @@ export function App() {
                       },
                       {
                         page: "habilidades" as HeroPage, label: "Habilidades",
-                        sub: `${v.skill} · ${v.skillCost} MP`,
+                        sub: hero.vocation === "guerreiro" && warriorPtsLeft > 0
+                          ? `${warriorPtsLeft} ponto(s) de habilidade para gastar!`
+                          : `${v.skill} · ${v.skillCost} MP`,
                         icon: (
                           <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
                             <path d="M34 5 L43 14 L22 35 L13 26 Z" fill="#e8eef7" stroke="#5a3a00" strokeWidth="2.4" strokeLinejoin="round" />
@@ -13635,8 +14250,8 @@ export function App() {
                       </div>
                       <p className="text-[#e6ddc4]">{v.label} · {v.desc}</p>
                       <div>
-                        <div className="flex justify-between text-xs"><span>HP</span><span>{hero.hp}/{hero.maxHp}</span></div>
-                        <div className="h-3 overflow-hidden rounded-full border border-black/60 bg-[#5a1610]"><div className="h-full bg-gradient-to-r from-[#e8452c] to-[#ff8a70]" style={{ width: `${Math.max(0, (hero.hp / hero.maxHp) * 100)}%` }} /></div>
+                        <div className="flex justify-between text-xs"><span>HP</span><span>{hero.hp}/{effMaxHp}</span></div>
+                        <div className="h-3 overflow-hidden rounded-full border border-black/60 bg-[#5a1610]"><div className="h-full bg-gradient-to-r from-[#e8452c] to-[#ff8a70]" style={{ width: `${Math.max(0, (hero.hp / effMaxHp) * 100)}%` }} /></div>
                       </div>
                       <div>
                         <div className="flex justify-between text-xs"><span>MP</span><span>{hero.mp}/{hero.maxMp}</span></div>
@@ -13669,7 +14284,7 @@ export function App() {
                         <p className="text-base font-black leading-tight text-white">
                           Cônjuge: {hero.spouse.name}
                           <span className="ml-2 text-xs font-bold text-[#ffb3c8]">
-                            {hero.spouse.kind === "npc" ? "NPC do Vale" : "jogador online"}
+                            jogador online
                             {hero.spouse.since > 0
                               ? ` · desde ${new Date(hero.spouse.since).toLocaleDateString("pt-BR")}`
                               : ""}
@@ -13687,7 +14302,7 @@ export function App() {
                       </>
                     ) : (
                       <p className="text-sm font-semibold leading-snug text-[#e6ddc4]">
-                        Solteiro. Para casar: conversa com um NPC adulto e escolhe <b className="text-white">Pedir em casamento</b>, ou pede um jogador online no Chat Global. Casando, só o gold dos dois vira um saldo único sincronizado, somando ao casar; o inventário continua separado, de cada um.
+                        Solteiro. Para casar: pede um <b className="text-white">jogador online</b> tocando nele no mapa ou no Chat Global — NPC não tem opção de casar. Casando, só o gold dos dois vira um saldo único sincronizado, somando ao casar; o inventário continua separado, de cada um.
                       </p>
                     )}
                   </div>
@@ -13706,6 +14321,7 @@ export function App() {
                       { look: PRINCIPAL_LPC_LOOK, name: "Personagem Principal", sub: "Jogador principal: cabelo branco, roupa preta e espada na mão, parado e andando nas 4 direções, corte de espada na luta" },
                       { look: ABOBORA_LOOK, name: "Cabeça de Abóbora", sub: "Traje opcional: cabeça de abóbora e cardigã azul, parado e caminhando nas 4 direções" },
                       { look: MUSCULOSO_LOOK, name: "Musculoso", sub: "Traje opcional: careca musculoso de barba cinza, parado e caminhando nas 4 direções, machado na mão ao andar" },
+                      { look: CACHECOL_LOOK, name: "Guerreiro do Cachecol Vermelho", sub: "Traje opcional: cabelo castanho, cachecol vermelho e espada na mão, parado e caminhando nas 4 direções, corte de espada na luta" },
                       ...(hero.criadorUnlocked
                         ? [{ look: CRIADOR_LOOK, name: "Traje do Criador", sub: "Exclusivo do criador: manto de chamas e vórtice azul" }]
                         : []),
@@ -13848,9 +14464,331 @@ export function App() {
               )}
 
               {heroPage === "habilidades" && (
-                <div className="px-4 py-4">
-                  <h2 className="text-2xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Habilidades</h2>
-                  <p className="mt-1 text-sm font-semibold text-[#e6ddc4]">O que {hero.name} já sabe fazer em batalha, como {v.label} nível {hero.level}.</p>
+                <div className={warriorTreeScreen ? "h-full p-1.5 sm:p-2" : "px-4 py-4"}>
+                  {!warriorTreeScreen && (
+                    <>
+                      <h2 className="text-2xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Habilidades</h2>
+                      <p className="mt-1 text-sm font-semibold text-[#e6ddc4]">O que {hero.name} já sabe fazer em batalha, como {v.label} nível {hero.level}.</p>
+                      {hero.vocation === "guerreiro" && warriorViewTab === "treino" && (
+                        <button type="button" onClick={() => { playSound(640); setWarriorViewTab("arvore"); }}
+                          aria-label="Voltar à Árvore de Habilidades do Guerreiro"
+                          className="mt-3 min-h-11 rounded-xl border-[3px] border-[#171008] bg-gradient-to-b from-[#4a3418] to-[#241708] px-4 text-sm font-black text-[#ffd95e] shadow-[inset_0_0_0_2px_#c98a2d] active:scale-95">
+                          ‹ Árvore de Habilidades
+                        </button>
+                      )}
+                    </>
+                  )}
+                  {hero.vocation === "guerreiro" && warriorViewTab === "arvore" && (() => {
+                    const selDef = warriorSkillDef(selectedWarriorSkill);
+                    const selLvl = warriorLevels[selectedWarriorSkill] ?? 0;
+                    const selBranch = WARRIOR_BRANCHES.find((b) => b.id === selDef.branch) ?? WARRIOR_BRANCHES[0]!;
+                    const buyCheck = canBuyWarriorSkill(warriorLevels, selectedWarriorSkill, hero.level);
+                    return (
+                      <div className="warrior-tree warrior-tree-screen">
+                        {/* tela de habilidades enxuta (2026-12-17,
+                            pedido de Cauã): só placa de título com
+                            voltar/fechar, a lista e o rodapé — sem
+                            retrato, nível/pontos, bônus ou Treinar
+                            no topo (pontos seguem no rodapé) */}
+                        <div className="warrior-title-row">
+                          <button type="button" className="warrior-nav-btn"
+                            onClick={() => { playSound(520); setWarriorDetailOpen(false); setWarriorDetailInfoOpen(false); setHeroPage("lista"); }}
+                            aria-label="Voltar à lista do menu do herói" title="Voltar">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3 L6 12 L15 21" fill="none" stroke="#ffd23e" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                          </button>
+                          <div className="warrior-title-plaque">
+                            <h3>Habilidades</h3>
+                          </div>
+                          <button type="button" className="warrior-nav-btn warrior-close-btn"
+                            onClick={() => { playSound(520); setSidePanel(null); }}
+                            aria-label="Fechar a árvore e voltar ao jogo" title="Voltar ao jogo">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 L19 19 M19 5 L5 19" stroke="#fff" strokeWidth="4.4" strokeLinecap="round" /></svg>
+                          </button>
+                        </div>
+                        {/* lista vertical rolável (2026-12-17, pedido de
+                            Cauã): três seções empilhadas, 4 linhas em cada,
+                            ícone + nome + 5 estrelas + nível. Só organização
+                            visual — sistema, efeitos, pré-requisitos, pontos,
+                            save e reset são os mesmos de antes. */}
+                        <div className="warrior-list" aria-label="Habilidades em lista">
+                          {WARRIOR_BRANCHES.map((branch) => {
+                            const branchSkills = WARRIOR_SKILLS.filter((sk) => sk.branch === branch.id);
+                            const branchPts = branchSkills.reduce((sum, sk) => sum + (warriorLevels[sk.id] ?? 0), 0);
+                            return (
+                            <section key={branch.id} className={`warrior-section warrior-section-${branch.id}`}
+                              aria-label={`Seção ${branch.label}`}>
+                              <p className="warrior-section-title"
+                                style={{ background: `linear-gradient(180deg, ${branch.color}, ${branch.dark} 82%)` }}>
+                                {branch.id === "ataque" ? (
+                                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3 L17 16 L15.4 17.6 L3 6 Z" fill="#e8eef7" /><path d="M20 3 L7 16 L8.6 17.6 L21 6 Z" fill="#c7d2e0" /><rect x="3" y="16" width="5" height="3" transform="rotate(-45 5.5 17.5)" fill="#ffd23e" /><rect x="16" y="16" width="5" height="3" transform="rotate(45 18.5 17.5)" fill="#ffd23e" /></svg>
+                                ) : branch.id === "defesa" ? (
+                                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 5 V12 C20 17 16 20 12 22 C8 20 4 17 4 12 V5 Z" fill="#7ac2ff" stroke="#0d2c66" strokeWidth="1.6" /><path d="M12 5 L17 7 V12 C17 15 15 17 12 18.6 C9 17 7 15 7 12 V7 Z" fill="#3d8bff" /></svg>
+                                ) : (
+                                  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="18" fill="#4dff5e" stroke="#073a17" strokeWidth="1.6" /><rect x="3" y="9" width="18" height="6" fill="#4dff5e" stroke="#073a17" strokeWidth="1.6" /></svg>
+                                )}
+                                <span>{branch.label}</span>
+                                <span className="warrior-section-pts">{branchPts} ponto{branchPts === 1 ? "" : "s"}</span>
+                              </p>
+                              {branchSkills.map((sk) => {
+                                const lvl = warriorLevels[sk.id] ?? 0;
+                                const locked = !!sk.prereq && (warriorLevels[sk.prereq.id] ?? 0) < sk.prereq.level;
+                                const selected = selectedWarriorSkill === sk.id;
+                                const canEvolve = !locked && lvl < 5 && warriorPtsLeft > 0;
+                                return (
+                                  <button key={sk.id} type="button"
+                                    onClick={() => { playSound(640); setSelectedWarriorSkill(sk.id); setWarriorNotice(""); setWarriorDetailInfoOpen(false); setWarriorDetailOpen(true); }}
+                                    aria-label={`${sk.name}, seção ${branch.label}, nível ${lvl} de 5, ${lvl} de 5 estrelas${locked && sk.prereq ? `, bloqueada: precisa de ${warriorSkillDef(sk.prereq.id).name} nível ${sk.prereq.level}` : lvl >= 5 ? ", nível máximo" : ", disponível"}. Toque para abrir a tela da habilidade`}
+                                    aria-pressed={selected}
+                                    className={`warrior-row warrior-row-${branch.id} ${locked ? "warrior-row-locked" : ""} ${selected ? "warrior-row-selected" : ""}`}>
+                                    <span aria-hidden="true" className={`warrior-row-icon ${canEvolve ? "warrior-row-icon-ready" : ""}`}>
+                                      <img src={WARRIOR_SKILL_ICON_URLS[sk.id]} alt="" />
+                                      {locked && (
+                                        <span className="warrior-lock">
+                                          <svg viewBox="0 0 24 24" className="h-4 w-4"><path d="M7 11 V8 a5 5 0 0 1 10 0 v3" fill="none" stroke="#171008" strokeWidth="3" /><rect x="5" y="11" width="14" height="9" fill="#171008" /><circle cx="12" cy="15.5" r="2" fill="#ffd23e" /></svg>
+                                        </span>
+                                      )}
+                                    </span>
+                                    <span className="warrior-row-main" aria-hidden="true">
+                                      <span className="warrior-row-name">{sk.name}</span>
+                                      <span className="warrior-stars">
+                                        {[1, 2, 3, 4, 5].map((star) => (
+                                          <svg key={star} viewBox="0 0 24 24" className={star <= lvl ? "warrior-star-on" : "warrior-star-off"}>
+                                            <path d="M12 2 L14.7 8.6 L21.8 9.3 L16.4 13.9 L18.1 20.8 L12 17 L5.9 20.8 L7.6 13.9 L2.2 9.3 L9.3 8.6 Z" />
+                                          </svg>
+                                        ))}
+                                      </span>
+                                      {locked && sk.prereq && (
+                                        <span className="warrior-row-prereq">
+                                          Precisa de {warriorSkillDef(sk.prereq.id).name} nível {sk.prereq.level}
+                                        </span>
+                                      )}
+                                    </span>
+                                    <span className="warrior-row-side" aria-hidden="true">
+                                      <span className={`warrior-row-level ${lvl >= 5 ? "warrior-row-level-max" : ""}`}>Nv. {lvl}/5</span>
+                                      <span className="warrior-row-status">
+                                        {locked ? "Bloqueada ›" : lvl >= 5 ? "Máximo ›" : canEvolve ? "Aumentar ›" : "Abrir ›"}
+                                      </span>
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </section>
+                            );
+                          })}
+                        </div>
+                        {/* rodapé da lista: pontos restantes e reset
+                            gratuito (evoluir agora é na tela da
+                            habilidade, ao tocar na linha) */}
+                        <div className="warrior-footer warrior-footer-list">
+                          <p className="warrior-footer-total"
+                            aria-label={`Pontos restantes: ${warriorPtsLeft} de ${warriorPointsTotal(hero.level)}`}>
+                            <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden="true"><path d="M12 2 L14.7 8.6 L21.8 9.3 L16.4 13.9 L18.1 20.8 L12 17 L5.9 20.8 L7.6 13.9 L2.2 9.3 L9.3 8.6 Z" fill="#3d8bff" stroke="#0d2c66" strokeWidth="1.4" /></svg>
+                            <span>Pontos restantes: <b>{warriorPtsLeft}</b></span>
+                          </p>
+                          <button type="button" className="warrior-reset-btn"
+                            onClick={() => {
+                              if (warriorPointsSpent(warriorLevels) <= 0) {
+                                setWarriorNotice("Nenhum ponto gasto ainda na árvore.");
+                                return;
+                              }
+                              playSound(520);
+                              setConfirmWarriorReset(true);
+                            }}
+                            aria-label="Redefinir árvore do Guerreiro de graça e devolver todos os pontos">
+                            <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden="true"><path d="M20 12 a8 8 0 1 1-2.3-5.6" fill="none" stroke="#ffd23e" strokeWidth="2.8" strokeLinecap="round" /><path d="M20.5 2.8 L20.4 8 L15.4 6.6 Z" fill="#ffd23e" /></svg>
+                            Redefinir
+                          </button>
+                        </div>
+                        {warriorNotice && !warriorDetailOpen && (
+                          <p role="status" className="warrior-status-line">{warriorNotice}</p>
+                        )}
+                        {/* tela de detalhe da habilidade (organização
+                            do vídeo): descrição, estrelas e pontos
+                            restantes; abaixo de 5 estrelas Aumentar /
+                            Maximizar / Detalhes, com 5 estrelas só
+                            Escolher / Detalhes. Arte e números são os
+                            nossos, do sistema real. */}
+                        {warriorDetailOpen && (() => {
+                          const maximizeCount = buyCheck.ok
+                            ? Math.min(5 - selLvl, warriorPtsLeft) : 0;
+                          const maximizeTarget = selLvl + maximizeCount;
+                          const kindLabel = selDef.kind === "buff" ? "Buff"
+                            : selDef.kind === "ativa" ? "Ativa na barra" : "Passiva";
+                          return (
+                          <div className="warrior-skill-screen" role="dialog" aria-modal="true"
+                            aria-label={`Tela da habilidade ${selDef.name}, nível ${selLvl} de 5`}>
+                            <div className="warrior-title-row">
+                              <button type="button" className="warrior-nav-btn"
+                                onClick={() => { playSound(520); setWarriorDetailOpen(false); setWarriorDetailInfoOpen(false); }}
+                                aria-label="Voltar à lista de habilidades" title="Voltar">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3 L6 12 L15 21" fill="none" stroke="#ffd23e" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                              </button>
+                              <div className="warrior-title-plaque">
+                                <h3>{selDef.name}</h3>
+                              </div>
+                              <button type="button" className="warrior-nav-btn warrior-close-btn"
+                                onClick={() => { playSound(520); setWarriorDetailOpen(false); setWarriorDetailInfoOpen(false); }}
+                                aria-label={`Fechar a tela de ${selDef.name} e voltar à lista`} title="Fechar">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 L19 19 M19 5 L5 19" stroke="#fff" strokeWidth="4.4" strokeLinecap="round" /></svg>
+                              </button>
+                            </div>
+                            <div className="warrior-skill-scroll">
+                              <div className={`warrior-skill-hero warrior-skill-hero-${selDef.branch}`}>
+                                <span className="warrior-skill-icon" aria-hidden="true">
+                                  <img src={WARRIOR_SKILL_ICON_URLS[selDef.id]} alt="" />
+                                  <span className="warrior-detail-badge">{selLvl}/5</span>
+                                </span>
+                                <span className="warrior-stars warrior-skill-stars" role="img"
+                                  aria-label={`${selLvl} de 5 estrelas`}>
+                                  {[1, 2, 3, 4, 5].map((star) => (
+                                    <svg key={star} viewBox="0 0 24 24" aria-hidden="true" className={star <= selLvl ? "warrior-star-on" : "warrior-star-off"}>
+                                      <path d="M12 2 L14.7 8.6 L21.8 9.3 L16.4 13.9 L18.1 20.8 L12 17 L5.9 20.8 L7.6 13.9 L2.2 9.3 L9.3 8.6 Z" />
+                                    </svg>
+                                  ))}
+                                </span>
+                                <p className="warrior-skill-level">
+                                  Nível {selLvl}/5 · {selBranch.label} · {kindLabel}
+                                </p>
+                              </div>
+                              <p className="warrior-skill-desc">{selDef.desc}</p>
+                              <p className="warrior-skill-effect">
+                                <span className="warrior-effect-label">{selLvl > 0 ? "Agora: " : "Nível 1: "}</span>
+                                {selLvl > 0 ? selDef.effectText(selLvl) : selDef.effectText(1)}
+                                {selLvl > 0 && selLvl < 5 && (
+                                  <span className="warrior-effect-next"> · Próximo ({selLvl + 1}/5): {selDef.effectText(selLvl + 1)}</span>
+                                )}
+                                {selLvl >= 5 && <span className="warrior-effect-next"> · Domínio completo.</span>}
+                              </p>
+                              <p className="warrior-skill-points"
+                                aria-label={`Pontos restantes: ${warriorPtsLeft} de ${warriorPointsTotal(hero.level)}${selLvl < 5 ? `. Faltam ${5 - selLvl} estrela(s) para o máximo` : ". Habilidade no nível máximo"}`}>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L14.7 8.6 L21.8 9.3 L16.4 13.9 L18.1 20.8 L12 17 L5.9 20.8 L7.6 13.9 L2.2 9.3 L9.3 8.6 Z" fill="#3d8bff" stroke="#0d2c66" strokeWidth="1.4" /></svg>
+                                <span aria-hidden="true">Pontos restantes: <b>{warriorPtsLeft}</b>
+                                  {selLvl < 5
+                                    ? <span className="warrior-skill-points-sub"> · faltam {5 - selLvl} estrela{5 - selLvl === 1 ? "" : "s"} p/ o máximo</span>
+                                    : <span className="warrior-skill-points-sub"> · nível máximo</span>}
+                                </span>
+                              </p>
+                              {warriorNotice && (
+                                <p role="status" className="warrior-skill-notice">{warriorNotice}</p>
+                              )}
+                              {!buyCheck.ok && selLvl < 5 && (
+                                <p role="status" className="warrior-skill-blocked">{buyCheck.reason}</p>
+                              )}
+                              {warriorDetailInfoOpen && (
+                                <div className="warrior-skill-info" aria-label={`Informações completas de ${selDef.name}`}>
+                                  <p className="warrior-skill-info-title">Detalhes da habilidade</p>
+                                  <p className="warrior-meta-line">
+                                    Pré-requisito: {selDef.prereq
+                                      ? `${warriorSkillDef(selDef.prereq.id).name} nível ${selDef.prereq.level} (está no ${warriorLevels[selDef.prereq.id] ?? 0})`
+                                      : "nenhum"}
+                                    {" · "}{kindLabel}
+                                    {selDef.mana > 0 ? ` · Custo: ${selDef.mana} MP` : ""}
+                                    {selDef.cooldownSec > 0 ? ` · Recarga: ${selDef.cooldownSec} segundos` : ""}
+                                    {selDef.durationSec ? ` · Dura ${selDef.durationSec}s` : ""}
+                                    {selDef.kind === "passiva" && selDef.id !== "ultimo-suspiro" ? " · Sempre ligada" : ""}
+                                  </p>
+                                  <ul className="warrior-skill-levels">
+                                    {[1, 2, 3, 4, 5].map((lvl) => (
+                                      <li key={lvl}
+                                        className={`${lvl === selLvl ? "warrior-skill-level-row-now" : ""} ${lvl === selLvl + 1 ? "warrior-skill-level-row-next" : ""}`}>
+                                        <span className="warrior-skill-level-num" aria-hidden="true">
+                                          <svg viewBox="0 0 24 24" className={lvl <= selLvl ? "warrior-star-on" : "warrior-star-off"}>
+                                            <path d="M12 2 L14.7 8.6 L21.8 9.3 L16.4 13.9 L18.1 20.8 L12 17 L5.9 20.8 L7.6 13.9 L2.2 9.3 L9.3 8.6 Z" />
+                                          </svg>
+                                          {lvl}/5
+                                        </span>
+                                        <span>
+                                          {selDef.effectText(lvl)}
+                                          {lvl === selLvl ? " (atual)" : lvl === selLvl + 1 ? " (próximo)" : ""}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                            <div className={`warrior-skill-actions ${selLvl >= 5 ? "warrior-skill-actions-max" : ""}`}>
+                              {selLvl >= 5 ? (
+                                <button type="button" className="warrior-skill-btn warrior-skill-btn-choose"
+                                  onClick={() => {
+                                    playSound(760);
+                                    setWarriorDetailOpen(false);
+                                    setWarriorDetailInfoOpen(false);
+                                    setWarriorNotice(`${selDef.name} escolhida — nível máximo (5/5), já vale no combate.`);
+                                  }}
+                                  aria-label={`Escolher ${selDef.name}, nível máximo 5 de 5, e voltar à lista de habilidades`}>
+                                  <span className="warrior-skill-btn-main">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 L9.5 18 L20 6" fill="none" stroke="#ffd23e" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                    Escolher
+                                  </span>
+                                  <span className="warrior-skill-btn-sub">Nível máximo · 5/5</span>
+                                </button>
+                              ) : (
+                                <>
+                                  <button type="button" className="warrior-skill-btn warrior-skill-btn-up"
+                                    onClick={() => buyWarriorSkill(selectedWarriorSkill)}
+                                    disabled={!buyCheck.ok}
+                                    aria-label={`Aumentar ${selDef.name} para o nível ${selLvl + 1} de 5 por 1 ponto de habilidade${buyCheck.ok ? `. Restam ${warriorPtsLeft} ponto(s)` : `. ${buyCheck.reason}`}`}>
+                                    <span className="warrior-skill-btn-main">
+                                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L20 12 H15 V21 H9 V12 H4 Z" fill="#ffd23e" stroke="#5a3a00" strokeWidth="1.4" /></svg>
+                                      Aumentar
+                                    </span>
+                                    <span className="warrior-skill-btn-sub">+1 estrela · 1 ponto</span>
+                                  </button>
+                                  <button type="button" className="warrior-skill-btn warrior-skill-btn-max"
+                                    onClick={() => maximizeWarriorSkill(selectedWarriorSkill)}
+                                    disabled={!buyCheck.ok || maximizeCount < 1}
+                                    aria-label={`Maximizar ${selDef.name}${maximizeCount > 0 ? ` até o nível ${maximizeTarget} de 5 usando ${maximizeCount} ponto(s)` : ""}${buyCheck.ok ? `. Restam ${warriorPtsLeft} ponto(s)` : `. ${buyCheck.reason}`}`}>
+                                    <span className="warrior-skill-btn-main">
+                                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14 L12 6 L19 14" fill="none" stroke="#ffd23e" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 20 L12 12 L19 20" fill="none" stroke="#ffd23e" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                      Maximizar
+                                    </span>
+                                    <span className="warrior-skill-btn-sub">
+                                      {maximizeCount > 0
+                                        ? `Até Nv. ${maximizeTarget}/5 · ${maximizeCount} ponto${maximizeCount === 1 ? "" : "s"}`
+                                        : "Até 5 estrelas"}
+                                    </span>
+                                  </button>
+                                </>
+                              )}
+                              <button type="button" className="warrior-skill-btn warrior-skill-btn-info"
+                                onClick={() => { playSound(640); setWarriorDetailInfoOpen((open) => !open); }}
+                                aria-expanded={warriorDetailInfoOpen}
+                                aria-label={`${warriorDetailInfoOpen ? "Ocultar" : "Ver"} detalhes de ${selDef.name}: efeito em cada nível, pré-requisito, custo e recarga`}>
+                                <span className="warrior-skill-btn-main">
+                                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#ffd23e" strokeWidth="2.6" /><rect x="10.8" y="10.5" width="2.4" height="6.5" fill="#ffd23e" /><circle cx="12" cy="7.2" r="1.7" fill="#ffd23e" /></svg>
+                                  Detalhes
+                                </span>
+                                <span className="warrior-skill-btn-sub">{warriorDetailInfoOpen ? "Ocultar informações" : "Mais informações"}</span>
+                              </button>
+                            </div>
+                          </div>
+                          );
+                        })()}
+                        {confirmWarriorReset && (
+                          <div className="warrior-reset-confirm" role="alertdialog" aria-label="Confirmar redefinir a árvore">
+                            <p className="text-center text-[13px] font-black leading-snug text-white">
+                              Redefinir a árvore de graça? Todos os {warriorPointsSpent(warriorLevels)} ponto(s) voltam, os bônus saem na hora e seu HP fica no mínimo 1.
+                            </p>
+                            <div className="mt-2 grid grid-cols-2 gap-2">
+                              <button type="button" onClick={resetWarriorSkills}
+                                aria-label="Confirmar reset gratuito da árvore do Guerreiro"
+                                className="min-h-[52px] rounded-md border-[3px] border-black bg-[#c93a26] px-3 py-2.5 text-[15px] font-black text-white active:scale-95">
+                                Sim, redefinir
+                              </button>
+                              <button type="button" onClick={() => setConfirmWarriorReset(false)}
+                                aria-label="Cancelar reset da árvore"
+                                className="min-h-[52px] rounded-md border-[3px] border-black bg-[#4a463c] px-3 py-2.5 text-[15px] font-black text-white active:scale-95">
+                                Cancelar
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                  {(hero.vocation !== "guerreiro" || warriorViewTab === "treino") && (
+                  <>
                   <div className="mt-3 space-y-2">
                     <div className="flex items-center gap-3 rounded-2xl border-2 border-[#97907c]/70 bg-[#4a463c] p-3">
                       <span className="shrink-0 rounded-xl border-2 border-[#171008] bg-[#2b2118] p-1.5"><ItemIcon kind={weaponKind} size={44} /></span>
@@ -13858,7 +14796,7 @@ export function App() {
                         <p className="text-lg font-black text-white">Ataque básico</p>
                         <p className="text-sm font-semibold text-[#e6ddc4]">Golpe com {weaponDef?.name ?? "sua arma"}. Sem custo de mana, com 12% de chance de acerto crítico.</p>
                       </div>
-                      <b className="shrink-0 text-right text-[#ff8a70]">{attackTotal}–{attackTotal + 5}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
+                      <b className="shrink-0 text-right text-[#ff8a70]">{basicMin}–{basicMax}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
                     </div>
                     <div className="flex items-center gap-3 rounded-2xl border-2 border-[#9b5de5] bg-[#3d3350] p-3">
                       <span className="shrink-0 rounded-xl border-2 border-[#171008] bg-[#2b2118] p-1.5">
@@ -13868,7 +14806,7 @@ export function App() {
                         <p className="text-lg font-black text-white">{v.skill} <span className="whitespace-nowrap text-sm font-bold text-[#c77dff]">· {v.skillCost} MP</span></p>
                         <p className="text-sm font-semibold text-[#e6ddc4]">
                           {v.skillDesc}. {hero.vocation === "sacerdote"
-                            ? `Também cura ${Math.round(hero.maxHp * 0.18)} de vida (18% do HP máximo).`
+                            ? `Também cura ${Math.round(effMaxHp * 0.18)} de vida (18% do HP máximo).`
                             : "Dano bem maior que o ataque básico."}
                         </p>
                         <p className="mt-1 text-sm font-black text-[#c77dff]">
@@ -13878,7 +14816,34 @@ export function App() {
                       <b className="shrink-0 text-right text-[#c77dff]">{skillMin}–{skillMax}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
                     </div>
                   </div>
+                  <h3 className="mt-5 text-xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Treinamento de combate</h3>
+                  <p className="mt-1 text-sm font-semibold text-[#e6ddc4]">Bater treina: a cada {TRAINING_XP_PER_GRADE} XP de treino o grau sobe 1, até o grau {TRAINING_MAX_GRADE}. Cada grau dá +1% de dano daquele golpe, no máximo +10%.</p>
+                  <div className="mt-3 space-y-2">
+                    {trainingRows.map((row) => {
+                      const maxed = row.grade >= TRAINING_MAX_GRADE;
+                      const inGrade = maxed ? TRAINING_XP_PER_GRADE : row.xp % TRAINING_XP_PER_GRADE;
+                      return (
+                        <div key={row.label} className="rounded-2xl border-2 border-[#97907c]/70 bg-[#4a463c] p-3">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="min-w-0 text-base font-black text-white">{row.label}</p>
+                            <p className="shrink-0 text-sm font-black text-[#ffd23e]">Grau {row.grade}/{TRAINING_MAX_GRADE} · +{row.grade}% de dano</p>
+                          </div>
+                          <div className="mt-2 h-3 overflow-hidden rounded-full border border-black/60 bg-[#3d3428]" role="progressbar" aria-label={`Treinamento de ${row.label}: grau ${row.grade} de ${TRAINING_MAX_GRADE}, ${maxed ? "domínio máximo" : `${inGrade} de ${TRAINING_XP_PER_GRADE} XP para o próximo grau`}`} aria-valuemin={0} aria-valuemax={TRAINING_XP_PER_GRADE} aria-valuenow={inGrade}>
+                            <div className={`h-full bg-gradient-to-r ${row.barClass} transition-all duration-500`} style={{ width: `${(inGrade / TRAINING_XP_PER_GRADE) * 100}%` }} />
+                          </div>
+                          <p className="mt-1.5 text-sm font-semibold text-[#e6ddc4]">
+                            {maxed
+                              ? `Domínio máximo · ${row.xp} XP de treino`
+                              : `${inGrade}/${TRAINING_XP_PER_GRADE} XP para o grau ${row.grade + 1} · faltam ${TRAINING_XP_PER_GRADE - inGrade} XP`}
+                            <span className="block text-xs font-bold text-[#cfc7ae]">{row.gain}</span>
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
                   <p className="mt-3 text-center text-sm font-semibold text-[#e6ddc4]">Chegue perto de um monstro que você ataca sozinho, no mapa mesmo. Com mob perto, o botão de ação vira sua habilidade: toque nele para usar (gasta mana e tem recarga).</p>
+                  </>
+                  )}
                 </div>
               )}
 
@@ -14714,8 +15679,6 @@ export function App() {
                         <span className="block truncate text-[15px] font-black">{npc.name}</span>
                         <span className="block truncate text-xs font-bold text-[#7a5a30]">
                           {npc.role} · {AREAS[npc.area ?? "vila"].name}
-                          {hero.spouse?.kind === "npc" && hero.spouse.npcId === npc.id
-                            ? " · seu cônjuge" : ""}
                         </span>
                       </p>
                       <button type="button"
@@ -14837,13 +15800,14 @@ export function App() {
         </div>
       )}
 
-      {/* ---------- menu ao tocar em alguém: amigo, perfil, casar ----------
+      {/* ---------- menu ao tocar em alguém: amigo e perfil ----------
           Folha embaixo no celular (fecha no X, tocando fora ou no
           Fechar), cartão no meio em tela maior. Perfil mostra só
           dado real: jogador vem da presença (nível, classe, área,
           vida, cônjuge, equipamentos vestidos); NPC vem da
-          definição dele (papel, região, classe). Criança NPC não
-          tem opção de casar. Sem coração, como Cauã pediu. */}
+          definição dele (papel, região, classe). Casar só aparece
+          para jogador online; NPC não tem essa opção. Sem
+          coração, como Cauã pediu. */}
       {personMenu && (() => {
         const menu = personMenu;
         const player = menu.kind === "player"
@@ -14867,11 +15831,8 @@ export function App() {
         const outgoingTo = player
           ? outgoingFriendRequests.find((r) => r.toId === player.id)
           : undefined;
-        const isSpouse = npc
-          ? hero.spouse?.kind === "npc" && hero.spouse.npcId === npc.id
-          : !!player && hero.spouse?.kind === "player" &&
-            hero.spouse.partnerId === player.id;
-        const marriageable = npc ? MARRIAGEABLE_NPC_IDS.has(npc.id) : true;
+        const isSpouse = !!player && hero.spouse?.kind === "player" &&
+          hero.spouse.partnerId === player.id;
         const subtitle = player
           ? `Nv.${player.level} · ${vocationLabel} · ${AREAS[player.area]?.name ?? player.area}`
           : npc?.role ?? "";
@@ -14905,9 +15866,6 @@ export function App() {
                 ["Papel", npc.role],
                 ["Onde mora", AREAS[npc.area ?? "vila"].name],
                 ["Classe", vocationLabel],
-                ...(marriageable
-                  ? [["Cônjuge", isSpouse ? hero.name : "Solteiro"] as [string, string]]
-                  : []),
                 ["Amizade", npcIsFriend ? "Amigos" : "Não são amigos ainda"],
               ]
             : [];
@@ -15111,7 +16069,7 @@ export function App() {
                         </span>
                       </span>
                     </div>
-                  ) : marriageable && (
+                  ) : player && (
                     hero.spouse ? (
                       <div className={`${optionClass} border-[#c9a86a] bg-[#efe3c2] opacity-75`}>
                         <span className="min-w-0 flex-1">
@@ -15121,7 +16079,7 @@ export function App() {
                           </span>
                         </span>
                       </div>
-                    ) : player?.spouseName ? (
+                    ) : player.spouseName ? (
                       <div className={`${optionClass} border-[#c9a86a] bg-[#efe3c2] opacity-75`}>
                         <span className="min-w-0 flex-1">
                           <span className="block text-base font-black">Casar</span>
@@ -15130,7 +16088,7 @@ export function App() {
                           </span>
                         </span>
                       </div>
-                    ) : player && outgoingProposal ? (
+                    ) : outgoingProposal ? (
                       <div className={`${optionClass} border-[#a4133c] bg-[#ffe5ec]`}>
                         <span className="min-w-0 flex-1">
                           <span className="block text-base font-black text-[#a4133c]">Pedido de casamento enviado</span>
@@ -15148,8 +16106,7 @@ export function App() {
                         onClick={() => {
                           setPersonMenu(null);
                           setChatOpen(false);
-                          if (player) void proposeToPlayer(player);
-                          else if (npc) setNpcProposal(npc);
+                          void proposeToPlayer(player);
                         }}
                         aria-label={`Casar com ${name}: pedir em casamento, só o gold de vocês vira um saldo único`}
                         className={`${optionClass} border-[#a4133c] bg-[#ffe5ec]`}>
@@ -15263,35 +16220,6 @@ export function App() {
         </div>
       )}
 
-      {/* ---------- casamento: pedir NPC em casamento ---------- */}
-      {npcProposal && (
-        <div className="absolute inset-0 z-40 flex items-end justify-center bg-black/60 p-3 pb-safe sm:items-center">
-          <div role="dialog" aria-modal="true" aria-label={`Pedir ${npcProposal.name} em casamento`}
-            className="w-full max-w-md rounded-3xl border-4 border-[#a4133c] bg-[#2b0a16] p-5 text-center text-[#ffe5ec] shadow-2xl">
-            <p className="text-lg font-black tracking-wide text-[#ffb3c8]">Pedir {npcProposal.name} em casamento?</p>
-            <p className="mt-3 rounded-2xl border-2 border-[#a4133c] bg-[#1d060f] p-4 text-[15px] font-semibold leading-relaxed">
-              Casando, só o gold vira <b>um saldo único dos dois</b>. {npcProposal.name} não tem gold guardado, então o saldo começa com o seu ({hero.gold} de ouro) e daí pra frente o gold que você ganhar é dos dois. Seu inventário continua seu.
-              <br /><br />
-              Se um dia divorciar, seu gold e seu inventário continuam seus.
-            </p>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <button type="button"
-                aria-label={`Não pedir ${npcProposal.name} em casamento agora`}
-                onClick={() => setNpcProposal(null)}
-                className="min-h-12 rounded-2xl border-[3px] border-[#a4133c] bg-[#3d0f20] px-4 text-base font-black text-[#ffb3c8] active:translate-y-1">
-                Agora não
-              </button>
-              <button type="button"
-                aria-label={`Pedir ${npcProposal.name} em casamento e compartilhar ouro e bags`}
-                onClick={confirmNpcMarriage}
-                className="min-h-12 rounded-2xl border-b-8 border-[#590d22] bg-[#c9184a] px-4 text-base font-black text-white active:translate-y-1 active:border-b-2">
-                Pedir em casamento
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* ---------- casamento: confirmar divórcio ---------- */}
       {divorceConfirm && hero.spouse && (
         <div className="absolute inset-0 z-40 flex items-end justify-center bg-black/60 p-3 pb-safe sm:items-center">
@@ -15300,9 +16228,7 @@ export function App() {
             <p className="text-lg font-black tracking-wide text-[#ffb3c8]">Divorciar de {hero.spouse.name}?</p>
             <p className="mt-3 rounded-2xl border-2 border-[#a4133c] bg-[#1d060f] p-4 text-[15px] font-semibold leading-relaxed">
               Só o gold compartilhado ({hero.gold} de ouro no saldo) será dividido <b>meio a meio</b>: cada um fica com a sua metade, sem duplicar nada. Se sobrar 1 de ouro, fica com {hero.spouse.name}. O inventário sempre foi de cada um e não muda.
-              {hero.spouse.kind === "player"
-                ? ` A parte de ${hero.spouse.name} fica guardada e chega quando abrir o jogo, mesmo se estiver offline agora.`
-                : ""}
+              {` A parte de ${hero.spouse.name} fica guardada e chega quando abrir o jogo, mesmo se estiver offline agora.`}
             </p>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <button type="button" disabled={marriageBusy}
@@ -15381,21 +16307,6 @@ export function App() {
                   {dialogue.questLabel}
                 </button>
               )}
-              {dialogue.npc && dialogue.idx === dialogue.lines.length - 1 &&
-                MARRIAGEABLE_NPC_IDS.has(dialogue.npc.id) && !hero.spouse && (
-                <button type="button"
-                  onClick={() => { const npc = dialogue.npc; closeDialogue(); if (npc) setNpcProposal(npc); }}
-                  aria-label={`Pedir ${dialogue.npc.name} em casamento: só o gold de vocês vira um saldo único`}
-                  className="block w-full border-b border-[#8a6d3b]/60 bg-[#4a4438] px-4 py-3.5 text-left text-base font-black text-[#ffb3c8] active:bg-[#5a5344]">
-                  Pedir em casamento
-                </button>
-              )}
-              {dialogue.npc && dialogue.idx === dialogue.lines.length - 1 &&
-                hero.spouse?.kind === "npc" && hero.spouse.npcId === dialogue.npc.id && (
-                <p className="border-b border-[#8a6d3b]/60 bg-[#4a4438] px-4 py-3.5 text-left text-base font-bold text-[#ffb3c8]">
-                  Cônjuge: vocês dividem o ouro e as bags. Divórcio em Herói &gt; Status.
-                </p>
-              )}
               {dialogue.companion && dialogue.idx === dialogue.lines.length - 1 && (
                 <button type="button"
                   onClick={() => { closeDialogue(); toggleCompanionWaiting(); }}
@@ -15442,7 +16353,7 @@ export function App() {
                 <span className="rounded-xl bg-[#2b2118] p-1.5"><ItemIcon kind="anel" size={40} /></span>
                 <span className="flex-1">
                   <span className="block font-black">Descansar na pousada</span>
-                  <span className="block text-xs font-semibold text-[#7a5a30]">Vida e mana cheias · HP {hero.hp}/{hero.maxHp} · MP {hero.mp}/{hero.maxMp}</span>
+                  <span className="block text-xs font-semibold text-[#7a5a30]">Vida e mana cheias · HP {hero.hp}/{effMaxHp} · MP {hero.mp}/{hero.maxMp}</span>
                 </span>
                 <b className="text-[#a87400]">10 gold</b>
               </button>
@@ -15518,7 +16429,7 @@ export function App() {
               </span>
             </div>
             <p className="mt-2 text-sm font-semibold text-[#7a5a30]">
-              HP {hero.hp}/{hero.maxHp} · MP {hero.mp}/{hero.maxMp} · Ataque {attackTotal} (atributo +{attrs.atk * ATTRIBUTE_BONUS.atk}) · Defesa {defenseTotal} (-{Math.floor(defenseTotal / 2)} de dano) · Habilidade: {v.skill} ({v.skillCost} MP)
+              HP {hero.hp}/{effMaxHp} · MP {hero.mp}/{hero.maxMp} · Ataque {attackTotal} (atributo +{attrs.atk * ATTRIBUTE_BONUS.atk}) · Defesa {defenseTotal} (-{Math.floor(defenseTotal / 2)} de dano) · Habilidade: {v.skill} ({v.skillCost} MP)
             </p>
 
             <p className="mt-4 text-xs font-black uppercase tracking-wider text-[#7a4a00]">Equipado no momento</p>

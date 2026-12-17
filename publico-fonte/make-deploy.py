@@ -71,7 +71,53 @@ def main() -> None:
     assets = sorted((SRC_PUBLIC / "assets").iterdir())
     js_path = next(p for p in assets if p.suffix == ".js")
     css_path = next(p for p in assets if p.suffix == ".css")
-    shutil.copy2(css_path, OUT / "public" / "assets" / css_path.name)
+    # CSS grande (árvore do Guerreiro, 2026-12-17) estoura o
+    # limite de argumento do upload arquivo a arquivo: corta em
+    # partes em fronteira de regra (profundidade de chaves zero)
+    # e o index linka as partes na ordem, mesmo efeito.
+    css_names = [css_path.name]
+    css_data = css_path.read_bytes()
+    if len(css_data) > MAX_FILE:
+        text = css_data.decode("utf-8")
+        parts_count = math.ceil(len(css_data) / 62_000)
+        bounds = []
+        depth = 0
+        in_str = None
+        esc = False
+        for i, ch in enumerate(text):
+            if in_str:
+                if esc:
+                    esc = False
+                elif ch == "\\":
+                    esc = True
+                elif ch == in_str:
+                    in_str = None
+                continue
+            if ch in "\"'":
+                in_str = ch
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+                if depth == 0:
+                    bounds.append(i + 1)
+        cuts = []
+        for k in range(1, parts_count):
+            target = len(text) * k // parts_count
+            cuts.append(min(bounds, key=lambda b: abs(b - target)))
+        pieces = []
+        start = 0
+        for cut in sorted(set(cuts)):
+            pieces.append(text[start:cut])
+            start = cut
+        pieces.append(text[start:])
+        css_names = []
+        for i, piece in enumerate(pieces):
+            name = f"{css_path.stem}-part{i}.css"
+            (OUT / "public" / "assets" / name).write_text(piece, encoding="utf-8")
+            css_names.append(name)
+    else:
+        shutil.copy2(css_path, OUT / "public" / "assets" / css_path.name)
 
     for jpg in [p for p in assets if p.suffix in (".jpg", ".jpeg")]:
         data = optimized_jpg(Image.open(jpg))
@@ -133,6 +179,13 @@ await import(url);
 
     index = (SRC_PUBLIC / "index.html").read_text(encoding="utf-8")
     index = index.replace(f"./assets/{js_path.name}", f"./assets/loader-{version}.js")
+    if css_names != [css_path.name]:
+        links = "\n    ".join(
+            f'<link rel="stylesheet" href="./assets/{name}" />' for name in css_names
+        )
+        index = index.replace(
+            f'<link rel="stylesheet" href="./assets/{css_path.name}" />', links,
+        )
     (OUT / "public" / "index.html").write_text(index, encoding="utf-8")
 
     files = sorted(p for p in OUT.rglob("*") if p.is_file())

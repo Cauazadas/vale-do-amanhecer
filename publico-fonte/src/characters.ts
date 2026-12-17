@@ -29,6 +29,7 @@ import { drawAbobora } from "./abobora";
 import { drawMusculoso } from "./musculoso";
 import { drawGato } from "./gato";
 import { drawPrincipalLpc } from "./principal-lpc";
+import { drawCachecol } from "./cachecol";
 
 export interface PersonOpts {
   beard?: boolean;
@@ -216,6 +217,25 @@ export function drawPerson(
      Principal, igual aos cavaleiros */
   if (app.style === "principal-lpc") {
     drawPrincipalLpc(ctx, cx, feetY, u, dir, frame, moving, {
+      time: opts.time,
+      anim: opts.principalAnim,
+      animProgress: opts.principalProgress,
+      attack: opts.attack !== undefined && opts.attack > 0 ? opts.attack : undefined,
+      hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
+    });
+    return;
+  }
+  /* Guerreiro do Cachecol Vermelho: recortes das folhas
+     que Cauã mandou — parado (idle) e caminhando (walk,
+     espada na mão) nas 4 direções retas, sem correr, e o
+     corte de espada com arco azul da folha na luta (ver
+     cachecol.ts); traje opcional do Status no teste — o
+     Personagem Principal segue o principal/padrão. Usa o
+     mesmo canal de animação do Principal, igual aos
+     cavaleiros */
+  if (app.style === "cachecol-vermelho") {
+    drawCachecol(ctx, cx, feetY, u, dir, frame, moving, {
       time: opts.time,
       anim: opts.principalAnim,
       animProgress: opts.principalProgress,

@@ -9,6 +9,7 @@
    expira em segundos e o progresso fica no aparelho/conta.
    Se o banco falhar, cai para a memória local (degradado). */
 import crypto from 'node:crypto';
+import { nomeSeguro } from './_nomes.js';
 
 const newId = (prefix) => `${prefix}-${Date.now().toString(36)}-${crypto.randomBytes(5).toString('hex')}`;
 const mem = (globalThis.__valeOnline ??= new Map());
@@ -162,7 +163,7 @@ const DIRS = ['up', 'down', 'left', 'right'];
 const VOCATIONS = ['guerreiro', 'mago', 'arqueiro', 'sacerdote'];
 /* trajes conforme a fase teste: base (começo), sombrio (Manto
    Sombrio) e os demais; 'manto' de cliente antigo vira 'sombrio' */
-const STYLES = ['padrao', 'principal', 'base', 'ninja', 'casaco', 'dourado', 'coelho', 'prateado', 'criador', 'sombrio', 'cavaleiro', 'capa-vermelha', 'preto', 'capa-azul', 'principal-lpc', 'abobora', 'musculoso'];
+const STYLES = ['padrao', 'principal', 'base', 'ninja', 'casaco', 'dourado', 'coelho', 'prateado', 'criador', 'sombrio', 'cavaleiro', 'capa-vermelha', 'preto', 'capa-azul', 'principal-lpc', 'abobora', 'musculoso', 'cachecol-vermelho'];
 const EQUIP_IDS = new Set([
   'espada-amanhecer', 'cajado-cristal', 'arco-floresta', 'cajado-sagrado',
   'espada-ferro', 'arco-longo', 'cajado-arcano', 'espada-gelo',
@@ -305,6 +306,11 @@ const BATTLE_KEEP_MS = 1000 * 60 * 30;
 
 const clean = (v, max = 40) =>
   String(v ?? '').replace(/[<>\u0000-\u001f\u007f]/g, '').trim().slice(0, max);
+/* nome é só letra: personagem antigo fora da regra aparece
+   como "Herói" para os outros no online, sem apagar nem
+   renomear o save de ninguém (ver api/_nomes.js) */
+const safeName = (v) => nomeSeguro(clean(v, 24));
+const safeSpouseName = (v) => nomeSeguro(clean(v, 24), '');
 const pick = (v, arr, fallback) => (arr.includes(v) ? v : fallback);
 const clampNum = (v, min, max, fallback = 0) => {
   const n = Number(v);
@@ -317,7 +323,7 @@ const playerIdOf = (token, slot) =>
 
 function publicPlayer(p) {
   return {
-    id: p.id, name: p.name, level: p.level, area: p.area,
+    id: p.id, name: safeName(p.name), level: p.level, area: p.area,
     x: p.x, y: p.y, dir: p.dir, moving: p.moving, run: p.run,
     gender: p.gender, hair: p.hair, outfit: p.outfit,
     vocation: p.vocation, style: p.style, equipped: p.equipped,
@@ -325,7 +331,7 @@ function publicPlayer(p) {
     attacking: p.attacking === true,
     hp: p.hp ?? null, maxHp: p.maxHp ?? null,
     bagSlots: Math.round(clampNum(p.bagSlots, 0, 25, 0)),
-    spouseName: clean(p.spouseName, 24),
+    spouseName: safeSpouseName(p.spouseName),
     at: p.at,
   };
 }
@@ -384,7 +390,7 @@ async function presenceHandler(req, res) {
   const slot = Math.min(2, Math.max(0, Math.floor(Number(body.slot) || 0)));
   const selfId = playerIdOf(token, slot);
   const now = Date.now();
-  const name = clean(body.name, 24) || 'Aventureiro';
+  const name = safeName(body.name);
   const level = Math.min(99, Math.max(1, Math.floor(Number(body.level) || 1)));
   const area = pick(body.area, AREAS, 'vila');
 
@@ -445,7 +451,7 @@ async function presenceHandler(req, res) {
         hp: Math.round(clampNum(body.hp, 0, 9999, 0)) || null,
         maxHp: Math.round(clampNum(body.maxHp, 1, 9999, 0)) || null,
         bagSlots: Math.round(clampNum(body.bagSlots, 0, 25, 0)),
-        spouseName: clean(body.spouseName, 24),
+        spouseName: safeSpouseName(body.spouseName),
         at: now,
       });
     }
@@ -457,7 +463,7 @@ async function presenceHandler(req, res) {
     return res.status(200).json({
       ok: true, selfId, now,
       players: players.map(publicPlayer),
-      messages,
+      messages: messages.map((m) => ({ ...m, name: safeName(m.name) })),
     });
   } catch (err) {
     return res.status(500).json({ error: 'server' });
@@ -472,7 +478,7 @@ const memberOfPath = (id) => `vale-party-of/${id}.json`;
 
 function publicMember(m) {
   return {
-    id: m.id, name: m.name, level: m.level, vocation: m.vocation,
+    id: m.id, name: safeName(m.name), level: m.level, vocation: m.vocation,
     hp: m.hp, maxHp: m.maxHp, area: m.area, online: m.online !== false,
   };
 }
@@ -487,7 +493,7 @@ function publicBattle(b) {
     boss: !!b.boss, hp: Math.max(0, b.hp), maxHp: b.maxHp,
     status: b.status, round: b.round, turnId: b.turnId,
     participants: b.participants.map((p) => ({
-      id: p.id, name: p.name, level: p.level, vocation: p.vocation,
+      id: p.id, name: safeName(p.name), level: p.level, vocation: p.vocation,
       hp: Math.max(0, p.hp), maxHp: p.maxHp, state: p.state,
     })),
     log: b.log.slice(0, 6), rewards: b.rewards ?? null,
@@ -648,7 +654,7 @@ async function partyHandler(req, res) {
   const now = Date.now();
   const self = {
     id: selfId,
-    name: clean(body.name, 24) || 'Aventureiro',
+    name: safeName(body.name),
     level: Math.min(99, Math.max(1, Math.floor(Number(body.level) || 1))),
     vocation: pick(body.vocation, VOCATIONS, 'guerreiro'),
     hp: Math.round(clampNum(body.hp, 0, 9999, 1)),
@@ -784,7 +790,7 @@ async function partyHandler(req, res) {
         if (pres.area !== area) continue;
         if (Math.hypot((pres.x ?? 0) - sx, (pres.y ?? 0) - sy) > 620) continue;
         participants.push({
-          id: m.id, name: m.name, level: m.level, vocation: m.vocation,
+          id: m.id, name: safeName(m.name), level: m.level, vocation: m.vocation,
           hp: m.hp, maxHp: m.maxHp, area, state: 'active', hits: 0, defBonus: 0,
         });
       }
@@ -902,7 +908,7 @@ async function partyHandler(req, res) {
       ok: true, selfId, now,
       party: publicParty(party),
       invite: invite && !party
-        ? { fromId: invite.fromId, fromName: invite.fromName, fromLevel: invite.fromLevel, at: invite.at }
+        ? { fromId: invite.fromId, fromName: safeName(invite.fromName), fromLevel: invite.fromLevel, at: invite.at }
         : null,
       battle: publicBattle(battle),
     });
@@ -1186,7 +1192,7 @@ async function marriageStateFor(playerId, heroId) {
     marriage = {
       id: row.id,
       status: row.status,
-      partnerName: sideA ? row.nameB : row.nameA,
+      partnerName: safeName(sideA ? row.nameB : row.nameA),
       partnerId: sideA ? row.playerB : row.playerA,
       since: row.createdAt,
       version: row.version ?? 0,
@@ -1203,7 +1209,7 @@ async function marriageStateFor(playerId, heroId) {
       && (p.fromPlayer === playerId || p.toPlayer === playerId))
     .sort(byCreatedDesc);
   const shape = (p) => (p ? {
-    id: p.id, fromName: p.fromName, fromId: p.fromPlayer,
+    id: p.id, fromName: safeName(p.fromName), fromId: p.fromPlayer,
     toId: p.toPlayer, expiresAt: p.expiresAt,
   } : null);
   return {
@@ -1251,12 +1257,12 @@ async function friendStateFor(playerId, heroId) {
       playerId: otherId,
       /* online: nome/nível/área de agora; offline: o nome de
          quando a amizade foi aceita */
-      name: presence?.name ?? (sideA ? r.nameB : r.nameA),
+      name: safeName(presence?.name ?? (sideA ? r.nameB : r.nameA)),
       online: !!presence,
       level: presence?.level ?? null,
       area: presence?.area ?? null,
       vocation: presence?.vocation ?? null,
-      spouseName: presence?.spouseName ?? '',
+      spouseName: safeSpouseName(presence?.spouseName ?? ''),
     };
   }).sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));
   const requests = (await recordsOf('vale-friend-request/'))
@@ -1264,8 +1270,8 @@ async function friendStateFor(playerId, heroId) {
       && (r.fromPlayer === playerId || r.toPlayer === playerId))
     .sort(byCreatedDesc);
   const shape = (r) => ({
-    id: r.id, fromName: r.fromName, fromId: r.fromPlayer,
-    toName: r.toName ?? '', toId: r.toPlayer, expiresAt: r.expiresAt,
+    id: r.id, fromName: safeName(r.fromName), fromId: r.fromPlayer,
+    toName: safeName(r.toName ?? ''), toId: r.toPlayer, expiresAt: r.expiresAt,
   });
   return {
     ok: true,
@@ -1323,7 +1329,7 @@ async function marriageHandler(req, res) {
       /* casado com NPC não está nos casamentos, mas a presença
          avisa o nome do cônjuge */
       if (presence.spouseName) {
-        return res.status(200).json(marriageFail(`Essa pessoa já é casada com ${clean(presence.spouseName, 24)}.`));
+        return res.status(200).json(marriageFail(`Essa pessoa já é casada com ${safeName(presence.spouseName)}.`));
       }
       const pending = (await recordsOf('vale-marriage-proposal/')).some(
         (p) => p.status === 'pending'
@@ -1333,7 +1339,7 @@ async function marriageHandler(req, res) {
       }
       const proposal = {
         id: newId('p'), fromPlayer: playerId, toPlayer: toPlayerId,
-        fromHero: heroId, fromName: clean(body.name, 24) || 'Herói',
+        fromHero: heroId, fromName: safeName(body.name),
         status: 'pending', marriageId: null,
         createdAt: now, expiresAt: now + PROPOSAL_TTL_MS, updatedAt: now,
       };
@@ -1362,7 +1368,7 @@ async function marriageHandler(req, res) {
         id: newId('m'),
         playerA: proposal.fromPlayer, playerB: playerId,
         heroA: proposal.fromHero, heroB: heroId,
-        nameA: proposal.fromName, nameB: clean(body.name, 24) || 'Herói',
+        nameA: proposal.fromName, nameB: safeName(body.name),
         status: 'pending_merge', pool: null, version: 0,
         mergeA: null, mergeB: null,
         lastSyncA: '', lastSyncB: '', lastSyncBaseA: -1, lastSyncBaseB: -1,
@@ -1519,22 +1525,22 @@ async function friendHandler(req, res) {
       }
       const mine = await friendshipsOf(playerId, heroId);
       if (mine.some((r) => r.playerA === toPlayerId || r.playerB === toPlayerId)) {
-        return res.status(200).json(friendFail(`Você e ${clean(presence.name, 24)} já são amigos.`));
+        return res.status(200).json(friendFail(`Você e ${safeName(presence.name)} já são amigos.`));
       }
       const pending = (await recordsOf('vale-friend-request/')).filter(
         (r) => r.status === 'pending'
           && ((r.fromPlayer === playerId && r.toPlayer === toPlayerId)
             || (r.fromPlayer === toPlayerId && r.toPlayer === playerId)));
       if (pending.some((r) => r.fromPlayer === playerId)) {
-        return res.status(200).json(friendFail(`Pedido de amizade para ${clean(presence.name, 24)} já foi enviado, esperando resposta.`));
+        return res.status(200).json(friendFail(`Pedido de amizade para ${safeName(presence.name)} já foi enviado, esperando resposta.`));
       }
       if (pending.length > 0) {
-        return res.status(200).json(friendFail(`${clean(presence.name, 24)} já te mandou um pedido de amizade. Aceita ele!`));
+        return res.status(200).json(friendFail(`${safeName(presence.name)} já te mandou um pedido de amizade. Aceita ele!`));
       }
       const request = {
         id: newId('f'), fromPlayer: playerId, toPlayer: toPlayerId,
-        fromHero: heroId, fromName: clean(body.name, 24) || 'Herói',
-        toName: clean(presence.name, 24), status: 'pending',
+        fromHero: heroId, fromName: safeName(body.name),
+        toName: safeName(presence.name), status: 'pending',
         createdAt: now, expiresAt: now + FRIEND_REQUEST_TTL_MS, updatedAt: now,
       };
       await writeJson(friendRequestPath(request.id), request);
@@ -1561,7 +1567,7 @@ async function friendHandler(req, res) {
           id: newId('a'),
           playerA: request.fromPlayer, playerB: playerId,
           heroA: request.fromHero, heroB: heroId,
-          nameA: request.fromName, nameB: clean(body.name, 24) || 'Herói',
+          nameA: request.fromName, nameB: safeName(body.name),
           createdAt: now, updatedAt: now,
         };
         writes.push([friendshipPath(friendship.id), friendship]);

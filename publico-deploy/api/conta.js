@@ -17,6 +17,7 @@
    - Save: conflito entre aparelhos fica com o mais recente
      (savedAt maior vence; o outro recebe o save vencedor). */
 import crypto from 'node:crypto';
+import { mensagemNome, problemaNome } from './_nomes.js';
 
 const SESSION_DAYS = 30;
 const MAX_DATA_CHARS = 60000;
@@ -226,10 +227,17 @@ export default async function handler(req, res) {
       if (!ipAllowed(req, action)) {
         return res.status(429).json(fail('Muitas contas criadas daqui. Espera um pouco e tenta de novo.'));
       }
-      const username = String(body.username ?? '').trim();
+      const username = String(body.username ?? '').normalize('NFC').trim();
       const password = String(body.password ?? '');
-      if (!/^[A-Za-z0-9_.-]{3,20}$/.test(username)) {
-        return res.status(400).json(fail('Usuário precisa ter de 3 a 20 letras, números, ponto, traço ou underline, sem espaço.'));
+      /* conta nova: só letras, sem vulgar, número ou símbolo.
+         Conta antiga fora da regra continua entrando normal
+         (loginAccount não passa por aqui). */
+      const problema = problemaNome(username, { espaco: false });
+      if (problema) {
+        return res.status(400).json(fail(mensagemNome(problema, 'usuario')));
+      }
+      if (!/^\p{L}{3,20}$/u.test(username)) {
+        return res.status(400).json(fail('Usuário precisa ter de 3 a 20 letras, sem espaço.'));
       }
       if (password.length < 8 || password.length > 200) {
         return res.status(400).json(fail('Senha precisa ter pelo menos 8 caracteres.'));
