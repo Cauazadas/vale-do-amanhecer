@@ -8,6 +8,8 @@
    devolve token de ninguém. */
 import type { Appearance, AreaId, Dir } from "./game";
 import type { SharedPool } from "./marriage-pool";
+import type { MountKind } from "./montaria";
+import type { AcompanhanteKind } from "./mascote";
 
 export type { SharedPool };
 
@@ -25,6 +27,8 @@ export interface RemotePlayer extends Appearance {
   run: number;
   equipped: Record<string, string | null>;
   mounted?: boolean;
+  /** qual montaria (raposa/leao); ausente em versão antiga = raposa */
+  mountKind?: MountKind;
   attacking?: boolean;
   hp?: number | null;
   maxHp?: number | null;
@@ -33,6 +37,16 @@ export interface RemotePlayer extends Appearance {
       dois cabe junto nas bags */
   bagSlots?: number;
   spouseName?: string;
+  /** acompanhante escolhido pelo jogador (Herói > Mascote):
+      caua/goblin/nenhum, com a posição dele no mapa para os
+      outros verem o mascote seguindo o dono. petX/petY = -1
+      (versão antiga) = não desenha acompanhante nenhum. */
+  companionKind?: AcompanhanteKind;
+  petX?: number;
+  petY?: number;
+  petDir?: Dir;
+  petMoving?: boolean;
+  petAttacking?: boolean;
   at: number;
 }
 
@@ -63,11 +77,19 @@ export interface PresencePayload {
   style: string;
   equipped: Record<string, string | null>;
   mounted?: boolean;
+  /** qual montaria (raposa/leao); ausente em versão antiga = raposa */
+  mountKind?: MountKind;
   attacking?: boolean;
   hp: number;
   maxHp: number;
   bagSlots?: number;
   spouseName?: string;
+  companionKind?: AcompanhanteKind;
+  petX?: number;
+  petY?: number;
+  petDir?: Dir;
+  petMoving?: boolean;
+  petAttacking?: boolean;
   write: boolean;
   chatSince: number;
 }
@@ -122,11 +144,43 @@ export async function sendPresence(payload: PresencePayload): Promise<{
   players: RemotePlayer[];
   messages: RemoteChatMessage[];
 } | null> {
-  const data = await post("presence", { ...payload });
+  const data = await post("presence", {
+    ...payload,
+    mounted: !!payload.mounted,
+    mountKind: payload.mountKind === "leao" ? "leao" : "raposa",
+    attacking: !!payload.attacking,
+    hp: Math.max(0, Math.round(payload.hp)),
+    maxHp: Math.max(1, Math.round(payload.maxHp)),
+    bagSlots: Math.max(0, Math.round(payload.bagSlots ?? 0)),
+    spouseName: payload.spouseName ?? "",
+    companionKind: payload.companionKind ?? "caua",
+    petX: Math.round(payload.petX ?? -1),
+    petY: Math.round(payload.petY ?? -1),
+    petDir: payload.petDir ?? "down",
+    petMoving: !!payload.petMoving,
+    petAttacking: !!payload.petAttacking,
+  });
   if (!data || data.ok !== true) return null;
+  /* só Mago e Guerreiro: jogador de versão antiga ainda
+     online como vocação removida aparece convertido aqui
+     (Arqueiro -> Guerreiro, Sacerdote -> Mago), sem o item
+     removido que ele tinha equipado */
+  const removedEquip = new Set(["arco-floresta", "arco-longo", "cajado-sagrado"]);
+  const players = (Array.isArray(data.players) ? (data.players as RemotePlayer[]) : [])
+    .map((pl) => ({
+      ...pl,
+      vocation: pl.vocation === "mago" || (pl.vocation as string) === "sacerdote"
+        ? "mago" as const : "guerreiro" as const,
+      equipped: Object.fromEntries(
+        Object.entries(pl.equipped ?? {}).map(([slot, id]) => [
+          slot,
+          id && removedEquip.has(id.split("@")[0] ?? "") ? null : id,
+        ]),
+      ),
+    }));
   return {
     selfId: String(data.selfId ?? ""),
-    players: Array.isArray(data.players) ? (data.players as RemotePlayer[]) : [],
+    players,
     messages: Array.isArray(data.messages) ? (data.messages as RemoteChatMessage[]) : [],
   };
 }

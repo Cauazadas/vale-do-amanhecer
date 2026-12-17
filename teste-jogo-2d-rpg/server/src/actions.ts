@@ -183,11 +183,18 @@ const onlinePlayerShape = z.object({
   style: z.string(),
   equipped: z.record(z.string(), z.string().nullable()),
   mounted: z.boolean(),
+  mountKind: z.string(),
   attacking: z.boolean(),
   hp: z.number(),
   maxHp: z.number(),
   bagSlots: z.number(),
   spouseName: z.string(),
+  companionKind: z.string(),
+  petX: z.number(),
+  petY: z.number(),
+  petDir: z.string(),
+  petMoving: z.boolean(),
+  petAttacking: z.boolean(),
   at: z.number(),
 });
 
@@ -216,6 +223,23 @@ function cleanOnlineName(v: string): string {
   return nomeSeguro(cleanOnlineText(v, 24));
 }
 
+/* Só Mago e Guerreiro no Vale: presença de versão antiga com
+   vocação removida entra convertida (Arqueiro -> Guerreiro,
+   Sacerdote -> Mago), na escrita e na leitura, e item removido
+   equipado não aparece para os outros jogadores. */
+const cleanVocation = (v: string): string =>
+  v === "mago" || v === "sacerdote" ? "mago" : "guerreiro";
+const REMOVED_EQUIP_BASE_IDS = new Set(["arco-floresta", "arco-longo", "cajado-sagrado"]);
+const cleanEquipped = (
+  equipped: Record<string, string | null>,
+): Record<string, string | null> =>
+  Object.fromEntries(
+    Object.entries(equipped).map(([slot, id]) => [
+      slot,
+      id && REMOVED_EQUIP_BASE_IDS.has(id.split("@")[0] ?? "") ? null : id,
+    ]),
+  );
+
 /* ---------- casamento entre jogadores online (teste) ----------
    Pedido e aceite pelo Chat Global; casando, SÓ o gold dos
    dois vira um saldo único sincronizado no servidor (soma o
@@ -234,8 +258,7 @@ const MERGE_TTL_MS = 3 * 60 * 1000;
    repartir os itens equilibrando o valor dos dois lados
    (mesma tabela do cliente; item sem preço vale 0) */
 const EQUIP_PRICES: Record<string, number> = {
-  "espada-amanhecer": 0, "cajado-cristal": 0, "arco-floresta": 0,
-  "cajado-sagrado": 0, "espada-ferro": 80, "arco-longo": 120,
+  "espada-amanhecer": 0, "cajado-cristal": 0, "espada-ferro": 80,
   "cajado-arcano": 160, "espada-gelo": 220, "clava": 60,
   "elmo-couro": 0, "elmo-ferro": 70, "elmo-cristal": 180,
   "armadura-leve": 0, "armadura-malha": 110, "armadura-cristal": 260,
@@ -244,6 +267,15 @@ const EQUIP_PRICES: Record<string, number> = {
   "amuleto-madeira": 0, "anel-forca": 130, "anel-gelo": 240,
   "anel-roxo": 50, "escudo-explorador": 150, "colar-explorador": 170,
   "elmo-explorador": 190, "armadura-explorador": 260,
+  /* as 18 espadas novas de Leo (drop difícil; Lendárias e
+     Divinas só do Guardião do Calabouço) */
+  "espada-nova-ferro": 90, "espada-nova-curva": 110, "espada-nova-fendida": 130,
+  "espada-nova-vigia": 220, "espada-nova-serrilhada": 260, "espada-nova-florestal": 300,
+  "espada-nova-mar": 520, "espada-nova-azurita": 600, "espada-nova-guardiao": 720,
+  "espada-nova-sombria": 1200, "espada-nova-eterea": 1400, "espada-nova-caos": 1700,
+  "espada-nova-solar": 3200, "espada-nova-imperial": 3800, "espada-nova-leao": 4500,
+  "espada-nova-celestial": 7000, "espada-nova-primordial": 8500,
+  "espada-nova-deus-guerra": 10000,
 };
 /* Versões de raridade dropadas de monstros chegam como
    "base@raridade" (ex.: "cajado-arcano@mitica"), só para as
@@ -252,10 +284,10 @@ const EQUIP_PRICES: Record<string, number> = {
    (Espada de Gelo, clava, anel roxo, Explorador) não tem
    variante: id com "@" dele é desconhecido e sai do pool. */
 const RARITY_PRICE_MULTIPLIERS: Record<string, number> = {
-  incomum: 1.8, rara: 3.2, epica: 6, lendaria: 11, mitica: 20,
+  incomum: 1.8, rara: 3.2, epica: 6, lendaria: 11, divina: 15, mitica: 20,
 };
 const RARITY_DROP_BASE_IDS = new Set([
-  "espada-ferro", "arco-longo", "cajado-arcano",
+  "espada-ferro", "cajado-arcano",
   "elmo-ferro", "elmo-cristal", "armadura-malha", "armadura-cristal",
   "escudo-ferro", "escudo-gelo", "botas-reforcadas", "botas-vento",
   "amuleto-madeira", "anel-forca", "anel-gelo",
@@ -552,7 +584,7 @@ async function friendStateFor(
       online: !!presence,
       level: presence?.level ?? null,
       area: presence?.area ?? null,
-      vocation: presence?.vocation ?? null,
+      vocation: presence ? cleanVocation(presence.vocation) : null,
       spouseName: nomeSeguro(presence?.spouseName ?? "", ""),
     };
   }).sort((a, b) =>
@@ -939,11 +971,21 @@ export const Actions = {
       style: z.string().max(20),
       equipped: z.record(z.string().max(20), z.string().max(60).nullable()),
       mounted: z.boolean(),
+      mountKind: z.enum(["raposa", "leao"]).optional(),
       attacking: z.boolean(),
       hp: z.number().int().min(0).max(100000),
       maxHp: z.number().int().min(1).max(100000),
       bagSlots: z.number().int().min(0).max(60).optional(),
       spouseName: z.string().max(40).optional(),
+      /* acompanhante escolhido (Herói > Mascote): versão antiga
+         não manda e entra como Cauã jr sem posição (-1), que os
+         outros simplesmente não desenham */
+      companionKind: z.enum(["caua", "goblin", "slime", "raposinha", "lobinho", "gatinho", "dragaozinho", "nenhum"]).optional(),
+      petX: z.number().min(-500).max(10000).optional(),
+      petY: z.number().min(-500).max(10000).optional(),
+      petDir: z.enum(["up", "down", "left", "right"]).optional(),
+      petMoving: z.boolean().optional(),
+      petAttacking: z.boolean().optional(),
       write: z.boolean(),
       chatSince: z.number().min(0),
     }),
@@ -972,15 +1014,22 @@ export const Actions = {
           gender: args.gender,
           hair: args.hair,
           outfit: args.outfit,
-          vocation: args.vocation,
+          vocation: cleanVocation(args.vocation),
           style: args.style,
-          equipped: JSON.stringify(args.equipped),
+          equipped: JSON.stringify(cleanEquipped(args.equipped)),
           mounted: args.mounted ? 1 : 0,
+          mountKind: args.mountKind === "leao" ? "leao" : "raposa",
           attacking: args.attacking ? 1 : 0,
           hp: args.hp,
           maxHp: args.maxHp,
           bagSlots: args.bagSlots ?? 0,
           spouseName: nomeSeguro(cleanOnlineText(args.spouseName ?? "", 24), ""),
+          companionKind: args.companionKind ?? "caua",
+          petX: Math.round(args.petX ?? -1),
+          petY: Math.round(args.petY ?? -1),
+          petDir: args.petDir ?? "down",
+          petMoving: args.petMoving ? 1 : 0,
+          petAttacking: args.petAttacking ? 1 : 0,
           updatedAt: now,
         };
         await db
@@ -1013,10 +1062,20 @@ export const Actions = {
           id: r.playerId, name: nomeSeguro(r.name), level: r.level, area: r.area,
           x: r.x, y: r.y, dir: r.dir, moving: r.moving === 1, run: r.run,
           gender: r.gender, hair: r.hair, outfit: r.outfit,
-          vocation: r.vocation, style: r.style, equipped,
-          mounted: r.mounted === 1, attacking: r.attacking === 1,
+          vocation: cleanVocation(r.vocation), style: r.style,
+          equipped: cleanEquipped(equipped),
+          mounted: r.mounted === 1,
+          mountKind: r.mountKind === "leao" ? "leao" : "raposa",
+          attacking: r.attacking === 1,
           hp: r.hp, maxHp: r.maxHp, bagSlots: r.bagSlots,
-          spouseName: nomeSeguro(r.spouseName, ""), at: r.updatedAt,
+          spouseName: nomeSeguro(r.spouseName, ""),
+          companionKind: ["goblin", "slime", "raposinha", "lobinho", "gatinho", "dragaozinho", "nenhum"].includes(r.companionKind)
+            ? r.companionKind : "caua",
+          petX: r.petX, petY: r.petY,
+          petDir: ["up", "down", "left", "right"].includes(r.petDir) ? r.petDir : "down",
+          petMoving: r.petMoving === 1,
+          petAttacking: r.petAttacking === 1,
+          at: r.updatedAt,
         };
       });
       const since = args.chatSince > 0 ? args.chatSince : now - CHAT_KEEP_MS;

@@ -91,6 +91,8 @@ export const onlinePresence = sqliteTable("online_presence", {
   style: text("style").notNull(),
   equipped: text("equipped").notNull().default("{}"),
   mounted: integer("mounted").notNull().default(0),
+  /* qual montaria o jogador escolheu: "raposa" ou "leao" */
+  mountKind: text("mount_kind").notNull().default("raposa"),
   attacking: integer("attacking").notNull().default(0),
   hp: integer("hp").notNull().default(1),
   maxHp: integer("max_hp").notNull().default(1),
@@ -100,6 +102,17 @@ export const onlinePresence = sqliteTable("online_presence", {
      Online mostrar quem já é casado */
   bagSlots: integer("bag_slots").notNull().default(0),
   spouseName: text("spouse_name").notNull().default(""),
+  /* acompanhante escolhido (troca em Herói > Mascote): "caua"
+     (Cauã jr, o de sempre), "goblin" (Goblin Feiticeiro) ou
+     "nenhum" — os outros jogadores veem o mascote seguindo o
+     dono no mapa. pet_x/pet_y = -1 em versão antiga, sem
+     posição do acompanhante (aí ele não é desenhado). */
+  companionKind: text("companion_kind").notNull().default("caua"),
+  petX: integer("pet_x").notNull().default(-1),
+  petY: integer("pet_y").notNull().default(-1),
+  petDir: text("pet_dir").notNull().default("down"),
+  petMoving: integer("pet_moving").notNull().default(0),
+  petAttacking: integer("pet_attacking").notNull().default(0),
   updatedAt: integer("updated_at").notNull(),
 });
 

@@ -1,7 +1,7 @@
 {
   "ok": true,
-  "audited_at_ms": 1797526419562,
-  "audit_dir": "/home/hatch/workspace/ts-spaces/jogo-2d-rpg/audits/2026-12-17T16-53-26Z-922017557",
-  "rendered_data_digest": "80678e4fd8b16636da766d513700f4b96e1c69ea5a22ba6a01cfa0c5725316e7",
+  "audited_at_ms": 1797541539245,
+  "audit_dir": "/home/hatch/workspace/ts-spaces/jogo-2d-rpg/audits/2026-12-17T21-05-25Z-323673435",
+  "rendered_data_digest": "1727e3844f98d6614137ca028fd1c24cfa27971fec2355385da6e8d71739ecbf",
   "rendered_blob_digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 }

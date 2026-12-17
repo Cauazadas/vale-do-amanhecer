@@ -161,6 +161,12 @@ function sweep(now) {
 const AREAS = ['vila', 'vilarejo', 'calabouco', 'floresta-paz', 'floresta', 'caverna', 'taverna', 'mamaco', 'masmorra', 'masmorra2', 'masmorra3', 'oeste', 'aldeia', 'campos'];
 const DIRS = ['up', 'down', 'left', 'right'];
 const VOCATIONS = ['guerreiro', 'mago', 'arqueiro', 'sacerdote'];
+/* só Mago e Guerreiro: presença de versão antiga com vocação
+   removida entra convertida (Arqueiro -> Guerreiro,
+   Sacerdote -> Mago), e item removido equipado não aparece */
+const cleanVocation = (v) => (v === 'mago' || v === 'sacerdote' ? 'mago' : 'guerreiro');
+const REMOVED_EQUIP_BASE_IDS = new Set(['arco-floresta', 'arco-longo', 'cajado-sagrado']);
+const COMPANION_KINDS = ['caua', 'goblin', 'slime', 'raposinha', 'lobinho', 'gatinho', 'dragaozinho', 'nenhum'];
 /* trajes conforme a fase teste: base (começo), sombrio (Manto
    Sombrio) e os demais; 'manto' de cliente antigo vira 'sombrio' */
 const STYLES = ['padrao', 'principal', 'base', 'ninja', 'casaco', 'dourado', 'coelho', 'prateado', 'criador', 'sombrio', 'cavaleiro', 'capa-vermelha', 'preto', 'capa-azul', 'principal-lpc', 'abobora', 'musculoso', 'cachecol-vermelho'];
@@ -172,12 +178,25 @@ const EQUIP_IDS = new Set([
   'escudo-gelo', 'botas-viagem', 'botas-reforcadas', 'botas-vento',
   'amuleto-madeira', 'anel-forca', 'anel-gelo', 'clava', 'anel-roxo',
   'escudo-explorador', 'colar-explorador', 'elmo-explorador', 'armadura-explorador',
+  /* 18 espadas + 18 cajados novos (drop difícil) */
+  'espada-nova-ferro', 'espada-nova-curva', 'espada-nova-fendida',
+  'espada-nova-vigia', 'espada-nova-serrilhada', 'espada-nova-florestal',
+  'espada-nova-mar', 'espada-nova-azurita', 'espada-nova-guardiao',
+  'espada-nova-sombria', 'espada-nova-eterea', 'espada-nova-caos',
+  'espada-nova-solar', 'espada-nova-imperial', 'espada-nova-leao',
+  'espada-nova-celestial', 'espada-nova-primordial', 'espada-nova-deus-guerra',
+  'cajado-novo-cristal-azul', 'cajado-novo-orbe-lunar', 'cajado-novo-orbe-madeira',
+  'cajado-novo-cristal-folha', 'cajado-novo-orbe-natureza', 'cajado-novo-orbe-vinha',
+  'cajado-novo-cajado-marinho', 'cajado-novo-cajado-safira', 'cajado-novo-orbe-arcano',
+  'cajado-novo-cajado-abissal', 'cajado-novo-cajado-portal', 'cajado-novo-orbe-cranio',
+  'cajado-novo-cajado-angelical', 'cajado-novo-cajado-leao', 'cajado-novo-orbe-solar',
+  'cajado-novo-cajado-celestial', 'cajado-novo-cajado-fenix', 'cajado-novo-orbe-cosmico',
 ]);
 /* drops de armas/armaduras por raridade (mesmas tabelas do
    cliente/teste): id salvo e base@raridade, mesmo ícone */
-const RARITY_IDS = ['incomum', 'rara', 'epica', 'lendaria', 'mitica'];
+const RARITY_IDS = ['incomum', 'rara', 'epica', 'lendaria', 'divina', 'mitica'];
 const RARITY_DROP_BASES = new Set([
-  'espada-ferro', 'arco-longo', 'cajado-arcano', 'elmo-ferro',
+  'espada-ferro', 'cajado-arcano', 'elmo-ferro',
   'elmo-cristal', 'armadura-malha', 'armadura-cristal', 'escudo-ferro',
   'escudo-gelo', 'botas-reforcadas', 'botas-vento', 'amuleto-madeira',
   'anel-forca', 'anel-gelo',
@@ -248,21 +267,65 @@ const hasExactDamage = (type) => isMamacoMonster(type) || typeof monsterDef(type
    cliente (App.tsx DROP_TABLES) — chance de cair e pesos de
    raridade somando 100%. Em party cada jogador rola o seu. */
 const DROP_TABLES = {
-  comum: { chance: 0.08, weights: { comum: 58, incomum: 26, rara: 10, epica: 4, lendaria: 1.5, mitica: 0.5 } },
-  forte: { chance: 0.14, weights: { comum: 42, incomum: 30, rara: 17, epica: 7, lendaria: 3, mitica: 1 } },
-  elite: { chance: 0.45, weights: { comum: 18, incomum: 27, rara: 27, epica: 17, lendaria: 8, mitica: 3 } },
-  masmorra: { chance: 0.2, weights: { comum: 30, incomum: 30, rara: 22, epica: 11, lendaria: 5, mitica: 2 } },
-  chefe: { chance: 0.8, weights: { comum: 8, incomum: 20, rara: 30, epica: 24, lendaria: 12, mitica: 6 } },
-  guardiao: { chance: 1, weights: { comum: 0, incomum: 8, rara: 24, epica: 32, lendaria: 22, mitica: 14 } },
+  comum: { chance: 0.08, weights: { comum: 62, incomum: 27, rara: 8, epica: 2.5, lendaria: 0, divina: 0, mitica: 0.5 } },
+  forte: { chance: 0.14, weights: { comum: 45, incomum: 31, rara: 16, epica: 7, lendaria: 0, divina: 0, mitica: 1 } },
+  elite: { chance: 0.45, weights: { comum: 20, incomum: 29, rara: 29, epica: 18, lendaria: 0, divina: 0, mitica: 4 } },
+  masmorra: { chance: 0.2, weights: { comum: 32, incomum: 31, rara: 24, epica: 11, lendaria: 0, divina: 0, mitica: 2 } },
+  chefe: { chance: 0.8, weights: { comum: 9, incomum: 22, rara: 33, epica: 29, lendaria: 0, divina: 0, mitica: 7 } },
+  /* Guardião: só Lendária (70%) ou Divina (30%) */
+  guardiao: { chance: 1, weights: { comum: 0, incomum: 0, rara: 0, epica: 0, lendaria: 70, divina: 30, mitica: 0 } },
 };
+/* só espada (Guerreiro) e cajado (Mago): arco saiu do jogo */
 const DROP_WEAPON_BASES = {
-  comum: ['espada-ferro', 'arco-longo'],
-  forte: ['espada-ferro', 'arco-longo', 'cajado-arcano'],
-  elite: ['arco-longo', 'cajado-arcano'],
-  masmorra: ['espada-ferro', 'arco-longo', 'cajado-arcano'],
-  chefe: ['arco-longo', 'cajado-arcano', 'espada-ferro'],
-  guardiao: ['cajado-arcano', 'arco-longo', 'espada-ferro'],
+  comum: ['espada-ferro', 'cajado-arcano'],
+  forte: ['espada-ferro', 'cajado-arcano'],
+  elite: ['espada-ferro', 'cajado-arcano'],
+  masmorra: ['espada-ferro', 'cajado-arcano'],
+  chefe: ['cajado-arcano', 'espada-ferro'],
+  guardiao: ['cajado-arcano', 'espada-ferro'],
 };
+/* armas novas por raridade + chance difícil separada (mesma
+   do cliente; Lendária/Divina só do Guardião, metade dos
+   drops dele) */
+const NEW_WEAPON_IDS_BY_RARITY = {
+  comum: ['espada-nova-ferro', 'espada-nova-curva', 'espada-nova-fendida', 'cajado-novo-cristal-azul', 'cajado-novo-orbe-lunar', 'cajado-novo-orbe-madeira'],
+  incomum: ['espada-nova-vigia', 'espada-nova-serrilhada', 'espada-nova-florestal', 'cajado-novo-cristal-folha', 'cajado-novo-orbe-natureza', 'cajado-novo-orbe-vinha'],
+  rara: ['espada-nova-mar', 'espada-nova-azurita', 'espada-nova-guardiao', 'cajado-novo-cajado-marinho', 'cajado-novo-cajado-safira', 'cajado-novo-orbe-arcano'],
+  epica: ['espada-nova-sombria', 'espada-nova-eterea', 'espada-nova-caos', 'cajado-novo-cajado-abissal', 'cajado-novo-cajado-portal', 'cajado-novo-orbe-cranio'],
+  lendaria: ['espada-nova-solar', 'espada-nova-imperial', 'espada-nova-leao', 'cajado-novo-cajado-angelical', 'cajado-novo-cajado-leao', 'cajado-novo-orbe-solar'],
+  divina: ['espada-nova-celestial', 'espada-nova-primordial', 'espada-nova-deus-guerra', 'cajado-novo-cajado-celestial', 'cajado-novo-cajado-fenix', 'cajado-novo-orbe-cosmico'],
+};
+const NEW_WEAPON_DROP_CHANCES = {
+  comum: { comum: 0.015, incomum: 0.006 },
+  forte: { comum: 0.012, incomum: 0.008, rara: 0.003 },
+  masmorra: { incomum: 0.007, rara: 0.003, epica: 0.0012 },
+  elite: { rara: 0.003, epica: 0.002 },
+  chefe: { rara: 0.003, epica: 0.002 },
+};
+function rollNewWeaponDropId(type, area) {
+  const tier = dropTierOf(type, area);
+  if (tier === 'guardiao') return null;
+  const chances = { ...NEW_WEAPON_DROP_CHANCES[tier] };
+  if (String(type).startsWith('vampiro-')) chances.epica = 0.0015;
+  /* espada e cajado rolam separados no cliente, mesma chance:
+     aqui dois rolamentos, pode cair um de cada */
+  const out = [];
+  for (const half of [0, 1]) {
+    let roll = Math.random();
+    for (const rarity of ['comum', ...RARITY_IDS]) {
+      const chance = chances[rarity] ?? 0;
+      if (chance <= 0) continue;
+      if (roll < chance) {
+        const ids = (NEW_WEAPON_IDS_BY_RARITY[rarity] ?? [])
+          .filter((id) => (half === 0) === id.startsWith('espada-'));
+        if (ids.length) out.push(pickOf(ids));
+        break;
+      }
+      roll -= chance;
+    }
+  }
+  return out;
+}
 const DROP_ARMOR_BASES = {
   comum: { elmo: ['elmo-ferro'], armadura: ['armadura-malha'], escudo: ['escudo-ferro'], botas: ['botas-reforcadas'], colar: ['amuleto-madeira'], anel: ['anel-forca'] },
   forte: { elmo: ['elmo-ferro', 'elmo-cristal'], armadura: ['armadura-malha', 'armadura-cristal'], escudo: ['escudo-ferro', 'escudo-gelo'], botas: ['botas-reforcadas', 'botas-vento'], colar: ['amuleto-madeira'], anel: ['anel-forca', 'anel-gelo'] },
@@ -276,7 +339,7 @@ const dropTierOf = (type, area) => {
   if (type === 'golem' || type === 'golem-pedra') return 'chefe';
   if (type === 'golem-mamaco') return 'elite';
   if (['masmorra', 'masmorra2', 'masmorra3'].includes(area)) return 'masmorra';
-  if (area === 'mamaco' || area === 'caverna' || type === 'esqueleto') return 'forte';
+  if (area === 'mamaco' || area === 'caverna' || type === 'esqueleto' || type === 'assassino' || type === 'orc' || String(type).startsWith('vampiro-')) return 'forte';
   return 'comum';
 };
 const pickOf = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -288,6 +351,11 @@ function rollEquipmentDropId(tier, force = false) {
   for (const id of ['comum', ...RARITY_IDS]) {
     roll -= table.weights[id];
     if (roll < 0) { rarity = id; break; }
+  }
+  /* Guardião: metade das vezes é arma nova da raridade */
+  if (tier === 'guardiao' && Math.random() < 0.5) {
+    const ids = NEW_WEAPON_IDS_BY_RARITY[rarity] ?? [];
+    if (ids.length) return pickOf(ids);
   }
   let baseId;
   if (Math.random() < 0.45) {
@@ -326,12 +394,22 @@ function publicPlayer(p) {
     id: p.id, name: safeName(p.name), level: p.level, area: p.area,
     x: p.x, y: p.y, dir: p.dir, moving: p.moving, run: p.run,
     gender: p.gender, hair: p.hair, outfit: p.outfit,
-    vocation: p.vocation, style: p.style, equipped: p.equipped,
+    vocation: cleanVocation(p.vocation), style: p.style,
+    equipped: Object.fromEntries(Object.entries(p.equipped ?? {}).map(([slot, id]) => [
+      slot, id && REMOVED_EQUIP_BASE_IDS.has(String(id).split('@')[0]) ? null : id,
+    ])),
     mounted: p.mounted === true,
+    mountKind: p.mountKind === 'leao' ? 'leao' : 'raposa',
     attacking: p.attacking === true,
     hp: p.hp ?? null, maxHp: p.maxHp ?? null,
     bagSlots: Math.round(clampNum(p.bagSlots, 0, 25, 0)),
     spouseName: safeSpouseName(p.spouseName),
+    companionKind: pick(p.companionKind, COMPANION_KINDS, 'caua'),
+    petX: Math.round(clampNum(p.petX, -500, 10000, -1)),
+    petY: Math.round(clampNum(p.petY, -500, 10000, -1)),
+    petDir: pick(p.petDir, DIRS, 'down'),
+    petMoving: p.petMoving === true,
+    petAttacking: p.petAttacking === true,
     at: p.at,
   };
 }
@@ -443,15 +521,22 @@ async function presenceHandler(req, res) {
         gender: body.gender === 'feminino' ? 'feminino' : 'masculino',
         hair: color(body.hair, '#3a2410'),
         outfit: color(body.outfit, '#2e6fd8'),
-        vocation: pick(body.vocation, VOCATIONS, 'guerreiro'),
+        vocation: cleanVocation(body.vocation),
         style: pick(body.style === 'manto' ? 'sombrio' : body.style, STYLES, 'base'),
         equipped,
         mounted: body.mounted === true,
+        mountKind: body.mountKind === 'leao' ? 'leao' : 'raposa',
         attacking: body.attacking === true,
         hp: Math.round(clampNum(body.hp, 0, 9999, 0)) || null,
         maxHp: Math.round(clampNum(body.maxHp, 1, 9999, 0)) || null,
         bagSlots: Math.round(clampNum(body.bagSlots, 0, 25, 0)),
         spouseName: safeSpouseName(body.spouseName),
+        companionKind: pick(body.companionKind, COMPANION_KINDS, 'caua'),
+        petX: Math.round(clampNum(body.petX, -500, 10000, -1)),
+        petY: Math.round(clampNum(body.petY, -500, 10000, -1)),
+        petDir: pick(body.petDir, DIRS, 'down'),
+        petMoving: body.petMoving === true,
+        petAttacking: body.petAttacking === true,
         at: now,
       });
     }
@@ -626,6 +711,7 @@ function finishWin(b) {
           if (second) drops.push(second);
         }
       } else {
+        for (const id of rollNewWeaponDropId(b.type, b.area) ?? []) drops.push(id);
         const rolled = rollEquipmentDropId(tier);
         if (rolled) drops.push(rolled);
       }
@@ -656,7 +742,7 @@ async function partyHandler(req, res) {
     id: selfId,
     name: safeName(body.name),
     level: Math.min(99, Math.max(1, Math.floor(Number(body.level) || 1))),
-    vocation: pick(body.vocation, VOCATIONS, 'guerreiro'),
+    vocation: cleanVocation(body.vocation),
     hp: Math.round(clampNum(body.hp, 0, 9999, 1)),
     maxHp: Math.round(clampNum(body.maxHp, 1, 9999, 90)),
     area: pick(body.area, AREAS, 'vila'),
@@ -858,9 +944,9 @@ async function partyHandler(req, res) {
         /* dano validado: teto por nível, vocação, equipamento e
            habilidade (com folga para crítico) */
         const base = (VOC_ATK[me.vocation] ?? 11) + (me.level - 1) * 2
-          + clampNum(body.atkBonus, 0, 160, 0) + 5;
+          + clampNum(body.atkBonus, 0, 320, 0) + 5;
         const cap = kind === 'companion'
-          ? Math.ceil((5 + me.level * 1.2 + 4) * 1.3) + 2
+          ? Math.ceil((5 + me.level * 1.2 + 40) * 1.3) + 2
           : Math.ceil(base * (kind === 'skill' ? 1.85 : 1) * 1.6) + 2;
         const dmg = Math.max(1, Math.min(cap, Math.round(clampNum(body.damage, 0, 9999, 0))));
         battle.hp -= dmg;
@@ -873,10 +959,6 @@ async function partyHandler(req, res) {
               : `${me.name} atacou e causou ${dmg} de dano.`,
           ...battle.log,
         ].slice(0, 6);
-        if (kind === 'skill' && me.vocation === 'sacerdote') {
-          const heal = Math.round(me.maxHp * 0.18);
-          me.hp = Math.min(me.maxHp, me.hp + heal);
-        }
       }
       if (battle.hp <= 0) finishWin(battle);
       else monsterCounter(battle, now);
@@ -947,6 +1029,22 @@ const EQUIP_PRICES = {
   'amuleto-madeira': 0, 'anel-forca': 130, 'anel-gelo': 240,
   'anel-roxo': 50, 'escudo-explorador': 150, 'colar-explorador': 170,
   'elmo-explorador': 190, 'armadura-explorador': 260,
+  'espada-nova-ferro': 90, 'espada-nova-curva': 110, 'espada-nova-fendida': 130,
+  'espada-nova-vigia': 220, 'espada-nova-serrilhada': 260, 'espada-nova-florestal': 300,
+  'espada-nova-mar': 520, 'espada-nova-azurita': 600, 'espada-nova-guardiao': 720,
+  'espada-nova-sombria': 1200, 'espada-nova-eterea': 1400, 'espada-nova-caos': 1700,
+  'espada-nova-solar': 3200, 'espada-nova-imperial': 3800, 'espada-nova-leao': 4500,
+  'espada-nova-celestial': 7000, 'espada-nova-primordial': 8500,
+  'espada-nova-deus-guerra': 10000,
+  'cajado-novo-cristal-azul': 90, 'cajado-novo-orbe-lunar': 110,
+  'cajado-novo-orbe-madeira': 130, 'cajado-novo-cristal-folha': 220,
+  'cajado-novo-orbe-natureza': 260, 'cajado-novo-orbe-vinha': 300,
+  'cajado-novo-cajado-marinho': 520, 'cajado-novo-cajado-safira': 600,
+  'cajado-novo-orbe-arcano': 720, 'cajado-novo-cajado-abissal': 1200,
+  'cajado-novo-cajado-portal': 1400, 'cajado-novo-orbe-cranio': 1700,
+  'cajado-novo-cajado-angelical': 3200, 'cajado-novo-cajado-leao': 3800,
+  'cajado-novo-orbe-solar': 4500, 'cajado-novo-cajado-celestial': 7000,
+  'cajado-novo-cajado-fenix': 8500, 'cajado-novo-orbe-cosmico': 10000,
 };
 const isKnownEquip = (id) => id in EQUIP_PRICES;
 const equipPrice = (id) => EQUIP_PRICES[id] ?? 0;
@@ -1261,7 +1359,7 @@ async function friendStateFor(playerId, heroId) {
       online: !!presence,
       level: presence?.level ?? null,
       area: presence?.area ?? null,
-      vocation: presence?.vocation ?? null,
+      vocation: presence ? cleanVocation(presence.vocation) : null,
       spouseName: safeSpouseName(presence?.spouseName ?? ''),
     };
   }).sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name));

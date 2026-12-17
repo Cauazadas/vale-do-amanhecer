@@ -57,6 +57,20 @@
       "when": 1797357597262,
       "tag": "0008_casamento_gold_sincronizado_sem_duplicar",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797478322469,
+      "tag": "0009_montaria_escolhida_na_presenca_online",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797512341347,
+      "tag": "0010_acompanhante_na_presenca_online",
+      "breakpoints": true
     }
   ]
 }

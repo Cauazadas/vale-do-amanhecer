@@ -106,7 +106,10 @@ export const MASMORRA_PORTAL_AZUL = { x: 1109, y: 383 };
     (cercado por rochas e água, onde Cauã ficava preso sem conseguir
     descer) nem dentro de colisão. */
 export const MASMORRA_CHEGADA = { x: 796, y: 761 };
-export type Vocation = "guerreiro" | "mago" | "arqueiro" | "sacerdote";
+/* Só duas vocações no Vale (decisão de Leo): Mago e Guerreiro.
+   Personagem antigo de outra vocação vira Guerreiro/Mago ao
+   carregar o save (ver normalizeSave no App). */
+export type Vocation = "guerreiro" | "mago";
 export type Gender = "masculino" | "feminino";
 /* O Vale do Amanhecer usa somente quatro direções a pé:
    cima, baixo, esquerda e direita — sem diagonal. */
@@ -495,7 +498,7 @@ export const HERO_PACK_OUTFITS: HeroPackOutfit[] = [
   { style: "hero-assassino", name: "Assassino", sub: "Traje opcional do pack: capuz escuro e adagas", hair: "#2b2b33", outfit: "#3a3f4a" },
   { style: "hero-barbaro", name: "Bárbaro", sub: "Traje opcional do pack: barba ruiva e machado de guerra", hair: "#6b3a1a", outfit: "#8a5a2b" },
   { style: "hero-ciborgue", name: "Ciborgue", sub: "Traje opcional do pack: armadura futurista e rifle", hair: "#1c1c22", outfit: "#148f8f" },
-  { style: "hero-elfo", name: "Elfo", sub: "Traje opcional do pack: manto verde e arco", hair: "#c98a2d", outfit: "#2ea86a" },
+  { style: "hero-elfo", name: "Elfo", sub: "Traje opcional do pack: manto verde", hair: "#c98a2d", outfit: "#2ea86a" },
   { style: "hero-cacador", name: "Caçador", sub: "Traje opcional do pack: besta e roupa de couro", hair: "#6b3a1a", outfit: "#8a5a2b" },
   { style: "hero-cavaleiro-aco", name: "Cavaleiro de Aço", sub: "Traje opcional do pack: armadura prateada e espada", hair: "#c7d2e0", outfit: "#7d8aa0" },
   { style: "hero-monge", name: "Monge", sub: "Traje opcional do pack: túnica laranja e bastão", hair: "#e8a06a", outfit: "#e08a1e" },
@@ -546,14 +549,20 @@ export const MAP_W = 1600;
 export const MAP_H = 1120;
 export const TILE = 40;
 
+/* Cada vocação tem DUAS habilidades: a primeira (skill, recarga
+   curta de 4s no App) e a segunda (skill2, botão próprio ao lado
+   do botão de ação, custo e recarga maiores — skill2CooldownMs).
+   A segunda mira o monstro mais perto em até 4 blocos. */
 export const VOCATIONS: Record<
   Vocation,
-  { label: string; desc: string; hp: number; mp: number; atk: number; skill: string; skillDesc: string; skillCost: number }
+  {
+    label: string; desc: string; hp: number; mp: number; atk: number;
+    skill: string; skillDesc: string; skillCost: number;
+    skill2: string; skill2Desc: string; skill2Cost: number; skill2CooldownMs: number;
+  }
 > = {
-  guerreiro: { label: "Guerreiro", desc: "Espada e escudo. Muita vida e golpe forte.", hp: 90, mp: 24, atk: 13, skill: "Golpe Giratório", skillDesc: "Dano pesado girando a espada", skillCost: 8 },
-  mago: { label: "Mago", desc: "Cajado e magia. Pouca vida, dano mágico alto.", hp: 62, mp: 55, atk: 11, skill: "Bola de Fogo", skillDesc: "Explosão de fogo no monstro", skillCost: 12 },
-  arqueiro: { label: "Arqueiro", desc: "Arco rápido e preciso, equilibrado.", hp: 74, mp: 36, atk: 12, skill: "Chuva de Flechas", skillDesc: "Várias flechas de uma vez", skillCost: 10 },
-  sacerdote: { label: "Sacerdote", desc: "Luz sagrada que fere e cura ao mesmo tempo.", hp: 78, mp: 48, atk: 10, skill: "Luz Sagrada", skillDesc: "Dano de luz e cura você", skillCost: 12 },
+  guerreiro: { label: "Guerreiro", desc: "Espada e escudo. Muita vida e golpe forte. Escudo: -40% de dano à distância.", hp: 90, mp: 24, atk: 13, skill: "Golpe Giratório", skillDesc: "Dano pesado girando a espada", skillCost: 8, skill2: "Investida Brutal", skill2Desc: "Avança até o monstro e bate forte, empurrando ele um bloco para trás se houver espaço livre", skill2Cost: 14, skill2CooldownMs: 12000 },
+  mago: { label: "Mago", desc: "Cajado e magia. Pouca vida, dano mágico alto. Ataca a 2 blocos de distância.", hp: 62, mp: 55, atk: 11, skill: "Bola de Fogo", skillDesc: "Explosão de fogo no monstro, a até 2 blocos de distância", skillCost: 12, skill2: "Raio Congelante", skill2Desc: "Raio de gelo que fere e deixa o monstro lento por 5 segundos, andando e atacando bem devagar", skill2Cost: 20, skill2CooldownMs: 14000 },
 };
 
 export const HAIR_COLORS = ["#3a2410", "#6b3a1a", "#c98a2d", "#f2d16b", "#b03a2e", "#e8e8f0", "#2e6fd8", "#7d3fd1", "#e56aa0", "#2ea86a"];
@@ -801,7 +810,7 @@ export const CAVE_INTERACTS: GothicInteract[] = [
     id: "orgao", name: "Órgão Antigo", x: 335, y: 448, radius: 100,
     lines: [
       "As teclas estão frias, mas as velas douradas continuam acesas.",
-      "Uma nota grave ecoa sozinha pela caverna. Cauã jr chega mais perto de você.",
+      "Uma nota grave ecoa sozinha pela caverna e arrepia sua nuca.",
     ],
   },
   {
@@ -898,17 +907,20 @@ function scatterDecor(
    o deck de lado para não ficarem idênticas; plaquinhas LOJA DA
    LINA e FORJA DO TOM, funções e portas mantidas). Só a casa
    azul da Taverna do Tom fica como está (depois acham outro
-   modelo para ela). Mesmos centros e bases de antes, um pouco
+   modelo para ela). Fileiras alinhadas pela base (correção de
+   Leo: tudo no lugar certo): norte todo com base em y=300 e
+   sul todo com base em y=936, sem casa adiantada/atrasada na
+   mesma rua. Mesmos centros de antes, um pouco
    mais altas porque a sprite de cima mostra o telhado inteiro;
    tamanhos proporcionais aos personagens, ruas e portal do
    centro livres. A porta da taverna continua em x=495, para
    entrar/sair andando como antes. */
 const vilaHouses: House[] = [
   { id: "casa-oeste", kind: "casa", name: "Casa da vila", seed: 101, art: "topdown", x: 82, y: 54, w: 292, h: 246, roof: "#c22e24", wall: "#f3dfc2", door: 0.535 },
-  { id: "taverna-tom", kind: "taverna", name: "Taverna do Tom", seed: 202, art: "taverna", x: 396, y: 40, w: 252, h: 230, roof: "#2456c8", wall: "#b85a38", door: 0.395 },
-  { id: "loja-lina", kind: "loja", name: "Loja da Lina", seed: 303, art: "topdown", flip: true, x: 938, y: 50, w: 292, h: 246, roof: "#c22e24", wall: "#f3dfc2", door: 0.465 },
-  { id: "casa-sudoeste", kind: "casa", name: "Casa da vila", seed: 404, art: "topdown", flip: true, x: 82, y: 676, w: 292, h: 246, roof: "#c22e24", wall: "#eed9b8", door: 0.465 },
-  { id: "forja-tom", kind: "forja", name: "Forja do Tom", seed: 505, art: "topdown", flip: true, x: 400, y: 689, w: 292, h: 246, roof: "#c22e24", wall: "#f3dfc2", door: 0.465 },
+  { id: "taverna-tom", kind: "taverna", name: "Taverna do Tom", seed: 202, art: "taverna", x: 396, y: 70, w: 252, h: 230, roof: "#2456c8", wall: "#b85a38", door: 0.395 },
+  { id: "loja-lina", kind: "loja", name: "Loja da Lina", seed: 303, art: "topdown", flip: true, x: 938, y: 54, w: 292, h: 246, roof: "#c22e24", wall: "#f3dfc2", door: 0.465 },
+  { id: "casa-sudoeste", kind: "casa", name: "Casa da vila", seed: 404, art: "topdown", flip: true, x: 82, y: 690, w: 292, h: 246, roof: "#c22e24", wall: "#eed9b8", door: 0.465 },
+  { id: "forja-tom", kind: "forja", name: "Forja do Tom", seed: 505, art: "topdown", flip: true, x: 400, y: 690, w: 292, h: 246, roof: "#c22e24", wall: "#f3dfc2", door: 0.465 },
   { id: "casa-sudeste", kind: "casa", name: "Casa da vila", seed: 606, art: "topdown", x: 938, y: 690, w: 292, h: 246, roof: "#c22e24", wall: "#f6e3c4", door: 0.535 },
 ];
 
@@ -928,14 +940,19 @@ const vilaHouses: House[] = [
    redor do vilarejo inteiro — laterais, norte e sul (ver
    SPAWNS) — o Calabouço, por enquanto, fica sem slimes.
    Só fase teste, sem publicar. */
-export const VILAREJO_SPAWN = { x: 735, y: 625 };
+export const VILAREJO_SPAWN = { x: 816, y: 624 };
 
 /* As duas casas do Vilarejo da Paz: mesmo recorte top-down do
    GIF de Cauã (casa-paz.png, 4 quadros da fumaça da chaminé,
    fundo cinza e quintal/cerca da imagem removidos, sem
-   redesenhar), nos lugares das duas casas anteriores — centros
-   em x=542 e x=929, como os quadradinhos vermelhos do minimapa
-   que ele desenhou. Mais para fora da terra (correção de Cauã:
+   redesenhar), simétricas no eixo da escada do Calabouço
+   (x=816, centro exato de um bloco da grade de 64, cujos
+   centros são 48+64k): centros em x=622 e x=1010, vão de
+   726 a 906 no meio com a escada bem no centro dele — antes o par inteiro
+   estava um bloco (64) para oeste do eixo e a escada do
+   Calabouço caía fora do caminho (correção de Leo pelo print:
+   "tudo posicionado no lugar certo, tá desalinhado o
+   calabouço"). Mais para fora da terra (correção de Cauã:
    estavam muito em cima do caminho): a base do recorte termina
    bem rente à linha onde a grama encontra a terra (y=440, topo
    da faixa de terra do T), sem invadir o caminho — portas
@@ -947,36 +964,42 @@ export const VILAREJO_SPAWN = { x: 735, y: 625 };
    posição (atrás do telhado passa, na frente aparece na
    frente). */
 const vilarejoHouses: House[] = [
-  { id: "casa-paz-oeste", kind: "casa", name: "Casa do Vilarejo da Paz", seed: 707, art: "paz", x: 439, y: 190, w: 207, h: 250, roof: "#c22e24", wall: "#f3dfc2", door: 0.622 },
-  { id: "casa-paz-leste", kind: "casa", name: "Casa do Vilarejo da Paz", seed: 808, art: "paz", flip: true, x: 826, y: 190, w: 207, h: 250, roof: "#c22e24", wall: "#f3dfc2", door: 0.378 },
+  { id: "casa-paz-oeste", kind: "casa", name: "Casa do Vilarejo da Paz", seed: 707, art: "paz", x: 519, y: 190, w: 207, h: 250, roof: "#c22e24", wall: "#f3dfc2", door: 0.622 },
+  { id: "casa-paz-leste", kind: "casa", name: "Casa do Vilarejo da Paz", seed: 808, art: "paz", flip: true, x: 906, y: 190, w: 207, h: 250, roof: "#c22e24", wall: "#f3dfc2", door: 0.378 },
 ];
 
 /* Escada do Calabouço entre as duas casas do Vilarejo da Paz:
    recorte da imagem que Cauã mandou (escada-calabouco.png,
    83x83, escada de pedra descendo para o escuro, sem
-   redesenhar), no meio do vão entre as casas (centro x=736,
-   entre a borda leste da casa oeste em 646 e a oeste da casa
-   leste em 826), bem menor que antes (correção de Cauã: estava
+   redesenhar), no meio do vão entre as casas (726 a 906) e
+   EXATA em cima de 1 bloco da grade de movimento (correção
+   de Leo pelo print: "tá entre 2 blocos, tem que tá em cima
+   de 1 bloco"): centro no centro do bloco (816, 432), o
+   bloco de x=784 a 848 e y=400 a 464, sem metade em cada
+   bloco. Bem menor que antes (correção de Cauã: estava
    muito grande) e proporcional ao jogador, como uma escada
    para ele subir/descer — 48x48, na largura do personagem,
-   com a base assentada rente à mesma linha das casas (y=440,
-   onde a grama encontra a terra) e sombra em gradiente
+   centrada dentro do bloco dela (8 de folga até cada borda
+   do bloco), assentada no pátio de terra que sobe entre as
+   casas até ela (ver vilarejoDirtAt no App.tsx) e
+   sombra em gradiente
    saindo da base, igual às casas. Andar até ela desce
    automaticamente para a nova área, o Calabouço; lá dentro,
    na parede norte, a escada de subir é o outro recorte que
    Cauã mandou (degraus de pedra subindo,
    escada-calabouco-subida.png), no mesmo tamanho
-   proporcional, com a base assentada no encontro da parede
-   com o chão (y=290), sem placa de nome e sem flutuar —
+   proporcional e também exata num bloco só: centro
+   (816, 304), o bloco logo ao norte da chegada, encostada
+   na parede norte, sem placa de nome e sem flutuar —
    andar até ela sobe de volta, saindo entre as casas, no
    caminho de terra ao sul dela. Só fase teste, sem publicar. */
-export const ESCADA_CALABOUCO = { x: 736, y: 416, w: 48, h: 48 };
+export const ESCADA_CALABOUCO = { x: 816, y: 432, w: 48, h: 48 };
 /** Chegada dentro do Calabouço: logo ao sul da escada de volta,
     em chão aberto da sala, olhando para dentro dela. */
-export const CALABOUCO_ENTRY = { x: 800, y: 368 };
+export const CALABOUCO_ENTRY = { x: 816, y: 368 };
 /** Saída de volta ao Vilarejo da Paz: no caminho de terra, ao
     sul da escada entre as casas, fora do gatilho dela. */
-export const CALABOUCO_EXIT_FRONT = { x: 736, y: 482 };
+export const CALABOUCO_EXIT_FRONT = { x: 816, y: 496 };
 
 /* Calabouço: área nova embaixo do Vilarejo da Paz, interior
    de pedra escura (pedido de Cauã) — sala retangular de chão
@@ -990,9 +1013,9 @@ export const CALABOUCO_EXIT_FRONT = { x: 736, y: 482 };
 /* Sala em grade das fotos de Cauã: 11x10 peças de 83 (tamanho
    nativo, sem esticar) — parede de uma peça de espessura ao
    redor e chão visível de 9x8 peças (747x664) entre elas,
-   centrado em x=800. A escada de volta fica na parede norte
-   (centro 800,266, base no encontro com o chão em y=290) e a
-   chegada logo ao sul dela, livre. */
+   centrado em x=800. A escada de volta fica na parede norte,
+   exata num bloco da grade (centro 816,304) e a chegada no
+   bloco logo ao sul dela (816,368), livre. */
 export const CALABOUCO_WALL = 83;
 export const CALABOUCO_ROOM = { x: 344, y: 207, w: 913, h: 830 };
 
@@ -1098,7 +1121,7 @@ export const VILAREJO_TREES: VilarejoTree[] = [
   { x: 120, y: 905, s: 1.0, flip: true }, { x: 250, y: 995, s: 0.88 },
   { x: 1460, y: 175, s: 0.95, flip: true }, { x: 1370, y: 345, s: 1.05 },
   { x: 1490, y: 915, s: 0.9 }, { x: 1360, y: 1005, s: 1.0, flip: true },
-  { x: 560, y: 140, s: 0.92, flip: true }, { x: 1040, y: 132, s: 1.0 },
+  { x: 560, y: 140, s: 0.92, flip: true }, { x: 1040, y: 140, s: 1.0 },
   { x: 470, y: 885, s: 0.95 }, { x: 1130, y: 875, s: 0.9, flip: true },
 ];
 
@@ -1122,13 +1145,13 @@ const pazFlowerSpots = (
 }));
 export const VILAREJO_FLOWERS: VilarejoFlower[] = [
   ...pazFlowerSpots("azul", [
-    [380, 300], [1220, 320], [668, 298],
+    [380, 300], [1220, 320], [751, 300],
     [150, 300], [240, 470], [95, 640], [210, 760],
     [400, 790], [560, 960], [1040, 960], [1210, 780],
     [1470, 380], [1360, 480], [1500, 650], [1390, 760],
   ]),
   ...pazFlowerSpots("amarela", [
-    [395, 255], [1205, 260], [802, 318],
+    [395, 255], [1205, 260], [881, 300],
     [230, 215], [95, 500], [260, 660], [140, 830],
     [330, 930], [610, 820], [990, 830], [1270, 940],
     [1370, 215], [1490, 470], [1345, 640], [1460, 830],
@@ -1144,10 +1167,11 @@ export const VILAREJO_TUFTS: VilarejoTuft[] = (() => {
   const rnd = seeded(20261214);
   const dirtAt = (x: number, y: number) =>
     (x > 322 && x < 1278 && y > 422 && y < 706) ||
-    (x > 682 && x < 918 && y >= 672 && y < 1026);
+    (x > 682 && x < 918 && y >= 672 && y < 1026) ||
+    (x > 716 && x < 916 && y > 392 && y <= 455); // pátio da escada
   const houseAt = (x: number, y: number) =>
-    (x > 427 && x < 658 && y > 178 && y < 452) ||
-    (x > 814 && x < 1045 && y > 178 && y < 452);
+    (x > 507 && x < 738 && y > 178 && y < 452) ||
+    (x > 894 && x < 1125 && y > 178 && y < 452);
   const fenceDist = (x: number, y: number) => Math.min(
     ...VILAREJO_FENCE_SEGMENTS.map(([x1, y1, x2, y2]) => {
       const dx = x2 - x1; const dy = y2 - y1;
@@ -1436,7 +1460,7 @@ export function camposDirtAt(px: number, py: number): boolean {
     (px > 600 && px < 790) || (py > 500 && py < 650));
 }
 export const ALDEIA_TREES: VilarejoTree[] = [
-  { x: 120, y: 420, s: 0.95 }, { x: 560, y: 180, s: 1.0, flip: true },
+  { x: 120, y: 420, s: 0.95 }, { x: 940, y: 180, s: 1.0, flip: true },
   { x: 1180, y: 420, s: 0.95 }, { x: 1480, y: 180, s: 0.9, flip: true },
   { x: 130, y: 980, s: 1.0 }, { x: 620, y: 1010, s: 0.92, flip: true },
   { x: 1450, y: 980, s: 0.95 }, { x: 1120, y: 1010, s: 0.9 },
@@ -2125,9 +2149,9 @@ export const AREAS: Record<AreaId, AreaDef> = {
     id: "aldeia",
     name: "Aldeia do Rio",
     houses: [
-      { id: "aldeia-casa-1", kind: "casa", name: "Casa da Aldeia do Rio", seed: 909, art: "topdown", x: 150, y: 110, w: 260, h: 220, roof: "#c22e24", wall: "#f3dfc2", door: 0.535 },
+      { id: "aldeia-casa-1", kind: "casa", name: "Casa da Aldeia do Rio", seed: 909, art: "topdown", x: 150, y: 160, w: 260, h: 220, roof: "#c22e24", wall: "#f3dfc2", door: 0.535 },
       { id: "aldeia-casa-2", kind: "casa", name: "Casa da Mira", seed: 1010, art: "paz", x: 430, y: 130, w: 207, h: 250, roof: "#c22e24", wall: "#f3dfc2", door: 0.622 },
-      { id: "aldeia-casa-3", kind: "casa", name: "Casa da Aldeia do Rio", seed: 1111, art: "topdown", flip: true, x: 980, y: 100, w: 260, h: 220, roof: "#c22e24", wall: "#eed9b8", door: 0.465 },
+      { id: "aldeia-casa-3", kind: "casa", name: "Casa da Aldeia do Rio", seed: 1111, art: "topdown", flip: true, x: 980, y: 160, w: 260, h: 220, roof: "#c22e24", wall: "#eed9b8", door: 0.465 },
       { id: "aldeia-casa-4", kind: "casa", name: "Casa do Tobé", seed: 1212, art: "topdown", flip: true, x: 190, y: 730, w: 260, h: 220, roof: "#c22e24", wall: "#f6e3c4", door: 0.465 },
       { id: "aldeia-casa-5", kind: "casa", name: "Casa da Aldeia do Rio", seed: 1313, art: "topdown", x: 1040, y: 730, w: 260, h: 220, roof: "#c22e24", wall: "#f3dfc2", door: 0.535 },
     ],
@@ -2174,7 +2198,7 @@ export const AREAS: Record<AreaId, AreaDef> = {
     rocks: [],
     nature: [],
     portals: [
-      { x: 800, y: 266, to: "vilarejo", tx: CALABOUCO_EXIT_FRONT.x, ty: CALABOUCO_EXIT_FRONT.y, label: "Vilarejo da Paz", art: "escada" },
+      { x: 816, y: 304, to: "vilarejo", tx: CALABOUCO_EXIT_FRONT.x, ty: CALABOUCO_EXIT_FRONT.y, label: "Vilarejo da Paz", art: "escada" },
     ],
     nodes: [],
     signs: [],
@@ -2210,11 +2234,11 @@ export const AREAS: Record<AreaId, AreaDef> = {
       { x: 780, y: 70, to: "caverna", tx: 800, ty: 1020, label: "Caverna do Cristal" },
     ],
     nodes: [
-      { id: "erva1", kind: "erva", x: 360, y: 760 },
-      { id: "erva2", kind: "erva", x: 980, y: 430 },
-      { id: "erva3", kind: "erva", x: 1240, y: 350 },
-      { id: "erva4", kind: "erva", x: 560, y: 210 },
-      { id: "erva5", kind: "erva", x: 1330, y: 940 },
+      { id: "erva1", kind: "erva", x: 368, y: 752 },
+      { id: "erva2", kind: "erva", x: 1008, y: 432 },
+      { id: "erva3", kind: "erva", x: 1264, y: 368 },
+      { id: "erva4", kind: "erva", x: 560, y: 240 },
+      { id: "erva5", kind: "erva", x: 1328, y: 944 },
     ],
     signs: [
       { x: 200, y: 500, text: "Floresta Verde. Ervas douradas brilham entre as árvores." },
@@ -2278,11 +2302,11 @@ export const AREAS: Record<AreaId, AreaDef> = {
     nature: [],
     portals: [{ x: 800, y: 1065, to: "floresta", tx: 780, ty: 170, label: "Floresta Verde" }],
     nodes: [
-      { id: "cristal1", kind: "cristal", x: 260, y: 180 },
+      { id: "cristal1", kind: "cristal", x: 240, y: 176 },
       { id: "cristal2", kind: "cristal", x: 880, y: 240 },
-      { id: "cristal3", kind: "cristal", x: 1240, y: 760 },
-      { id: "cristal4", kind: "cristal", x: 520, y: 940 },
-      { id: "cristal5", kind: "cristal", x: 1420, y: 420 },
+      { id: "cristal3", kind: "cristal", x: 1264, y: 752 },
+      { id: "cristal4", kind: "cristal", x: 496, y: 944 },
+      { id: "cristal5", kind: "cristal", x: 1392, y: 432 },
     ],
     signs: [{ x: 800, y: 960, text: "Salão Gótico da Caverna do Cristal. Biblioteca a oeste, cripta a leste... e algo enorme se mexe ao fundo, diante do trono." }],
   },
@@ -2387,7 +2411,7 @@ export const AREAS: Record<AreaId, AreaDef> = {
 export const TAVERN_ROOM = { x: 460, y: 170, w: 680, h: 760 };
 export const TAVERN_DOOR = { x: 800, y: 905 };
 export const TAVERN_ENTRY = { x: 800, y: 845 };
-export const TAVERN_EXIT_FRONT = { x: 495, y: 326 };
+export const TAVERN_EXIT_FRONT = { x: 495, y: 356 };
 
 /** Colisão do interior vazio (a taverna vai ser refeita do zero,
     devagar, com Cauã; por enquanto a porta só avisa que está
@@ -2414,25 +2438,25 @@ export const NPCS: NpcDef[] = [
      chega perto e dá a primeira quest do vilarejo — "Mate 20
      slimes" fora do cercado, saindo pelas passagens laterais
      (fluxo no App.tsx) */
-  { id: "moca", name: "Lume", role: "Guardiã do Vilarejo da Paz", x: 640, y: 520, area: "vilarejo", apron: true, appearance: { gender: "feminino", hair: "#a0522d", outfit: "#8a4a2b", vocation: "sacerdote" } },
+  { id: "moca", name: "Lume", role: "Guardiã do Vilarejo da Paz", x: 688, y: 560, area: "vilarejo", apron: true, appearance: { gender: "feminino", hair: "#a0522d", outfit: "#8a4a2b", vocation: "mago" } },
   /* Pai, na clareira do leste da Floresta (a oeste do
      Vilarejo da Paz): quest de pegar 20 peles de lobo dos
      lobos da floresta, com ?/! pulando e Despedida! no
      diálogo igual aos outros NPCs (fluxo no App.tsx) */
-  { id: "pai", name: "Pai", role: "Caçador da Floresta", x: 1330, y: 560, area: "floresta-paz", beard: true, appearance: { gender: "masculino", hair: "#3a2410", outfit: "#4a6741", vocation: "guerreiro" } },
+  { id: "pai", name: "Pai", role: "Caçador da Floresta", x: 1328, y: 560, area: "floresta-paz", beard: true, appearance: { gender: "masculino", hair: "#3a2410", outfit: "#4a6741", vocation: "guerreiro" } },
   /* Ravi, o Explorador, no acampamento da entrada da Região
      Oeste: quest da Trilha do Explorador (slimes ao norte,
      lobos ao sul, goblins e o baú a oeste), com ?/! pulando
      igual aos outros NPCs (fluxo no App.tsx) */
-  { id: "ravi", name: "Ravi", role: "Explorador da Trilha do Oeste", x: 1330, y: 620, area: "oeste", appearance: { gender: "masculino", hair: "#2b1a0e", outfit: "#0f766e", vocation: "arqueiro" } },
-  { id: "mira", name: "Mira", role: "Guardiã da Aldeia do Rio", x: 800, y: 620, area: "aldeia", apron: true, appearance: { gender: "feminino", hair: "#7a2e1d", outfit: "#c2571b", vocation: "sacerdote" } },
-  { id: "tobe", name: "Tobé", role: "Ferreiro da Aldeia do Rio", x: 560, y: 700, area: "aldeia", beard: true, appearance: { gender: "masculino", hair: "#241611", outfit: "#5a4632", vocation: "guerreiro" } },
-  { id: "nia", name: "Nia", role: "Criança da Aldeia do Rio", x: 950, y: 650, area: "aldeia", small: true, appearance: { gender: "feminino", hair: "#2b1a0e", outfit: "#2ea86a", vocation: "arqueiro" } },
-  { id: "lino", name: "Sábio Lino", role: "Guardião dos Campos Dourados", x: 1180, y: 700, area: "campos", beard: true, appearance: { gender: "masculino", hair: "#e8e8f0", outfit: "#7a5a1e", vocation: "mago" } },
-  { id: "anciao", name: "Ancião Teobaldo", role: "Guardião do Cristal da Praça", x: 800, y: 430, beard: true, appearance: { gender: "masculino", hair: "#e8e8f0", outfit: "#5b4a8a", vocation: "mago" } },
-  { id: "lina", name: "Lina", role: "Vendedora da loja", x: 940, y: 600, apron: true, appearance: { gender: "feminino", hair: "#b03a2e", outfit: "#2ea86a", vocation: "arqueiro" } },
-  { id: "tom", name: "Tom", role: "Dono da taverna", x: 638, y: 400, appearance: { gender: "masculino", hair: "#3a2410", outfit: "#8a5a2b", vocation: "guerreiro" } },
-  { id: "mika", name: "Mika", role: "Criança da vila", x: 760, y: 700, small: true, appearance: { gender: "feminino", hair: "#e56aa0", outfit: "#f2d16b", vocation: "sacerdote" } },
+  { id: "ravi", name: "Ravi", role: "Explorador da Trilha do Oeste", x: 1328, y: 624, area: "oeste", appearance: { gender: "masculino", hair: "#2b1a0e", outfit: "#0f766e", vocation: "guerreiro" } },
+  { id: "mira", name: "Mira", role: "Guardiã da Aldeia do Rio", x: 816, y: 624, area: "aldeia", apron: true, appearance: { gender: "feminino", hair: "#7a2e1d", outfit: "#c2571b", vocation: "mago" } },
+  { id: "tobe", name: "Tobé", role: "Ferreiro da Aldeia do Rio", x: 560, y: 688, area: "aldeia", beard: true, appearance: { gender: "masculino", hair: "#241611", outfit: "#5a4632", vocation: "guerreiro" } },
+  { id: "nia", name: "Nia", role: "Criança da Aldeia do Rio", x: 944, y: 624, area: "aldeia", small: true, appearance: { gender: "feminino", hair: "#2b1a0e", outfit: "#2ea86a", vocation: "guerreiro" } },
+  { id: "lino", name: "Sábio Lino", role: "Guardião dos Campos Dourados", x: 1200, y: 688, area: "campos", beard: true, appearance: { gender: "masculino", hair: "#e8e8f0", outfit: "#7a5a1e", vocation: "mago" } },
+  { id: "anciao", name: "Ancião Teobaldo", role: "Guardião do Cristal da Praça", x: 816, y: 432, beard: true, appearance: { gender: "masculino", hair: "#e8e8f0", outfit: "#5b4a8a", vocation: "mago" } },
+  { id: "lina", name: "Lina", role: "Vendedora da loja", x: 944, y: 624, apron: true, appearance: { gender: "feminino", hair: "#b03a2e", outfit: "#2ea86a", vocation: "guerreiro" } },
+  { id: "tom", name: "Tom", role: "Dono da taverna", x: 688, y: 368, appearance: { gender: "masculino", hair: "#3a2410", outfit: "#8a5a2b", vocation: "guerreiro" } },
+  { id: "mika", name: "Mika", role: "Criança da vila", x: 752, y: 688, small: true, appearance: { gender: "feminino", hair: "#e56aa0", outfit: "#f2d16b", vocation: "mago" } },
 ];
 
 export type MonsterType =
@@ -2541,8 +2565,9 @@ export const MONSTERS: Record<MonsterType, { name: string; hp: number; atk: numb
      monstros com critAtk). HP alto de chefe e um único na
      sala; quem entra curioso no nível baixo cai num golpe só,
      como os dois avisos da escada preparam. Drop de chefe
-     do Calabouço: um equipamento garantido de raridade alta
-     e 35% de cair um segundo. */
+     do Calabouço: um equipamento garantido e 35% de cair um
+     segundo — os dois só Lendário ou Divino, incluindo as
+     espadas novas dessas raridades (App.tsx). */
   guardiao: { name: "Guardião do Calabouço", hp: 10000, atk: 1000, critAtk: 1500, xp: 800, gold: 1000, guardian: true },
   /* Fantasma da Trilha (Oeste): entre o goblin e o esqueleto —
      flutua, persegue e ataca com as garras; drop comum de
@@ -5623,14 +5648,6 @@ export function drawItemIcon(ctx: Ctx, kind: string, size: number) {
   } else if (kind === "cajado") {
     for (let i = 0; i < 11; i++) P(4 + i * 0.7, 13 - i, 1.7, 1.7, "#6b4423");
     P(10.4, 0.8, 4.4, 4.4, "#57c8ff"); P(11.4, 1.8, 1.6, 1.6, "#ffffff");
-  } else if (kind === "arco") {
-    for (let i = 0; i < 12; i++) {
-      const bend = Math.sin((i / 11) * Math.PI) * 4.4;
-      P(5 + bend, 1.6 + i, 1.9, 1.9, "#8a5a2b");
-    }
-    P(5.6, 2, 0.7, 12, "#f5efe0");
-    for (let i = 0; i < 8; i++) P(2 + i, 8, 1.6, 1.2, "#dfe6f2");
-    P(9.4, 7.2, 2.4, 2.6, "#c0392b");
   } else if (kind === "escudo") {
     P(3, 1.6, 10, 9, "#7a4a22"); P(4.2, 2.8, 7.6, 7.4, "#b03a2e");
     P(5, 11, 6, 2.6, "#7a4a22"); P(6.4, 13.2, 3.2, 1.8, "#5a3a1a");

@@ -6,7 +6,7 @@ import type { AreaId } from "./game";
 import { deviceToken } from "./multiplayer";
 
 export type PedidoResult =
-  | { ok: true }
+  | { ok: true; reason?: never }
   | { ok: false; reason: "spam" | "daily-limit" | "invalid" | "offline" };
 
 export async function sendPedido(args: {

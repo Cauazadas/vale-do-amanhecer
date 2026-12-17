@@ -28,7 +28,7 @@ calaboucoCollides, cavePropCollides, drawChicken, drawGothicProp, drawHouse, dra
 drawCalaboucoRoom, drawDecor, drawMamacoProp, drawMasmorra, drawMasmorraForeground, drawNatureProp, drawPontePedra, drawPortal, drawPortalDaPraca, drawRock, drawSign, drawTavernRoom, drawTree, drawVilarejoFence, drawVilarejoFlower, drawVilarejoTree, drawVilarejoTuft, drawOesteChest, drawOesteAmbient, drawTrailProp,
 florestaPazCollides, isMasmorra, oesteCollides, oesteDirtAt, aldeiaDirtAt, camposDirtAt, trailCollides, mamacoSceneryCollides, masmorraCollides, pontePedraCollides, pontePedraSafeY, portalPracaCollides, tavernCollides, vilarejoCollides, vilarejoInsideFence,
 TRAIL_CATALOG, addedTrailHouses, editedTrailChest, editedTrailFlowers, editedTrailHouses, editedTrailProps, editedTrailRocks, editedTrailSigns, editedTrailTrees, editedTrailTufts, trailCatalogHouse, trailCatalogLabel, trailCatalogProp, trailEditableScenery, trailOriginalDirt, type TrailEditable,
-type Appearance, type AreaId, type Gender, type ChickenState, type Dir, type MonsterType, type NpcDef, type Vocation
+type Appearance, type AreaId, type Gender, type ChickenState, type Dir, type MonsterType, type NpcDef, type Portal, type Vocation
 } from "./game";
 import { drawPerson } from "./characters";
 /* Árvore de Habilidades do Guerreiro (teste): estrutura, pontos,
@@ -38,9 +38,28 @@ WARRIOR_BRANCHES, WARRIOR_SKILLS, applyWarriorDamageReduction,
 canBuyWarriorSkill, emptyWarriorSkills, equippedWarriorSkillId,
 sanitizeWarriorEquipped, sanitizeWarriorSkills, warriorBonuses,
 warriorBuffCircleColor, warriorPointsRemaining, warriorPointsSpent, warriorPointsTotal,
-warriorSkillDef, warriorSkillDurationSec, warriorSkillIndicator, warriorSkillValue,
-type WarriorEquipped, type WarriorSkillId, type WarriorSkillLevels,
+warriorSkillValue,
+type WarriorEquipped, type WarriorSkillDef, type WarriorSkillId, type WarriorSkillLevels,
 } from "./guerreiro-arvore";
+/* Árvore de Habilidades do Mago (teste): mesmo sistema/interface
+   do Guerreiro, habilidades próprias (buffs + passivas arcanas) */
+import {
+MAGE_BRANCHES, MAGE_SKILLS, canBuyMageSkill, emptyMageSkills,
+equippedMageSkillId, mageBonuses, magePointsRemaining, magePointsSpent,
+mageSkillValue, sanitizeMageEquipped, sanitizeMageSkills,
+type MageEquipped, type MageSkillDef, type MageSkillId, type MageSkillLevels,
+} from "./mago-arvore";
+import {
+ACOMPANHANTE_NAMES, PET_DEATH_XP_LOSS_PCT, PET_DEFS, PET_KINDS,
+applyPetDeathXpLoss, applyPetXp, defaultPetsProgress,
+drawDragaozinho, drawGatinho, drawGoblinFeiticeiro, isAcompanhanteKind,
+isPetKind, normalizePetsProgress, petBonusLabel, petBonusPct, petDamageRange,
+petDefense, petMaxHp, petXpGain, petXpNext,
+type AcompanhanteKind, type PetBonusKind, type PetKind, type PetsProgress,
+} from "./mascote";
+import { drawMagoPortrait } from "./mago";
+import { ESPADA_NOVA_ICON_URLS, drawEspadaNovaIcon, isEspadaNovaIcon } from "./espadas";
+import { CAJADO_NOVO_ICON_URLS, drawCajadoNovoIcon, isCajadoNovoIcon } from "./cajados";
 import { GOLDEN_ANIM_SECONDS, type GoldenAnim } from "./golden";
 import { COELHO_ANIM_SECONDS, drawCoelhoPortrait, type CoelhoAnim } from "./coelho";
 import { PRATEADO_ANIM_SECONDS, type PrateadoAnim } from "./prateado";
@@ -72,14 +91,29 @@ import arvoreIconeVitalidadeUrl from "./assets/arvore-icone-vitalidade.png";
 import arvoreIconeRegeneracaoUrl from "./assets/arvore-icone-regeneracao.png";
 import arvoreIconeForcaUrl from "./assets/arvore-icone-forca-fisica.png";
 import arvoreIconeSuspiroUrl from "./assets/arvore-icone-ultimo-suspiro.png";
+/* Ícones das 12 habilidades do Mago: folha pixel art gerada para
+   a árvore dele e recortada em 12 ícones (2026-12-17) */
+import magoIconeChamaUrl from "./assets/mago-icone-chama-arcana.png";
+import magoIconeGeloUrl from "./assets/mago-icone-gelo-eterno.png";
+import magoIconeFocoUrl from "./assets/mago-icone-foco-arcano.png";
+import magoIconeTempestadeUrl from "./assets/mago-icone-tempestade-arcana.png";
+import magoIconeBarreiraUrl from "./assets/mago-icone-barreira-arcana.png";
+import magoIconeVeuUrl from "./assets/mago-icone-veu-de-gelo.png";
+import magoIconeMantoUrl from "./assets/mago-icone-manto-arcano.png";
+import magoIconeEgideUrl from "./assets/mago-icone-egide-celestial.png";
+import magoIconeVigorUrl from "./assets/mago-icone-vigor-arcano.png";
+import magoIconeFluxoUrl from "./assets/mago-icone-fluxo-de-mana.png";
+import magoIconeMenteUrl from "./assets/mago-icone-mente-afiada.png";
+import magoIconeRenascimentoUrl from "./assets/mago-icone-renascimento-arcano.png";
 /* Moldura que Cauã mandou (2026-12-17), recortada como está:
    a habilidade vai dentro dela (lista, tela da habilidade e
    botões de Ataque/Defesa do mapa). */
 import molduraHabilidadeUrl from "./assets/moldura-habilidade.jpg";
-/* Backdrop que Cauã mandou (2026-12-17), recortado como está
-   (53x53, painel cinza quadriculado): fundo da interface de
-   Habilidades, repetido em ladrilho no tamanho natural. */
-import backdropHabilidadesUrl from "./assets/backdrop-habilidades.jpg";
+/* Fundo de pedra escura que Cauã mandou (2026-12-17), como está
+   (1179x643, pedra carvão/preta com veios dourados discretos):
+   fundo da interface de Habilidades, cobrindo a tela inteira
+   sob véu escuro — sem quadriculado nem grade. */
+import backdropHabilidadesUrl from "./assets/fundo-habilidades-pedra-carvao.jpg";
 /* Quadros do inventário que Cauã mandou (2026-12-17),
    recortados como estão (35x35 cada): o primeiro é o quadro
    parado e o segundo é o mesmo quadro clicado — ao apertar
@@ -156,7 +190,7 @@ import historiaQuartoQuadroUrl from "./assets/historia-quarto-quadro.jpg";
    vermelho): entra inteira, sem corte. */
 import historiaQuintoQuadroUrl from "./assets/historia-quinto-quadro.jpg";
 import { drawNpc, drawNpcPortrait, type NpcArtId } from "./npcs";
-import { drawMount, drawMountFrame, drawMountTransition } from "./montaria";
+import { drawMount, drawMountFrame, drawMountTransition, drawLionFrame, MOUNT_NAMES, type MountKind } from "./montaria";
 /* Layers do mapa (teste reversível): Background/Ground/Environment/
    Characters/Foreground/Effects com Y-Sort — ver client/src/layers.ts */
 import { LayerQueue, drawBackgroundLayer } from "./layers";
@@ -591,6 +625,18 @@ const walkPhaseFromDistance = (dist: number) =>
   dist / WALK_PX_PER_POSE + 0.5;
 const mountPhaseFromDistance = (dist: number) =>
   dist / MOUNT_PX_PER_POSE + 0.5;
+/* Onde a montaria não entra: Calabouço (escada estreita) e
+   Masmorra do Mamaco (portão e ponte estreitos). Nessas áreas o
+   herói anda sempre a pé e a montaria espera na entrada — nunca
+   existe estado "montado" sem a montaria visível: descer/entrar
+   desmonta avisando, apertar Montar lá dentro avisa e continua
+   a pé, e save antigo montado lá dentro abre a pé. */
+const mountWaitsOutside = (areaId: AreaId) =>
+  areaId === "calabouco" || isMasmorra(areaId);
+const mountWaitPlace = (areaId: AreaId) =>
+  areaId === "calabouco"
+    ? "lá em cima, na entrada do Calabouço"
+    : "lá fora, na entrada da Masmorra do Mamaco";
 /* sair do parado recomeça o ciclo alinhado (contato no centro
    do bloco), mesmo se um passo anterior foi cancelado no meio
    por portal/teleporte — sem pose torta no primeiro passo */
@@ -607,6 +653,53 @@ const isTileAligned = (x: number, y: number, areaId?: AreaId) =>
   Math.abs(x - tileSnap(x, areaId)) < 0.01 && Math.abs(y - tileSnap(y, areaId)) < 0.01;
 const sameTile = (ax: number, ay: number, bx: number, by: number, areaId?: AreaId) =>
   tileSnap(ax, areaId) === tileSnap(bx, areaId) && tileSnap(ay, areaId) === tileSnap(by, areaId);
+/* Quadrado amarelo do toque (correção "fora de esquadro"): a
+   moldura marca EXATAMENTE o que foi tocado — o bloco tocado no
+   chão ou a pegada real do objeto (bloco da escada, portal, cristal,
+   casa/porta, corpo do NPC/monstro) — e não o bloco livre vizinho
+   para onde o herói anda quando o alvo tem colisão. Antes o
+   quadrado era desenhado no destino de andar (nearestTilePoint),
+   então clicar na escada/portal/casa/monstro punha o quadrado
+   deslocado, no bloco ao lado. x/y = centro da moldura. Quem se
+   mexe (NPC, monstro, jogador) a moldura acompanha pelo follow. */
+interface MarkRect {
+  x: number; y: number; w: number; h: number;
+  follow?: { kind: "npc" | "monster" | "remote" | "companion"; id: string };
+}
+const tileMark = (x: number, y: number, areaId?: AreaId): MarkRect => {
+  const c = tileOf(x, y, areaId);
+  const size = tileSizeForArea(areaId);
+  return { x: c.x, y: c.y, w: size, h: size };
+};
+/* pegada desenhada de cada portal (mesmas medidas do drawPortal);
+   a escada do Calabouço é de 1 bloco: a moldura é o bloco inteiro
+   dela (64x64), com a sprite de 48 centrada dentro dele */
+const portalMark = (p: { x: number; y: number; art?: string }): MarkRect =>
+  p.art === "escada" ? { x: p.x, y: p.y, w: TILE_SIZE, h: TILE_SIZE }
+  : p.art === "regiao" ? { x: p.x, y: p.y + 34 - (154 * 583 / 645) / 2, w: 154, h: 154 * 583 / 645 }
+  : p.art === "portal-vermelho" ? { x: p.x, y: p.y, w: 116, h: 68 }
+  : p.art === "portal-azul" ? { x: p.x, y: p.y, w: 104, h: 60 }
+  : p.art === "masmorra" ? { x: p.x, y: p.y - 24, w: 140, h: 104 }
+  : { x: p.x, y: p.y - 42, w: 80, h: 92 };
+/* cristal da praça: sprite 142x160 com a base centrada em (800,560) */
+const crystalMark = (): MarkRect => ({ x: 800, y: 560 - 48, w: 142, h: 160 });
+/* casa: tocou perto da porta, moldura na porta; senão, na casa */
+const houseMark = (
+  h: { x: number; y: number; w: number; h: number; door: number },
+  worldX: number, worldY: number,
+): MarkRect => {
+  const doorX = h.x + h.w * h.door;
+  const doorY = h.y + h.h;
+  return Math.abs(worldX - doorX) <= 42 && worldY >= doorY - 78
+    ? { x: doorX, y: doorY - 32, w: 48, h: 68 }
+    : { x: h.x + h.w / 2, y: h.y + h.h / 2, w: h.w, h: h.h };
+};
+/* pessoa: moldura no corpo (pés em y, cabeça ~96 acima), não no
+   bloco do chão — o boneco é desenhado acima da linha dos pés */
+const personMark = (x: number, y: number, small = false, mounted = false): MarkRect => {
+  const h = mounted ? 128 : small ? 72 : 100;
+  return { x, y: y - h / 2 + 4, w: mounted ? 84 : 62, h };
+};
 /* extra = bloco ocupado por corpo sólido (monstro etc.), já em
    coordenadas de centro de bloco */
 function tileCenterFree(
@@ -743,8 +836,13 @@ type EquipSlot = "arma" | "elmo" | "armadura" | "escudo" | "botas" | "colar" | "
    até Mítica só vêm de drop de monstro. Itens especiais de
    quest/drop exclusivo têm raridade fixa (clava Incomum, anel
    roxo Raro, Explorador Épico/Lendário e Espada de Gelo
-   Mítica) e não ganham variante mais forte. */
-type Rarity = "comum" | "incomum" | "rara" | "epica" | "lendaria" | "mitica";
+   Mítica) e não ganham variante mais forte. As 18 espadas e
+   os 18 cajados que Leo mandou também têm raridade fixa (3 de
+   cada por raridade); as espadas trouxeram a Divina, acima da
+   Lendária e abaixo da Mítica,
+   em branco/dourado celestial — as raridades que já existiam
+   continuam com o mesmo nome, cor e itens de sempre. */
+type Rarity = "comum" | "incomum" | "rara" | "epica" | "lendaria" | "divina" | "mitica";
 interface RarityDef {
   id: Rarity;
   label: string;
@@ -762,6 +860,7 @@ const RARITIES: RarityDef[] = [
   { id: "rara", label: "Rara", color: "#38bdf8", text: "#0369a1", statMultiplier: 1.6, statBonus: 2, priceMultiplier: 3.2 },
   { id: "epica", label: "Épica", color: "#c084fc", text: "#7e22ce", statMultiplier: 2.1, statBonus: 3, priceMultiplier: 6 },
   { id: "lendaria", label: "Lendária", color: "#fbbf24", text: "#b45309", statMultiplier: 2.8, statBonus: 5, priceMultiplier: 11 },
+  { id: "divina", label: "Divina", color: "#ffeeb0", text: "#8a5a00", statMultiplier: 3.2, statBonus: 6, priceMultiplier: 15 },
   { id: "mitica", label: "Mítica", color: "#fb7185", text: "#be123c", statMultiplier: 3.6, statBonus: 8, priceMultiplier: 20 },
 ];
 const RARITY_BY_ID: Record<Rarity, RarityDef> = Object.fromEntries(
@@ -773,6 +872,9 @@ interface EquipDef {
   id: string; name: string; slot: EquipSlot; icon: string;
   atk: number; def: number; price: number; desc: string;
   rarity: Rarity;
+  /** só cai de monstro: nunca entra na loja da Lina (o preço
+      continua valendo como valor de venda) */
+  dropOnly?: boolean;
   /** id do item existente que deu origem a esta versão */
   baseId: string;
 }
@@ -807,10 +909,16 @@ const SLIME_PAZ_POTION_DROP_CHANCE = 0.1;
 const EQUIPMENT: Omit<EquipDef, "baseId">[] = [
   { id: "espada-amanhecer", name: "Espada do Amanhecer", slot: "arma", icon: "espada", atk: 2, def: 0, price: 0, rarity: "comum", desc: "A espada entregue a todo guerreiro do vale." },
   { id: "cajado-cristal", name: "Cajado de Cristal", slot: "arma", icon: "cajado", atk: 2, def: 0, price: 0, rarity: "comum", desc: "Cajado com um cristal que concentra a magia." },
-  { id: "arco-floresta", name: "Arco da Floresta", slot: "arma", icon: "arco", atk: 2, def: 0, price: 0, rarity: "comum", desc: "Arco leve feito com madeira da Floresta Verde." },
-  { id: "cajado-sagrado", name: "Cajado Sagrado", slot: "arma", icon: "cajado", atk: 2, def: 0, price: 0, rarity: "comum", desc: "Cajado abençoado que canaliza a luz sagrada." },
   { id: "espada-ferro", name: "Espada de Ferro", slot: "arma", icon: "espada", atk: 5, def: 0, price: 80, rarity: "comum", desc: "Lâmina de ferro bem afiada, forjada pelo Tom." },
-  { id: "arco-longo", name: "Arco Longo", slot: "arma", icon: "arco", atk: 6, def: 0, price: 120, rarity: "comum", desc: "Arco comprido de tiro forte e preciso." },
+  /* Itens legados das vocações antigas (Arqueiro/Sacerdote),
+     restaurados na mesclagem do Leo (2026-12-17) para ninguém
+     perder o que já tinha no save: continuam existindo, podem
+     ficar equipados/nas bags e vender, mas não entram mais em
+     loja, drop nem recompensa (dropOnly tira da loja e as
+     listas de drop não os incluem). */
+  { id: "arco-floresta", name: "Arco da Floresta", slot: "arma", icon: "arco", atk: 2, def: 0, price: 0, rarity: "comum", dropOnly: true, desc: "Arco leve feito com madeira da Floresta Verde." },
+  { id: "cajado-sagrado", name: "Cajado Sagrado", slot: "arma", icon: "cajado", atk: 2, def: 0, price: 0, rarity: "comum", dropOnly: true, desc: "Cajado abençoado que canaliza a luz sagrada." },
+  { id: "arco-longo", name: "Arco Longo", slot: "arma", icon: "arco", atk: 6, def: 0, price: 120, rarity: "comum", dropOnly: true, desc: "Arco comprido de tiro forte e preciso." },
   { id: "cajado-arcano", name: "Cajado Arcano", slot: "arma", icon: "cajado", atk: 7, def: 0, price: 160, rarity: "comum", desc: "Cajado antigo que pulsa com energia arcana." },
   { id: "espada-gelo", name: "Espada de Gelo", slot: "arma", icon: "espada-gelo", atk: 100, def: 1, price: 220, rarity: "mitica", desc: "Lâmina de gelo eterno. Dano básico: 100. Congela o ar ao redor e corta como o inverno. Drop dos Golems de Pedra da Masmorra do Mamaco, seção 3." },
   { id: "clava", name: "Clava", slot: "arma", icon: "clava", atk: 10, def: 0, price: 60, rarity: "incomum", desc: "Clava de madeira com pontas de pedra. Dano básico: 10. Drop dos slimes de fora do cercado do Vilarejo da Paz." },
@@ -834,6 +942,54 @@ const EQUIPMENT: Omit<EquipDef, "baseId">[] = [
   { id: "colar-explorador", name: "Colar do Explorador", slot: "colar", icon: "colar-explorador", atk: 3, def: 1, price: 0, rarity: "epica", desc: "Colar com gema vermelha que o Ravi entrega a quem limpa a trilha." },
   { id: "elmo-explorador", name: "Elmo do Explorador", slot: "elmo", icon: "elmo-explorador", atk: 1, def: 4, price: 0, rarity: "lendaria", desc: "Elmo de couro e ferro da Mira, para quem defende a Aldeia do Rio." },
   { id: "armadura-explorador", name: "Armadura do Explorador", slot: "armadura", icon: "armadura-explorador", atk: 1, def: 6, price: 0, rarity: "lendaria", desc: "Armadura reforçada do Sábio Lino, para quem vence os Campos Dourados." },
+  /* As 18 espadas do ZIP de Leo: 3 por raridade, raridade fixa
+     do nome do arquivo ("normal" virou Comum), ícone próprio e
+     drop difícil (ver NEW_SWORD_DROP_CHANCES). Nunca na loja;
+     o preço é o valor de venda. Lendárias e Divinas só caem
+     do Guardião do Calabouço. */
+  { id: "espada-nova-ferro", name: "Espada de Ferro", slot: "arma", icon: "espada-nova-ferro", atk: 6, def: 0, price: 90, rarity: "comum", dropOnly: true, desc: "Lâmina simples de ferro com cabo de couro. Dano básico: 6. Drop difícil de monstros comuns e fortes." },
+  { id: "espada-nova-curva", name: "Espada Curva", slot: "arma", icon: "espada-nova-curva", atk: 7, def: 0, price: 110, rarity: "comum", dropOnly: true, desc: "Lâmina curva e serrilhada, feita para cortar de lado. Dano básico: 7. Drop difícil de monstros comuns e fortes." },
+  { id: "espada-nova-fendida", name: "Espada Fendida", slot: "arma", icon: "espada-nova-fendida", atk: 8, def: 0, price: 130, rarity: "comum", dropOnly: true, desc: "Espada pesada, já fendida de tanta batalha, mas ainda corta. Dano básico: 8. Drop difícil de monstros comuns e fortes." },
+  { id: "espada-nova-vigia", name: "Espada do Vigia", slot: "arma", icon: "espada-nova-vigia", atk: 10, def: 0, price: 220, rarity: "incomum", dropOnly: true, desc: "Espada de guarda com gema verde no punho. Dano básico: 10. Drop bem difícil de monstros comuns, fortes e da masmorra." },
+  { id: "espada-nova-serrilhada", name: "Espada Serrilhada", slot: "arma", icon: "espada-nova-serrilhada", atk: 11, def: 0, price: 260, rarity: "incomum", dropOnly: true, desc: "Dentes de aço dos dois lados da lâmina. Dano básico: 11. Drop bem difícil de monstros comuns, fortes e da masmorra." },
+  { id: "espada-nova-florestal", name: "Espada Florestal", slot: "arma", icon: "espada-nova-florestal", atk: 12, def: 0, price: 300, rarity: "incomum", dropOnly: true, desc: "Cipós e folhas abraçam a lâmina como se ela tivesse nascido na mata. Dano básico: 12. Drop bem difícil de monstros comuns, fortes e da masmorra." },
+  { id: "espada-nova-mar", name: "Espada do Mar", slot: "arma", icon: "espada-nova-mar", atk: 15, def: 0, price: 520, rarity: "rara", dropOnly: true, desc: "Ondas azuis sobem pelo punho até a ponta da lâmina. Dano básico: 15. Drop raríssimo de monstros fortes, da masmorra e de elite." },
+  { id: "espada-nova-azurita", name: "Espada de Azurita", slot: "arma", icon: "espada-nova-azurita", atk: 16, def: 0, price: 600, rarity: "rara", dropOnly: true, desc: "Azul profundo de pedra preciosa, com guarda dourada. Dano básico: 16. Drop raríssimo de monstros fortes, da masmorra e de elite." },
+  { id: "espada-nova-guardiao", name: "Espada do Guardião", slot: "arma", icon: "espada-nova-guardiao", atk: 18, def: 0, price: 720, rarity: "rara", dropOnly: true, desc: "Asas brancas guardam uma lâmina de gelo azul. Dano básico: 18. Drop raríssimo de monstros fortes, da masmorra e de elite." },
+  { id: "espada-nova-sombria", name: "Espada Sombria", slot: "arma", icon: "espada-nova-sombria", atk: 22, def: 0, price: 1200, rarity: "epica", dropOnly: true, desc: "Roxo escuro que parece engolir a luz ao redor. Dano básico: 22. Drop raríssimo de elite, masmorra, chefe de masmorra e vampiros do Oeste." },
+  { id: "espada-nova-eterea", name: "Espada Etérea", slot: "arma", icon: "espada-nova-eterea", atk: 24, def: 0, price: 1400, rarity: "epica", dropOnly: true, desc: "Chamas roxas dançam na lâmina sem nunca apagar. Dano básico: 24. Drop raríssimo de elite, masmorra, chefe de masmorra e vampiros do Oeste." },
+  { id: "espada-nova-caos", name: "Espada do Caos", slot: "arma", icon: "espada-nova-caos", atk: 27, def: 0, price: 1700, rarity: "epica", dropOnly: true, desc: "Um crânio de dragão morde o punho desta lâmina roxa. Dano básico: 27. Drop raríssimo de elite, masmorra, chefe de masmorra e vampiros do Oeste." },
+  { id: "espada-nova-solar", name: "Espada Solar", slot: "arma", icon: "espada-nova-solar", atk: 34, def: 0, price: 3200, rarity: "lendaria", dropOnly: true, desc: "Um sol de ouro e fogo preso no punho. Dano básico: 34. Só dropa do Guardião do Calabouço." },
+  { id: "espada-nova-imperial", name: "Espada Imperial", slot: "arma", icon: "espada-nova-imperial", atk: 37, def: 0, price: 3800, rarity: "lendaria", dropOnly: true, desc: "Coroa, asas e rubi: espada de imperador. Dano básico: 37. Só dropa do Guardião do Calabouço." },
+  { id: "espada-nova-leao", name: "Espada do Leão", slot: "arma", icon: "espada-nova-leao", atk: 40, def: 0, price: 4500, rarity: "lendaria", dropOnly: true, desc: "A juba dourada do leão ruge no punho da lâmina. Dano básico: 40. Só dropa do Guardião do Calabouço." },
+  { id: "espada-nova-celestial", name: "Espada Celestial", slot: "arma", icon: "espada-nova-celestial", atk: 48, def: 0, price: 7000, rarity: "divina", dropOnly: true, desc: "Asas de anjo e chama azul do céu. Dano básico: 48. Só dropa do Guardião do Calabouço, e é mais rara que as Lendárias." },
+  { id: "espada-nova-primordial", name: "Espada Primordial", slot: "arma", icon: "espada-nova-primordial", atk: 53, def: 0, price: 8500, rarity: "divina", dropOnly: true, desc: "Um olho cósmico roxo gira no centro da guarda dourada. Dano básico: 53. Só dropa do Guardião do Calabouço, e é mais rara que as Lendárias." },
+  { id: "espada-nova-deus-guerra", name: "Espada do Deus da Guerra", slot: "arma", icon: "espada-nova-deus-guerra", atk: 58, def: 0, price: 10000, rarity: "divina", dropOnly: true, desc: "Fogo vermelho e chifres negros: a espada do próprio Deus da Guerra. Dano básico: 58. Só dropa do Guardião do Calabouço, e é mais rara que as Lendárias." },
+  /* Os 18 cajados/orbes do ZIP de Leo: 3 por raridade, raridade
+     fixa do nome do arquivo ("normal" virou Comum), ícone
+     próprio e o mesmo drop difícil das espadas novas (ver
+     rollNewStaffDrop). Nunca na loja; o preço é o valor de
+     venda, na mesma faixa das espadas da raridade. Lendários e
+     Divinos só caem do Guardião do Calabouço, dividindo com as
+     espadas a metade dos drops dele que é de arma nova. */
+  { id: "cajado-novo-cristal-azul", name: "Cristal Azul", slot: "arma", icon: "cajado-novo-cristal-azul", atk: 6, def: 0, price: 90, rarity: "comum", dropOnly: true, desc: "Cristal azul preso entre garras de metal num cabo de madeira. Dano básico: 6. Drop difícil de monstros comuns e fortes." },
+  { id: "cajado-novo-orbe-lunar", name: "Orbe Lunar", slot: "arma", icon: "cajado-novo-orbe-lunar", atk: 7, def: 0, price: 110, rarity: "comum", dropOnly: true, desc: "Uma pérola pálida como a lua, amarrada com tiras de pano. Dano básico: 7. Drop difícil de monstros comuns e fortes." },
+  { id: "cajado-novo-orbe-madeira", name: "Orbe de Madeira", slot: "arma", icon: "cajado-novo-orbe-madeira", atk: 8, def: 0, price: 130, rarity: "comum", dropOnly: true, desc: "Galho retorcido abraçando um orbe leitoso. Dano básico: 8. Drop difícil de monstros comuns e fortes." },
+  { id: "cajado-novo-cristal-folha", name: "Cristal Folha", slot: "arma", icon: "cajado-novo-cristal-folha", atk: 10, def: 0, price: 220, rarity: "incomum", dropOnly: true, desc: "Cristal verde em forma de folha, com folhas de verdade no cabo. Dano básico: 10. Drop bem difícil de monstros comuns, fortes e da masmorra." },
+  { id: "cajado-novo-orbe-natureza", name: "Orbe da Natureza", slot: "arma", icon: "cajado-novo-orbe-natureza", atk: 11, def: 0, price: 260, rarity: "incomum", dropOnly: true, desc: "Orbe verde vivo guardado por raízes e cipós. Dano básico: 11. Drop bem difícil de monstros comuns, fortes e da masmorra." },
+  { id: "cajado-novo-orbe-vinha", name: "Orbe de Vinha", slot: "arma", icon: "cajado-novo-orbe-vinha", atk: 12, def: 0, price: 300, rarity: "incomum", dropOnly: true, desc: "Um redemoinho verde gira dentro do orbe, cercado de vinhas. Dano básico: 12. Drop bem difícil de monstros comuns, fortes e da masmorra." },
+  { id: "cajado-novo-cajado-marinho", name: "Cajado Marinho", slot: "arma", icon: "cajado-novo-cajado-marinho", atk: 15, def: 0, price: 520, rarity: "rara", dropOnly: true, desc: "Chamas azuis de maré sobem pelo cabo até o orbe do oceano. Dano básico: 15. Drop raríssimo de monstros fortes, da masmorra e de elite." },
+  { id: "cajado-novo-cajado-safira", name: "Cajado de Safira", slot: "arma", icon: "cajado-novo-cajado-safira", atk: 16, def: 0, price: 600, rarity: "rara", dropOnly: true, desc: "Safira lapidada entre asas azuis e ouro. Dano básico: 16. Drop raríssimo de monstros fortes, da masmorra e de elite." },
+  { id: "cajado-novo-orbe-arcano", name: "Orbe Arcano", slot: "arma", icon: "cajado-novo-orbe-arcano", atk: 18, def: 0, price: 720, rarity: "rara", dropOnly: true, desc: "Orbe azul girando dentro de um anel de prata e ouro. Dano básico: 18. Drop raríssimo de monstros fortes, da masmorra e de elite." },
+  { id: "cajado-novo-cajado-abissal", name: "Cajado Abissal", slot: "arma", icon: "cajado-novo-cajado-abissal", atk: 22, def: 0, price: 1200, rarity: "epica", dropOnly: true, desc: "Cristal roxo do fundo do abismo, entre garras de prata escura. Dano básico: 22. Drop raríssimo de elite, masmorra, chefe de masmorra e vampiros do Oeste." },
+  { id: "cajado-novo-cajado-portal", name: "Cajado do Portal", slot: "arma", icon: "cajado-novo-cajado-portal", atk: 24, def: 0, price: 1400, rarity: "epica", dropOnly: true, desc: "Arcos de energia roxa giram ao redor do orbe como um portal aberto. Dano básico: 24. Drop raríssimo de elite, masmorra, chefe de masmorra e vampiros do Oeste." },
+  { id: "cajado-novo-orbe-cranio", name: "Orbe de Crânio", slot: "arma", icon: "cajado-novo-orbe-cranio", atk: 27, def: 0, price: 1700, rarity: "epica", dropOnly: true, desc: "Um crânio de chifres morde o cabo e encara o orbe roxo. Dano básico: 27. Drop raríssimo de elite, masmorra, chefe de masmorra e vampiros do Oeste." },
+  { id: "cajado-novo-cajado-angelical", name: "Cajado Angelical", slot: "arma", icon: "cajado-novo-cajado-angelical", atk: 34, def: 0, price: 3200, rarity: "lendaria", dropOnly: true, desc: "Asas brancas de anjo abertas ao redor de um rubi dourado. Dano básico: 34. Só dropa do Guardião do Calabouço." },
+  { id: "cajado-novo-cajado-leao", name: "Cajado do Leão", slot: "arma", icon: "cajado-novo-cajado-leao", atk: 37, def: 0, price: 3800, rarity: "lendaria", dropOnly: true, desc: "A cabeça dourada do leão ruge segurando um orbe de fogo. Dano básico: 37. Só dropa do Guardião do Calabouço." },
+  { id: "cajado-novo-orbe-solar", name: "Orbe Solar", slot: "arma", icon: "cajado-novo-orbe-solar", atk: 40, def: 0, price: 4500, rarity: "lendaria", dropOnly: true, desc: "Um sol de ouro em chamas preso na ponta do cajado. Dano básico: 40. Só dropa do Guardião do Calabouço." },
+  { id: "cajado-novo-cajado-celestial", name: "Cajado Celestial", slot: "arma", icon: "cajado-novo-cajado-celestial", atk: 48, def: 0, price: 7000, rarity: "divina", dropOnly: true, desc: "Ouro celestial e um orbe azul do céu, com penas de anjo no cabo. Dano básico: 48. Só dropa do Guardião do Calabouço, e é mais raro que os Lendários." },
+  { id: "cajado-novo-cajado-fenix", name: "Cajado da Fênix", slot: "arma", icon: "cajado-novo-cajado-fenix", atk: 53, def: 0, price: 8500, rarity: "divina", dropOnly: true, desc: "Asas de fênix em chamas ao redor de um orbe de fogo vivo. Dano básico: 53. Só dropa do Guardião do Calabouço, e é mais raro que os Lendários." },
+  { id: "cajado-novo-orbe-cosmico", name: "Orbe Cósmico", slot: "arma", icon: "cajado-novo-orbe-cosmico", atk: 58, def: 0, price: 10000, rarity: "divina", dropOnly: true, desc: "Uma galáxia roxa inteira girando dentro de anéis de ouro. Dano básico: 58. Só dropa do Guardião do Calabouço, e é mais raro que os Lendários." },
 ];
 /* Bases que podem dropar em qualquer raridade. São só armas e
    armaduras que já existem (loja da Lina + colar inicial); o
@@ -841,7 +997,7 @@ const EQUIPMENT: Omit<EquipDef, "baseId">[] = [
    raridades. Espada de Gelo, clava, anel roxo e itens do
    Explorador ficam fora: são exclusivos e têm raridade fixa. */
 const RARITY_DROP_BASE_IDS = new Set([
-  "espada-ferro", "arco-longo", "cajado-arcano",
+  "espada-ferro", "cajado-arcano",
   "elmo-ferro", "elmo-cristal", "armadura-malha", "armadura-cristal",
   "escudo-ferro", "escudo-gelo", "botas-reforcadas", "botas-vento",
   "amuleto-madeira", "anel-forca", "anel-gelo",
@@ -855,6 +1011,7 @@ const raritySuffix = (baseId: string, rarity: Rarity): string => {
     rara: ["Raro", "Rara", "Raras"],
     epica: ["Épico", "Épica", "Épicas"],
     lendaria: ["Lendário", "Lendária", "Lendárias"],
+    divina: ["Divino", "Divina", "Divinas"],
     mitica: ["Mítico", "Mítica", "Míticas"],
   };
   const forms = suffix[rarity];
@@ -890,13 +1047,21 @@ const equipById = (id: string | null | undefined): EquipDef | null => {
     desc: `${base.desc} Versão ${rarity.label.toLowerCase()} dropada de monstro: mesmo visual, números mais fortes.`,
   };
 };
-/* Tabelas de drop de equipamento, em %. A primeira chance é
-   cair arma ou armadura; caindo, a raridade rola pelos pesos
-   da linha (somam 100%). Monstro comum é baixo de propósito:
-   8% de cair algo e, dentro disso, só 0,5% de ser Mítico
-   (0,04% por monstro comum morto). Masmorra sobe a chance e
-   empurra a raridade para cima; chefe de masmorra/calabouço
-   cai quase sempre e com muito mais Épica/Lendária/Mítica. */
+/* Tabelas de drop de equipamento genérico, em %. A primeira
+   chance é cair arma ou armadura; caindo, a raridade rola
+   pelos pesos da linha (somam 100%). Monstro comum é baixo de
+   propósito: 8% de cair algo e, dentro disso, só 0,5% de ser
+   Mítico (0,04% por monstro comum morto). Masmorra sobe a
+   chance e empurra a raridade para cima; chefe de masmorra
+   cai quase sempre e com muito mais Épica/Mítica. Lendária e
+   Divina genéricas NÃO caem de nenhum monstro comum, forte,
+   elite, masmorra ou chefe de masmorra: só do Guardião do
+   Calabouço, cuja tabela é só Lendária (70%) e Divina (30%)
+   — nada de Comum, Incomum, Rara, Épica ou Mítica vindo dele,
+   nem no drop garantido nem no segundo drop. As 18 espadas e
+   os 18 cajados novos rolam separados, com chance difícil
+   própria e igual para os dois (abaixo), e as
+   Lendárias/Divinas deles também só vêm do Guardião. */
 type DropTier = "comum" | "forte" | "elite" | "masmorra" | "chefe" | "guardiao";
 interface DropTable {
   label: string;
@@ -906,32 +1071,32 @@ interface DropTable {
 const DROP_TABLES: Record<DropTier, DropTable> = {
   comum: {
     label: "Monstro comum", chance: 0.08,
-    weights: { comum: 58, incomum: 26, rara: 10, epica: 4, lendaria: 1.5, mitica: 0.5 },
+    weights: { comum: 62, incomum: 27, rara: 8, epica: 2.5, lendaria: 0, divina: 0, mitica: 0.5 },
   },
   forte: {
     label: "Monstro forte", chance: 0.14,
-    weights: { comum: 42, incomum: 30, rara: 17, epica: 7, lendaria: 3, mitica: 1 },
+    weights: { comum: 45, incomum: 31, rara: 16, epica: 7, lendaria: 0, divina: 0, mitica: 1 },
   },
   elite: {
     label: "Elite (Golem do Mamaco)", chance: 0.45,
-    weights: { comum: 18, incomum: 27, rara: 27, epica: 17, lendaria: 8, mitica: 3 },
+    weights: { comum: 20, incomum: 29, rara: 29, epica: 18, lendaria: 0, divina: 0, mitica: 4 },
   },
   masmorra: {
     label: "Monstro da masmorra", chance: 0.2,
-    weights: { comum: 30, incomum: 30, rara: 22, epica: 11, lendaria: 5, mitica: 2 },
+    weights: { comum: 32, incomum: 31, rara: 24, epica: 11, lendaria: 0, divina: 0, mitica: 2 },
   },
   chefe: {
     label: "Chefe de masmorra", chance: 0.8,
-    weights: { comum: 8, incomum: 20, rara: 30, epica: 24, lendaria: 12, mitica: 6 },
+    weights: { comum: 9, incomum: 22, rara: 33, epica: 29, lendaria: 0, divina: 0, mitica: 7 },
   },
   guardiao: {
     label: "Guardião do Calabouço", chance: 1,
-    weights: { comum: 0, incomum: 8, rara: 24, epica: 32, lendaria: 22, mitica: 14 },
+    weights: { comum: 0, incomum: 0, rara: 0, epica: 0, lendaria: 70, divina: 30, mitica: 0 },
   },
 };
 const GUARDIAN_SECOND_DROP_CHANCE = 0.35;
 const formatDropPercent = (value: number): string =>
-  `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+  `${value.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 /** Em que tabela cada monstro entra. Guardião do Calabouço é o
     topo; Golem de Cristal (chefão) e Golem de Pedra (seção 3)
     são chefes de masmorra; os outros mobs das três seções usam
@@ -954,16 +1119,144 @@ function rollDropRarity(tier: DropTier): Rarity {
   }
   return "comum";
 }
+/* Drop difícil das 18 espadas novas (pedido de Leo): rolamento
+   separado do equipamento genérico, com chance por monstro
+   morto bem baixa e distribuída por força/tema da área.
+   Comuns e Incomuns caem (raramente) de monstros comuns,
+   fortes e da masmorra; Raras só de fortes, masmorra, elite e
+   chefe de masmorra; Épicas só de elite, masmorra, chefe de
+   masmorra e vampiros do Oeste; Lendárias e Divinas NUNCA de
+   monstro comum nem de qualquer outro — só do Guardião do
+   Calabouço, dentro da tabela dele (rollEquipmentDrop).
+   A chance é da raridade inteira; caindo, uma das 3 espadas
+   daquela raridade é sorteada, com preferência temática da
+   área/monstro quando existe (ex.: Florestal na mata, do Mar
+   perto do rio, Sombria dos vampiros). */
+const NEW_SWORD_IDS_BY_RARITY: Partial<Record<Rarity, string[]>> = {
+  comum: ["espada-nova-ferro", "espada-nova-curva", "espada-nova-fendida"],
+  incomum: ["espada-nova-vigia", "espada-nova-serrilhada", "espada-nova-florestal"],
+  rara: ["espada-nova-mar", "espada-nova-azurita", "espada-nova-guardiao"],
+  epica: ["espada-nova-sombria", "espada-nova-eterea", "espada-nova-caos"],
+  lendaria: ["espada-nova-solar", "espada-nova-imperial", "espada-nova-leao"],
+  divina: ["espada-nova-celestial", "espada-nova-primordial", "espada-nova-deus-guerra"],
+};
+const NEW_SWORD_DROP_CHANCES: Record<Exclude<DropTier, "guardiao">, Partial<Record<Rarity, number>>> = {
+  comum: { comum: 0.015, incomum: 0.006 },
+  forte: { comum: 0.012, incomum: 0.008, rara: 0.003 },
+  masmorra: { incomum: 0.007, rara: 0.003, epica: 0.0012 },
+  elite: { rara: 0.003, epica: 0.002 },
+  chefe: { rara: 0.003, epica: 0.002 },
+};
+/* Vampiros do Oeste são fortes, mas ganham a chance Épica das
+   espadas novas (a Sombria combina com eles). */
+const VAMPIRO_EPICA_SWORD_CHANCE = 0.0015;
+function pickNewSwordId(rarity: Rarity, type: MonsterType, area: AreaId): string {
+  const ids = NEW_SWORD_IDS_BY_RARITY[rarity] ?? [];
+  const preferred: string[] = [];
+  if (rarity === "comum") {
+    if (area === "oeste" || area === "campos") preferred.push("espada-nova-curva");
+    if (area === "caverna" || type === "esqueleto") preferred.push("espada-nova-fendida");
+  } else if (rarity === "incomum") {
+    if (area === "floresta" || area === "floresta-paz" || area === "mamaco") preferred.push("espada-nova-florestal");
+    if (area === "vilarejo" || area === "aldeia" || area === "oeste") preferred.push("espada-nova-vigia");
+    if (area === "caverna" || area === "campos") preferred.push("espada-nova-serrilhada");
+  } else if (rarity === "rara") {
+    if (area === "aldeia") preferred.push("espada-nova-mar");
+    if (area === "caverna" || area.startsWith("masmorra")) preferred.push("espada-nova-azurita");
+    if (type === "golem-mamaco" || type === "golem" || type === "golem-pedra") preferred.push("espada-nova-guardiao");
+  } else if (rarity === "epica") {
+    if (type.startsWith("vampiro-")) preferred.push("espada-nova-sombria");
+    if (area.startsWith("masmorra")) preferred.push("espada-nova-eterea");
+    if (type === "golem-mamaco" || type === "golem" || type === "golem-pedra") preferred.push("espada-nova-caos");
+  }
+  const pool = preferred.length && Math.random() < 0.7 ? preferred : ids;
+  return pool[Math.floor(Math.random() * pool.length)] ?? ids[0] ?? "espada-nova-ferro";
+}
+/** Rola o drop difícil das espadas novas para um monstro que
+    não é o Guardião. Lendária/Divina não têm chance aqui. */
+function rollNewSwordDrop(type: MonsterType, area: AreaId, dropMult = 1): EquipDef | null {
+  const tier = dropTierOf(type, area);
+  if (tier === "guardiao") return null;
+  const chances: Partial<Record<Rarity, number>> = { ...NEW_SWORD_DROP_CHANCES[tier] };
+  if (type.startsWith("vampiro-")) chances.epica = VAMPIRO_EPICA_SWORD_CHANCE;
+  let roll = Math.random();
+  for (const rarity of RARITIES) {
+    const chance = (chances[rarity.id] ?? 0) * dropMult;
+    if (chance <= 0) continue;
+    if (roll < chance) return equipById(pickNewSwordId(rarity.id, type, area));
+    roll -= chance;
+  }
+  return null;
+}
+/* Os 18 cajados/orbes novos rolam do mesmo jeito e com as
+   mesmas chances difíceis das espadas (NEW_SWORD_DROP_CHANCES
+   vale para os dois), em rolamento separado: Comuns e
+   Incomuns de monstros comuns, fortes e da masmorra; Raros só
+   de fortes, masmorra, elite e chefe de masmorra; Épicos só
+   de elite, masmorra, chefe de masmorra e vampiros do Oeste;
+   Lendários e Divinos NUNCA fora do Guardião do Calabouço,
+   onde dividem com as espadas a metade dos drops dele que é
+   de arma nova. Caindo a raridade, um dos 3 cajados dela é
+   sorteado, com preferência temática da área/monstro. */
+const NEW_STAFF_IDS_BY_RARITY: Partial<Record<Rarity, string[]>> = {
+  comum: ["cajado-novo-cristal-azul", "cajado-novo-orbe-lunar", "cajado-novo-orbe-madeira"],
+  incomum: ["cajado-novo-cristal-folha", "cajado-novo-orbe-natureza", "cajado-novo-orbe-vinha"],
+  rara: ["cajado-novo-cajado-marinho", "cajado-novo-cajado-safira", "cajado-novo-orbe-arcano"],
+  epica: ["cajado-novo-cajado-abissal", "cajado-novo-cajado-portal", "cajado-novo-orbe-cranio"],
+  lendaria: ["cajado-novo-cajado-angelical", "cajado-novo-cajado-leao", "cajado-novo-orbe-solar"],
+  divina: ["cajado-novo-cajado-celestial", "cajado-novo-cajado-fenix", "cajado-novo-orbe-cosmico"],
+};
+function pickNewStaffId(rarity: Rarity, type: MonsterType, area: AreaId): string {
+  const ids = NEW_STAFF_IDS_BY_RARITY[rarity] ?? [];
+  const preferred: string[] = [];
+  if (rarity === "comum") {
+    if (area === "floresta" || area === "floresta-paz" || area === "mamaco") preferred.push("cajado-novo-orbe-madeira");
+    if (area === "vilarejo" || area === "oeste") preferred.push("cajado-novo-orbe-lunar");
+    if (area === "aldeia" || area === "caverna") preferred.push("cajado-novo-cristal-azul");
+  } else if (rarity === "incomum") {
+    if (area === "floresta-paz") preferred.push("cajado-novo-cristal-folha");
+    if (area === "mamaco") preferred.push("cajado-novo-orbe-natureza");
+    if (area === "floresta" || area === "campos") preferred.push("cajado-novo-orbe-vinha");
+  } else if (rarity === "rara") {
+    if (area === "aldeia") preferred.push("cajado-novo-cajado-marinho");
+    if (area === "caverna" || area.startsWith("masmorra")) preferred.push("cajado-novo-cajado-safira");
+    if (type === "golem-mamaco" || type === "golem" || type === "golem-pedra") preferred.push("cajado-novo-orbe-arcano");
+  } else if (rarity === "epica") {
+    if (type.startsWith("vampiro-")) preferred.push("cajado-novo-orbe-cranio");
+    if (area.startsWith("masmorra")) preferred.push("cajado-novo-cajado-abissal");
+    if (type === "golem-mamaco" || type === "golem" || type === "golem-pedra") preferred.push("cajado-novo-cajado-portal");
+  }
+  const pool = preferred.length && Math.random() < 0.7 ? preferred : ids;
+  return pool[Math.floor(Math.random() * pool.length)] ?? ids[0] ?? "cajado-novo-cristal-azul";
+}
+/** Rola o drop difícil dos cajados novos para um monstro que
+    não é o Guardião, com as mesmas chances das espadas novas.
+    Lendário/Divino não têm chance aqui. */
+function rollNewStaffDrop(type: MonsterType, area: AreaId, dropMult = 1): EquipDef | null {
+  const tier = dropTierOf(type, area);
+  if (tier === "guardiao") return null;
+  const chances: Partial<Record<Rarity, number>> = { ...NEW_SWORD_DROP_CHANCES[tier] };
+  if (type.startsWith("vampiro-")) chances.epica = VAMPIRO_EPICA_SWORD_CHANCE;
+  let roll = Math.random();
+  for (const rarity of RARITIES) {
+    const chance = (chances[rarity.id] ?? 0) * dropMult;
+    if (chance <= 0) continue;
+    if (roll < chance) return equipById(pickNewStaffId(rarity.id, type, area));
+    roll -= chance;
+  }
+  return null;
+}
 /* Bases por força do monstro: comum dropa o equipamento mais
    simples, masmorra mistura o forte e chefe puxa as bases mais
    fortes que já existem. A raridade rolada entra por cima. */
+/* só espada (Guerreiro) e cajado de mago: arco saiu do jogo */
 const DROP_WEAPON_BASES: Record<DropTier, string[]> = {
-  comum: ["espada-ferro", "arco-longo"],
-  forte: ["espada-ferro", "arco-longo", "cajado-arcano"],
-  elite: ["arco-longo", "cajado-arcano"],
-  masmorra: ["espada-ferro", "arco-longo", "cajado-arcano"],
-  chefe: ["arco-longo", "cajado-arcano", "espada-ferro"],
-  guardiao: ["cajado-arcano", "arco-longo", "espada-ferro"],
+  comum: ["espada-ferro", "cajado-arcano"],
+  forte: ["espada-ferro", "cajado-arcano"],
+  elite: ["espada-ferro", "cajado-arcano"],
+  masmorra: ["espada-ferro", "cajado-arcano"],
+  chefe: ["cajado-arcano", "espada-ferro"],
+  guardiao: ["cajado-arcano", "espada-ferro"],
 };
 const DROP_ARMOR_BASES: Record<DropTier, Record<Exclude<EquipSlot, "arma">, string[]>> = {
   comum: {
@@ -998,10 +1291,26 @@ const pickDropBase = (ids: string[]): string =>
 /** Rola um drop de arma/armadura da tabela. 45% arma, 55%
     armadura (slot sorteado entre elmo, armadura, escudo,
     botas, colar e anel). `force` pula a chance de cair e rola
-    só raridade/base, para o drop garantido do Guardião. */
-function rollEquipmentDrop(tier: DropTier, force = false): EquipDef | null {
-  if (!force && Math.random() >= DROP_TABLES[tier].chance) return null;
+    só raridade/base, para o drop garantido do Guardião.
+    No Guardião a raridade só pode ser Lendária ou Divina
+    (tabela dele) e metade das vezes o item é uma arma nova
+    daquela raridade — uma das 3 espadas ou um dos 3 cajados,
+    dividindo essa metade — é o único lugar de onde as armas
+    Lendárias e Divinas novas caem; na outra metade é
+    equipamento genérico Lendário/Divino. Vale igual para o
+    drop garantido e para o segundo drop dele. */
+const GUARDIAN_NEW_SWORD_SHARE = 0.5;
+function rollEquipmentDrop(tier: DropTier, force = false, dropMult = 1): EquipDef | null {
+  if (!force && Math.random() >= Math.min(0.98, DROP_TABLES[tier].chance * dropMult)) return null;
   const rarity = rollDropRarity(tier);
+  if (tier === "guardiao" && Math.random() < GUARDIAN_NEW_SWORD_SHARE) {
+    const ids = [
+      ...(NEW_SWORD_IDS_BY_RARITY[rarity] ?? []),
+      ...(NEW_STAFF_IDS_BY_RARITY[rarity] ?? []),
+    ];
+    const id = ids[Math.floor(Math.random() * ids.length)];
+    if (id) return equipById(id);
+  }
   let baseId: string;
   if (Math.random() < 0.45) {
     baseId = pickDropBase(DROP_WEAPON_BASES[tier]);
@@ -1013,8 +1322,11 @@ function rollEquipmentDrop(tier: DropTier, force = false): EquipDef | null {
   return equipById(equipVariantId(baseId, rarity));
 }
 const STARTER_WEAPON: Record<Vocation, string> = {
-  guerreiro: "espada-amanhecer", mago: "cajado-cristal", arqueiro: "arco-floresta", sacerdote: "cajado-sagrado",
+  guerreiro: "espada-amanhecer", mago: "cajado-cristal",
 };
+/* itens das vocações removidas (Arqueiro/Sacerdote) viraram
+   legados na mesclagem (ver EQUIPMENT): quem já tinha mantém
+   equipado/nas bags, sem perder nada ao carregar */
 function defaultEquipped(vocation: Vocation): Record<EquipSlot, string | null> {
   return {
     arma: STARTER_WEAPON[vocation], elmo: "elmo-couro", armadura: "armadura-leve",
@@ -1102,31 +1414,108 @@ const trainingGradeOf = (xp: number) =>
 /** Multiplicador de dano do treino: grau 0 = 1, grau 10 = 1,10. */
 const trainingMultiplierOf = (xp: number) => 1 + trainingGradeOf(xp) / 100;
 
-/* Árvore de Habilidades do Guerreiro (teste, especificação
-   aprovada): 12 habilidades em 3 ramos, 1 ponto por nível acima
-   do 1 (retroativo), custo 1, máximo 5, pré-requisito em cadeia.
-   O save guarda só os níveis comprados; todo bônus abaixo é
-   recalculado deles — maxHp salvo continua sendo o base (vocação
-   + nível + atributo HP) e o HP máximo de verdade é
-   effectiveMaxHpOf. Só Guerreiro; outras vocações intactas. */
+/* Árvores de Habilidades (teste): Guerreiro e Mago têm o MESMO
+   sistema e a MESMA interface — 12 habilidades em 3 ramos, 1
+   ponto por nível acima do 1 (retroativo), custo 1, máximo 5,
+   pré-requisito em cadeia, Ataque/Defesa como buffs por tempo e
+   o terceiro ramo passivo — cada um com habilidades próprias
+   (guerreiro-arvore.ts / mago-arvore.ts). O save guarda só os
+   níveis comprados (warriorSkills ou mageSkills); todo bônus é
+   recalculado deles — maxHp salvo continua sendo o base e o HP
+   máximo de verdade é effectiveMaxHpOf. Os adaptadores abaixo
+   despacham pela vocação para a interface/combate serem um só. */
+type TreeSkillId = WarriorSkillId | MageSkillId;
+type TreeSkillDef = WarriorSkillDef | MageSkillDef;
+type TreeLevels = Record<string, number>;
+interface TreeEquipped { ataque?: TreeSkillId; defesa?: TreeSkillId }
+interface TreeBonuses {
+  atk: number; maxHp: number; regenPer5s: number;
+  regenMpPer5s: number; ultimoPct: number;
+}
 function warriorSkillsOf(hero: Hero | null | undefined): WarriorSkillLevels {
   if (!hero) return emptyWarriorSkills();
   return sanitizeWarriorSkills(hero.warriorSkills, hero.level, hero.vocation === "guerreiro");
 }
-/** Escolha salva de qual buff de Ataque/Defesa fica no botão do
-    mapa (só um de cada ramo). */
-function warriorEquippedOf(hero: Hero | null | undefined): WarriorEquipped {
+function mageSkillsOf(hero: Hero | null | undefined): MageSkillLevels {
+  if (!hero) return emptyMageSkills();
+  return sanitizeMageSkills(hero.mageSkills, hero.level, hero.vocation === "mago");
+}
+const treeDefsOf = (vocation: Vocation): TreeSkillDef[] =>
+  vocation === "mago" ? MAGE_SKILLS : WARRIOR_SKILLS;
+const treeBranchesOf = (vocation: Vocation) =>
+  vocation === "mago" ? MAGE_BRANCHES : WARRIOR_BRANCHES;
+const treeDefOf = (vocation: Vocation, id: TreeSkillId): TreeSkillDef =>
+  treeDefsOf(vocation).find((sk) => sk.id === id) ?? treeDefsOf(vocation)[0]!;
+const treeLevelsOf = (hero: Hero | null | undefined): TreeLevels =>
+  hero?.vocation === "mago" ? mageSkillsOf(hero) : warriorSkillsOf(hero);
+function treeEquippedOf(hero: Hero | null | undefined): TreeEquipped {
   if (!hero) return {};
-  return sanitizeWarriorEquipped(hero.warriorEquipped, hero.vocation === "guerreiro");
+  return hero.vocation === "mago"
+    ? sanitizeMageEquipped(hero.mageEquipped, true)
+    : sanitizeWarriorEquipped(hero.warriorEquipped, true);
 }
-function warriorTreeBonusesOf(hero: Hero) {
-  return warriorBonuses(warriorSkillsOf(hero));
+const equippedTreeSkillId = (
+  hero: Hero, branch: "ataque" | "defesa",
+): TreeSkillId | null => hero.vocation === "mago"
+  ? equippedMageSkillId(mageSkillsOf(hero), sanitizeMageEquipped(hero.mageEquipped, true), branch)
+  : equippedWarriorSkillId(warriorSkillsOf(hero), sanitizeWarriorEquipped(hero.warriorEquipped, true), branch);
+const treePointsRemainingOf = (hero: Hero): number => hero.vocation === "mago"
+  ? magePointsRemaining(mageSkillsOf(hero), hero.level)
+  : warriorPointsRemaining(warriorSkillsOf(hero), hero.level);
+const treePointsSpentOf = (hero: Hero): number => hero.vocation === "mago"
+  ? magePointsSpent(mageSkillsOf(hero))
+  : warriorPointsSpent(warriorSkillsOf(hero));
+const canBuyTreeSkill = (hero: Hero, id: TreeSkillId) => hero.vocation === "mago"
+  ? canBuyMageSkill(mageSkillsOf(hero), id as MageSkillId, hero.level)
+  : canBuyWarriorSkill(warriorSkillsOf(hero), id as WarriorSkillId, hero.level);
+const treeSkillValueOf = (hero: Hero, id: TreeSkillId): number =>
+  hero.vocation === "mago"
+    ? mageSkillValue(mageSkillsOf(hero), id as MageSkillId)
+    : warriorSkillValue(warriorSkillsOf(hero), id as WarriorSkillId);
+const treeSkillDurationSec = (def: TreeSkillDef, level: number): number =>
+  def.durationsSec?.[Math.max(1, Math.min(5, Math.floor(level))) - 1] ?? 0;
+/** Barra verde da duração / vermelha da recarga, igual nas duas
+    árvores (recarga só começa depois que o buff acaba). */
+function treeSkillIndicator(
+  def: TreeSkillDef, now: number, cooldownReadyAt: number,
+  buffUntil: number, buffDurationMs: number,
+): { phase: "duration" | "cooldown" | "ready"; fraction: number } {
+  if (buffUntil > now) {
+    return { phase: "duration", fraction: Math.max(0, Math.min(1,
+      (buffUntil - now) / Math.max(1, buffDurationMs))) };
+  }
+  if (cooldownReadyAt > now) {
+    return { phase: "cooldown", fraction: Math.max(0, Math.min(1,
+      1 - (cooldownReadyAt - now) / Math.max(1, def.cooldownSec * 1000))) };
+  }
+  return { phase: "ready", fraction: 1 };
 }
-/** HP máximo de verdade: base salvo + Vitalidade/Força Física. */
-const effectiveMaxHpOf = (hero: Hero) => hero.maxHp + warriorTreeBonusesOf(hero).maxHp;
-/** Ícones pixel art das 12 habilidades, recortados como estão
-    da imagem de referência oficial da árvore (2026-12-17). */
-const WARRIOR_SKILL_ICON_URLS: Record<WarriorSkillId, string> = {
+function treeBonusesOf(hero: Hero): TreeBonuses {
+  if (hero.vocation === "mago") {
+    const b = mageBonuses(mageSkillsOf(hero));
+    return { atk: b.atk, maxHp: b.maxHp, regenPer5s: 0,
+      regenMpPer5s: b.regenMpPer5s, ultimoPct: b.ultimoPct };
+  }
+  const b = warriorBonuses(warriorSkillsOf(hero));
+  return { atk: b.atk, maxHp: b.maxHp, regenPer5s: b.regenPer5s,
+    regenMpPer5s: 0, ultimoPct: b.ultimoPct };
+}
+const withTreeLevels = (hero: Hero, levels: TreeLevels): Hero =>
+  hero.vocation === "mago"
+    ? { ...hero, mageSkills: levels as MageSkillLevels }
+    : { ...hero, warriorSkills: levels as WarriorSkillLevels };
+const withTreeEquipped = (hero: Hero, equipped: TreeEquipped): Hero =>
+  hero.vocation === "mago"
+    ? { ...hero, mageEquipped: equipped as MageEquipped }
+    : { ...hero, warriorEquipped: equipped as WarriorEquipped };
+/* O HP máximo de verdade (base + árvore + Dragãozinho) é o
+   effectiveMaxHpOf de dentro do componente, que conhece o
+   mascote acompanhando. */
+/** Ícones das 12 habilidades de cada árvore, todos quadradinhos
+    128x128 no mesmo naipe brilhante de fundo escuro: Mago de
+    folha gerada para a árvore dele e Guerreiro refeito no mesmo
+    estilo, com desenhos próprios (2026-12-17). */
+const TREE_SKILL_ICON_URLS: Record<TreeSkillId, string> = {
   "golpe-poderoso": arvoreIconeGolpeUrl,
   "corte-giratorio": arvoreIconeCorteUrl,
   "furia": arvoreIconeFuriaUrl,
@@ -1139,15 +1528,27 @@ const WARRIOR_SKILL_ICON_URLS: Record<WarriorSkillId, string> = {
   "regeneracao": arvoreIconeRegeneracaoUrl,
   "forca-fisica": arvoreIconeForcaUrl,
   "ultimo-suspiro": arvoreIconeSuspiroUrl,
+  "chama-arcana": magoIconeChamaUrl,
+  "gelo-eterno": magoIconeGeloUrl,
+  "foco-arcano": magoIconeFocoUrl,
+  "tempestade-arcana": magoIconeTempestadeUrl,
+  "barreira-arcana": magoIconeBarreiraUrl,
+  "veu-de-gelo": magoIconeVeuUrl,
+  "manto-arcano": magoIconeMantoUrl,
+  "egide-celestial": magoIconeEgideUrl,
+  "vigor-arcano": magoIconeVigorUrl,
+  "fluxo-de-mana": magoIconeFluxoUrl,
+  "mente-afiada": magoIconeMenteUrl,
+  "renascimento-arcano": magoIconeRenascimentoUrl,
 };
-function WarriorSkillIcon({ id, size = 34 }: { id: WarriorSkillId; size?: number }) {
+function TreeSkillIcon({ id, size = 34 }: { id: TreeSkillId; size?: number }) {
   /* habilidade dentro da moldura de Cauã: a moldura inteira por
      baixo e o ícone só no miolo escuro dela (ver theme.css) */
   return (
     <span className="warrior-frame" aria-hidden="true"
       style={{ width: size, height: size }}>
       <img className="warrior-frame-img" src={molduraHabilidadeUrl} alt="" />
-      <img className="warrior-frame-skill" src={WARRIOR_SKILL_ICON_URLS[id]} alt="" />
+      <img className="warrior-frame-skill" src={TREE_SKILL_ICON_URLS[id]} alt="" />
     </span>
   );
 }
@@ -1157,7 +1558,7 @@ function WarriorSkillIcon({ id, size = 34 }: { id: WarriorSkillId; size?: number
 const attackTotalOf = (hero: Hero) =>
   VOCATIONS[hero.vocation].atk + (hero.level - 1) * 2
   + equipBonuses(hero).atk + attributeAttackBonus(hero)
-  + warriorTreeBonusesOf(hero).atk;
+  + treeBonusesOf(hero).atk;
 
 /* Traje do Criador: exclusivo de Cauã, criador do jogo. Quem não
    desbloqueou não vê sinal nenhum dele nos menus: nem traje, nome,
@@ -1262,8 +1663,16 @@ interface Hero extends Appearance {
       lista do Status (só Cavaleiro, Capa Azul e, escondido,
       o do Criador). */
   outfitsUnlocked?: boolean;
-  /** true quando está montado na Raposa de Fogo (menu Herói > Montaria) */
+  /** true quando está montado na montaria escolhida (Herói > Montaria) */
   mounted?: boolean;
+  /** acompanhante escolhido em Herói > Mascote: "caua" (Cauã jr,
+      o de sempre), "goblin" (Goblin Feiticeiro, ataca de longe)
+      ou "nenhum". Só um acompanha por vez. Save antigo sem o
+      campo continua com o Cauã jr, sem mudança forçada. */
+  companionKind?: AcompanhanteKind;
+  /** montaria escolhida: Raposa de Fogo ou Leão de Sela Azul.
+      Save antigo sem o campo entra na Raposa, como sempre foi. */
+  mountKind?: MountKind;
   /** níveis de atributo distribuídos pelo jogador (HP/Mana/Ataque/
       Defesa), todos 0 no começo; maxHp/maxMp já incluem o bônus
       de HP/Mana, ataque/defesa somam o bônus nas contas */
@@ -1282,6 +1691,12 @@ interface Hero extends Appearance {
       Defesa, definidos pelo "Escolher" na tela da habilidade.
       Save antigo sem o campo = primeira comprada de cada ramo. */
   warriorEquipped?: WarriorEquipped;
+  /** Árvore do Mago: mesmo sistema do Guerreiro, habilidades
+      próprias. Só os níveis comprados; bônus recalculados.
+      Save antigo de Mago sem o campo = árvore zerada com os
+      pontos retroativos do nível esperando. */
+  mageSkills?: MageSkillLevels;
+  mageEquipped?: MageEquipped;
   hp: number; maxHp: number; mp: number; maxMp: number;
   gold: number; potions: number;
   /** poções de mana (azuis, drop dos slimes do Vilarejo da Paz):
@@ -1400,7 +1815,14 @@ interface SaveData {
       o cônjuge, sem duplicar nem perder. Save antigo guardava
       o pool inteiro; dele só o gold é aproveitado */
   household?: { marriageId: string; version: number; gold: number } | null;
-  companion?: { active: boolean; waiting: boolean; waitingArea?: AreaId; hp: number };
+  companion?: {
+    active: boolean; waiting: boolean; waitingArea?: AreaId; hp: number;
+    kind?: AcompanhanteKind;
+    /** progresso de cada mascote (nível/XP/HP próprios, por
+        mascote): save antigo sem o campo entra todo mundo
+        nível 1, sem quebrar nada */
+    pets?: Partial<Record<PetKind, { level: number; xp: number; hp: number }>>;
+  };
   chat?: ChatMessage[];
   /** exploração do minimapa deste personagem, por área (bits em
       base64): o que já abriu continua aberto ao sair e voltar */
@@ -1626,6 +2048,8 @@ function styleLabel(hero: Hero): string {
     : hero.style === "abobora" ? "Cabeça de Abóbora"
     : hero.style === "musculoso" ? "Musculoso"
     : hero.style === "cachecol-vermelho" ? "Guerreiro do Cachecol Vermelho"
+    /* Mago no visual padrão é o boneco de chapéu azul de Leo */
+    : hero.vocation === "mago" ? "Mago"
     : "Personagem Principal";
 }
 
@@ -1659,8 +2083,33 @@ function normalizeSave(raw: unknown): SaveData | null {
   const save = raw as Partial<SaveData>;
   const rawHero = save.hero as Partial<Hero> | undefined;
   if (!rawHero || typeof rawHero.name !== "string" || !rawHero.name.trim()) return null;
+  /* Só Mago e Guerreiro (decisão de Leo): personagem salvo de
+     vocação removida converte ao carregar — Arqueiro vira
+     Guerreiro e Sacerdote vira Mago — mantendo nome, nível, XP,
+     ouro, posição, missões, montaria e os itens que continuam
+     existindo. HP/MP máximos são recalculados pela nova
+     vocação mais abaixo, sem matar o personagem. */
+  const rawVocation = rawHero.vocation as string | undefined;
+  const convertedVocation = rawVocation === "arqueiro" || rawVocation === "sacerdote";
   const vocation: Vocation =
-    rawHero.vocation && VOCATIONS[rawHero.vocation] ? rawHero.vocation : "guerreiro";
+    rawVocation === "mago" || rawVocation === "sacerdote" ? "mago" : "guerreiro";
+  /* acompanhante (Herói > Mascote): a escolha salva no
+     personagem manda; save antigo sem o campo continua com o
+     Cauã jr acompanhando, como sempre foi — quem tinha
+     dispensado ele no OPTION antigo entra sem acompanhante,
+     respeitando a dispensa, e pode trocar no menu. */
+  const rawCompanionKind = rawHero.companionKind ?? save.companion?.kind;
+  const companionKind: AcompanhanteKind = isAcompanhanteKind(rawCompanionKind)
+    ? rawCompanionKind
+    : save.companion?.active === false ? "nenhum" : "caua";
+  /* mascotes: nível/XP/HP próprios de cada um; save antigo sem
+     o campo entra todo mundo nível 1 (o goblin, que já existia,
+     herda o HP do acompanhante compartilhado de antes) */
+  const petsProgress = normalizePetsProgress(
+    save.companion?.pets, companionKind,
+    typeof save.companion?.hp === "number" && Number.isFinite(save.companion.hp)
+      ? Math.floor(save.companion.hp) : companionMaxHp(Math.max(1, clampCount(rawHero.level) || 1)),
+  );
   const area: AreaId = save.area && AREAS[save.area] ? save.area : "vila";
   /* Slot antigo "acessorio" virou dois: colar e anel. O acessório
      que estava equipado passa para o slot certo sem perder bônus
@@ -1676,6 +2125,12 @@ function normalizeSave(raw: unknown): SaveData | null {
       const def = equipById(typeof rawEquipped[slot] === "string" ? rawEquipped[slot] : null);
       equipped[slot] = def?.slot === slot ? def.id : null;
     }
+  }
+  /* personagem convertido que ficou sem arma válida: equipa a
+     arma inicial da vocação atual, em vez de ficar de mão vazia.
+     Arma legada equipada (arco/cajado sagrado) fica como está. */
+  if (convertedVocation && !equipped.arma) {
+    equipped.arma = STARTER_WEAPON[vocation];
   }
   if ("acessorio" in rawEquipped) {
     const legacy = equipById(typeof rawEquipped.acessorio === "string" ? rawEquipped.acessorio : null);
@@ -1735,12 +2190,44 @@ function normalizeSave(raw: unknown): SaveData | null {
     tobeGift: !!save.progress?.tobeGift,
   };
   const level = Math.max(1, clampCount(rawHero.level) || 1);
-  const maxHp = Math.max(1, clampCount(rawHero.maxHp) || VOCATIONS[vocation].hp);
-  const maxMp = Math.max(0, clampCount(rawHero.maxMp) || VOCATIONS[vocation].mp);
   /* save de antes dos atributos distribuíveis: entra com tudo 0 e
      os pontos dos níveis já alcançados esperando para distribuir
      (3 por nível acima do 1), sem perder progresso nenhum */
   const attributes = heroAttributesOf(rawHero as Hero);
+  /* convertido de vocação removida: máximo recalculado do zero
+     pela nova vocação (base + 12 HP/6 MP por nível acima do 1,
+     igual ao subir de nível, + bônus dos atributos), e o atual
+     acompanha na mesma proporção — quem estava vivo continua
+     vivo, com pelo menos 1 de HP. Mago/Guerreiro de sempre
+     mantém os máximos salvos, sem mexer em nada. */
+  const savedMaxHp = clampCount(rawHero.maxHp);
+  const savedMaxMp = clampCount(rawHero.maxMp);
+  const maxHp = convertedVocation
+    ? VOCATIONS[vocation].hp + (level - 1) * 12 + attributes.hp * ATTRIBUTE_BONUS.hp
+    : Math.max(1, savedMaxHp || VOCATIONS[vocation].hp);
+  const maxMp = convertedVocation
+    ? VOCATIONS[vocation].mp + (level - 1) * 6 + attributes.mana * ATTRIBUTE_BONUS.mana
+    : Math.max(0, savedMaxMp || VOCATIONS[vocation].mp);
+  const savedHp = clampCount(rawHero.hp);
+  const savedMp = clampCount(rawHero.mp);
+  /* Árvore do Guerreiro e Dragãozinho acompanhando aumentam a
+     vida máxima: o HP salvo pode passar do máximo base e não é
+     cortado ao carregar (mesma conta do effectiveMaxHpOf) */
+  const dragonBonusPct = companionKind === "dragaozinho"
+    ? petBonusPct("dragaozinho", petsProgress.dragaozinho.level) : 0;
+  const treeMaxHpBonus = vocation === "mago"
+    ? mageBonuses(sanitizeMageSkills(rawHero.mageSkills, level, true)).maxHp
+    : warriorBonuses(
+      sanitizeWarriorSkills(rawHero.warriorSkills, level, true),
+    ).maxHp;
+  const effectiveSavedMaxHp = Math.round(
+    (maxHp + treeMaxHpBonus) * (1 + dragonBonusPct / 100));
+  const heroHp = convertedVocation && savedMaxHp > 0
+    ? Math.min(effectiveSavedMaxHp, Math.round((savedHp / savedMaxHp) * maxHp))
+    : Math.min(effectiveSavedMaxHp, savedHp);
+  const heroMp = convertedVocation && savedMaxMp > 0
+    ? Math.min(maxMp, Math.round((savedMp / savedMaxMp) * maxMp))
+    : Math.min(maxMp, savedMp);
   /* herói que ainda não jogou tinha 3 poções de exemplo da criação
      antiga: saem; quem comprou/ganhou poção de verdade mantém */
   const pristineStarter =
@@ -1864,6 +2351,8 @@ function normalizeSave(raw: unknown): SaveData | null {
     principalLpcChosen: true,
     criadorUnlocked,
     mounted: rawHero.mounted === true,
+    mountKind: rawHero.mountKind === "leao" ? "leao" : "raposa",
+    companionKind,
     /* casamento: save antigo sem os campos entra solteiro e com
        id próprio, sem perder nada; cônjuge só vale jogador
        online bem formado — casado com NPC em save antigo entra
@@ -1903,16 +2392,13 @@ function normalizeSave(raw: unknown): SaveData | null {
        maxHp segue base e o HP atual apara no máximo efetivo */
     warriorSkills: sanitizeWarriorSkills(rawHero.warriorSkills, level, vocation === "guerreiro"),
     warriorEquipped: sanitizeWarriorEquipped(rawHero.warriorEquipped, vocation === "guerreiro"),
+    mageSkills: sanitizeMageSkills(rawHero.mageSkills, level, vocation === "mago"),
+    mageEquipped: sanitizeMageEquipped(rawHero.mageEquipped, vocation === "mago"),
     level,
     xp: clampCount(rawHero.xp),
-    hp: Math.max(0, Math.min(
-      maxHp + warriorBonuses(
-        sanitizeWarriorSkills(rawHero.warriorSkills, level, vocation === "guerreiro"),
-      ).maxHp,
-      clampCount(rawHero.hp),
-    )),
+    hp: savedHp > 0 ? Math.max(1, heroHp) : heroHp,
     maxHp,
-    mp: Math.max(0, Math.min(maxMp, clampCount(rawHero.mp))),
+    mp: heroMp,
     maxMp,
     gold: clampCount(rawHero.gold),
     potions,
@@ -1984,10 +2470,13 @@ function normalizeSave(raw: unknown): SaveData | null {
     dir: save.dir === "up" || save.dir === "left" || save.dir === "right" ? save.dir : "down",
     explored: encodeExplored(exploredGrids),
     companion: {
-      active: comp ? comp.active !== false : true,
-      waiting: !!comp?.waiting,
+      kind: companionKind,
+      active: companionKind !== "nenhum",
+      /* esperar aqui é só do Cauã jr; o goblin sempre acompanha */
+      waiting: companionKind === "caua" && !!comp?.waiting,
       waitingArea: comp?.waitingArea && AREAS[comp.waitingArea] ? comp.waitingArea : area,
       hp: Math.max(0, Math.min(compMax, typeof comp?.hp === "number" && Number.isFinite(comp.hp) ? Math.floor(comp.hp) : compMax)),
+      pets: petsProgress,
     },
     /* último saldo de gold sincronizado do casamento online;
        save antigo guardava o pool inteiro — só o gold vale */
@@ -2074,10 +2563,16 @@ interface ChatMessage {
 /* jogador real online interpolado no mapa (presença) */
 interface RemoteEnt {
   data: RemotePlayer; x: number; y: number; frame: number;
+  /* acompanhante do jogador online interpolado nesta tela
+     (Cauã jr ou Goblin Feiticeiro dele seguindo ele) */
+  petX: number; petY: number; petWalkDist: number;
   /* pixels que a interpolação realmente deslizou nesta tela:
      a fase do andar dele sai daí, igual ao herói local */
   walkDist: number;
   speech: string; speechUntil: number;
+  /* janela de levando dano, detectada pela queda de HP na
+     presença (performance.now) — frames de dano no mapa */
+  hurtStartedAt: number; hurtUntil: number;
 }
 /* menu ao tocar em alguém no mapa (jogador online ou NPC):
    Adicionar amigo e Ver perfil; Casar só para jogador online,
@@ -2116,10 +2611,14 @@ function formatRequestDate(iso: string): string {
 /* Respostas do Cauã jr no chat global: curtas, informais e ligadas ao que
    Cauã escreveu e ao contexto do jogo. Ele é o parceiro de party do jogo,
    não finge ser outro jogador humano online. */
-function companionReply(raw: string, ctx: { areaName: string; objective: string; active: boolean; waiting: boolean }): string {
+function companionReply(raw: string, ctx: { areaName: string; objective: string; active: boolean; waiting: boolean; kind: AcompanhanteKind }): string {
   const t = raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const has = (...words: string[]) => words.some((w) => t.includes(w));
-  if (!ctx.active) return "Tô descansando aqui, cara. Me chama no OPTION do menu que eu volto pra party!";
+  /* o Cauã jr continua existindo e respondendo no chat mesmo
+     quando quem acompanha no mapa é o Goblin Feiticeiro (ou
+     ninguém): trocar de volta é em Herói > Mascote */
+  if (isPetKind(ctx.kind)) return `Você tá com ${ACOMPANHANTE_NAMES[ctx.kind]} te acompanhando, cara! Pra eu voltar a te acompanhar, troca em Herói > Mascote.`;
+  if (!ctx.active) return "Tô descansando aqui, cara. Pra eu voltar a te acompanhar, me escolhe em Herói > Mascote!";
   if (has("missao", "quest", "objetivo", "o que fazer", "o que a gente faz", "e agora")) {
     return `Nossa missão agora: ${ctx.objective}`;
   }
@@ -2127,10 +2626,10 @@ function companionReply(raw: string, ctx: { areaName: string; objective: string;
     return ctx.waiting ? "Tô esperando onde você pediu, cara. Me chama que eu volto!" : "Tô do seu ladinho, cara! Olha eu aqui.";
   }
   if (has("vem", "segue", "me segue", "volta pra ca", "chega ai")) {
-    return ctx.waiting ? "Tô esperando aqui, cara. Aperta Seguir no OPTION do menu ou fala comigo que eu vou!" : "Já tô seguindo você, cara! Bora!";
+    return ctx.waiting ? "Tô esperando aqui, cara. Fala comigo no mapa que eu volto a seguir!" : "Já tô seguindo você, cara! Bora!";
   }
   if (has("espera", "para ai", "fica ai", "fica aqui")) {
-    return "Quer que eu espere? Fala comigo aqui no mapa ou aperta Esperar no OPTION do menu.";
+    return "Quer que eu espere? Fala comigo aqui no mapa que eu espero.";
   }
   if (has("monstro", "batalha", "luta", "medo", "chefao", "golem")) {
     return "Se aparecer monstro, eu lanço faísca do cajado todo turno. A gente vence junto!";
@@ -2167,10 +2666,16 @@ function companionReply(raw: string, ctx: { areaName: string; objective: string;
   return defaults[(raw.length + ctx.areaName.length) % defaults.length] ?? defaults[0] ?? "Bora, cara!";
 }
 
-/* Cauã jr: parceiro de party controlado pelo jogo, jogando junto do herói.
-   Visual próprio (cabelo escuro, roupa verde-azulada e cajado), nível igual
-   ao do herói. Começa ativo; dá para dispensar/chamar no OPTION do menu. */
+/* Acompanhante do herói (troca em Herói > Mascote, pedido de
+   Leo): Cauã jr, o parceiro de party de sempre (visual próprio,
+   nível igual ao do herói, pode esperar aqui), um dos mascotes
+   (Goblin Feiticeiro, Slime de Estimação, Raposinha, Lobinho,
+   Gatinho e Dragãozinho — cada um com nível/XP/dano/defesa/HP
+   próprios, ganhando 70% do XP do monstro morto enquanto
+   acompanha, e um bônus único em % para o dono), ou Nenhum.
+   Só um por vez; save antigo continua com o Cauã jr por padrão. */
 const COMPANION_NAME = "Cauã jr";
+const companionDisplayName = (kind: AcompanhanteKind) => ACOMPANHANTE_NAMES[kind];
 const COMPANION_APP: Appearance = { gender: "masculino", hair: "#241611", outfit: "#148f8f", vocation: "mago" };
 const companionMaxHp = (level: number) => 55 + (level - 1) * 10;
 const COMPANION_IDLE_LINES = [
@@ -2195,6 +2700,9 @@ interface MonsterEnt {
      morrer/respawnar), relógio do próximo golpe dele e janelas de
      animação de ataque/apanhando, tudo em performance.now() */
   hp: number; maxHp: number; nextAttackAt: number; attackUntil: number; hurtUntil: number;
+  /* Raio Congelante do Mago: até quando o mob fica lento
+     (performance.now()); 0 = sem lentidão. Só de sessão. */
+  slowUntil: number;
   /* começo do golpe atual (performance.now()): a animação de
      ataque conta daqui — o vampiro tem 12 quadros de magia e
      precisa tocar a sequência inteira, não começar no meio */
@@ -2219,7 +2727,48 @@ const MONSTER_ATTACK_RANGE = 58;   // alcance do revide do mob
 const HERO_ATTACK_MS = 900;        // intervalo entre golpes do herói
 const MONSTER_ATTACK_MS = 1400;    // intervalo entre golpes do mob
 const COMPANION_ATTACK_MS = 1300;  // intervalo do golpe do Cauã jr
+const GOBLIN_RANGE_BLOCKS = 4;     // alcance da magia do goblin: atira de 2 a 4 blocos
 const SKILL_COOLDOWN_MS = 4000;    // recarga da habilidade da vocação
+/* segunda habilidade de cada vocação: botão próprio no
+   cluster de combate, custo/recarga maiores em VOCATIONS
+   (game.ts). Guerreiro e Mago miram o monstro vivo mais
+   perto em até 4 blocos. */
+const SKILL2_RANGE = 272;          // alcance da 2ª habilidade (4 blocos de 64 + folga)
+/* botão de Ataque (pedido de Leo): fixo no canto, ataca o alvo/
+   monstro mais perto; longe do alcance, anda até ele (encostado
+   no corpo a corpo, parando a 2 blocos no mago). Só
+   acende com monstro vivo por perto — até 5 blocos e meio,
+   mais ou menos o que se vê na tela do celular; sem monstro
+   nesse raio fica apagado e sem efeito. O golpe manual segue o
+   mesmo intervalo do ataque automático (HERO_ATTACK_MS), sem
+   mudar dano nem ritmo. O botão de ação deixou de ser fixo:
+   só aparece perto de NPC ou de coisa interagível. */
+const ATTACK_ENGAGE_RANGE = 352;   // monstro "por perto" para o botão de Ataque
+/* Mago ataca a 2 blocos de distância (pedido de Leo):
+   distância na grade (Manhattan) entre o bloco de quem
+   bate e o bloco do monstro <= 2 — reto com um bloco livre no
+   meio, diagonal 1+1 ou encostado, tudo acerta, com projétil
+   viajando quando não está encostado. Guerreiro continua
+   corpo a corpo, só no bloco vizinho. Vale para o
+   ataque básico automático, para a 1ª habilidade (botão de
+   ação acende já a 2 blocos) e para o Cauã jr, que é mago; a
+   2ª habilidade mantém o alcance de 4 blocos de antes. */
+const RANGED_ATTACK_BLOCKS = 2;
+/* Equilíbrio pedido por Leo para o Guerreiro não ficar
+   desvantajoso recebendo dano de longe: o escudo bloqueia
+   parte de qualquer dano vindo de um atacante a 2 ou mais
+   blocos (magia de sangue dos Vampiros do Oeste hoje; o mesmo
+   vale para qualquer projétil futuro) — 40% a menos, mínimo
+   de 1, com floater "BLOQUEADO". Dano encostado (corpo a
+   corpo) não muda nada e ele nunca fica imune. */
+const WARRIOR_BLOCK_REDUCTION = 0.4;
+const SKILL2_MULT: Record<Vocation, number> = {
+  guerreiro: 2.6,   // Investida Brutal: golpe bem mais forte que o Golpe Giratório (1.85)
+  mago: 2.2,        // Raio Congelante: dano + lentidão
+};
+const SLOW_MS = 5000;              // lentidão do Raio Congelante
+const SLOW_FACTOR = 0.45;          // mob lento anda a 45% da velocidade
+const SLOW_ATTACK_FACTOR = 1.8;    // e morde com intervalo 1.8x maior
 const monsterBodyRadius = (m: MonsterEnt) =>
   m.type === "guardiao" ? 38
   : MONSTERS[m.type].boss || m.type === "golem-mamaco" || m.type === "golem-pedra" ? 34
@@ -2254,10 +2803,23 @@ const monsterRangeFor = (m: MonsterEnt) =>
       : isFlorestaWolf(m) ? 76 : MONSTER_ATTACK_RANGE;
 
 interface MapFloater { id: number; x: number; y: number; text: string; color: string; startedAt: number }
+/* item que caiu do monstro, desenhado no chão do mapa por
+   alguns segundos (o item em si já entrou na bag, como sempre;
+   isto é só para ver a espada caída onde o monstro morreu) */
+interface MapGroundDrop { id: number; x: number; y: number; icon: string; color: string; startedAt: number }
 interface MapBurst { x: number; y: number; color: string; startedAt: number; big: boolean }
 /* Buff da árvore ativo: até quando vale, quanto durava no total
    (barra verde) e o valor do nível na hora de ativar */
-interface WarriorBuffState { until: number; durationMs: number; value: number }
+interface TreeBuffState { until: number; durationMs: number; value: number }
+/* projétil do golpe à distância: viaja de quem bate até o alvo
+   (magia do mago/Cauã jr, magia de sangue do vampiro) para o
+   ataque de 2 blocos ficar legível no mapa; o dano em si
+   continua saindo na hora, como antes */
+interface MapProjectile {
+  fromX: number; fromY: number; toX: number; toY: number;
+  color: string; kind: "magia" | "sangue";
+  startedAt: number; durMs: number;
+}
 interface MapCombat {
   targetId: number | null;
   /* último mob que o herói bateu: cercado por vários nos blocos
@@ -2267,6 +2829,8 @@ interface MapCombat {
   heroNextAt: number;
   companionNextAt: number;
   skillReadyAt: number;
+  /* 2ª habilidade: quando recarrega. Só de sessão, fora do save. */
+  skill2ReadyAt: number;
   attackCount: number;
   /* janela da animação de ataque do herói/Cauã jr no mapa */
   heroAttackStartedAt: number; heroAttackUntil: number; heroSkillFx: boolean;
@@ -2275,7 +2839,10 @@ interface MapCombat {
   heroHurtStartedAt: number; heroHurtUntil: number;
   heroDeathStartedAt: number; heroDeathUntil: number;
   companionAttackStartedAt: number; companionAttackUntil: number;
+  /* janela do Cauã jr levando dano (frames de dano do Mago) */
+  companionHurtStartedAt: number; companionHurtUntil: number;
   floaters: MapFloater[];
+  groundDrops: MapGroundDrop[];
   bursts: MapBurst[];
   /* Árvore do Guerreiro em combate (só relógio da sessão, não
      vai para o save): cada buff de Ataque/Defesa ativo com o fim
@@ -2283,16 +2850,20 @@ interface MapCombat {
      nível comprado na ativação; a recarga de cada um (pronta-em,
      contada só depois que o buff acaba); recarga do Último
      Suspiro passivo (90s) e próximo tick da Regeneração (5s) */
-  warriorBuffs: Partial<Record<WarriorSkillId, WarriorBuffState>>;
-  warriorCd: Partial<Record<WarriorSkillId, number>>;
+  treeBuffs: Partial<Record<TreeSkillId, TreeBuffState>>;
+  treeCd: Partial<Record<TreeSkillId, number>>;
   ultimoReadyAt: number; regenNextAt: number;
+  projectiles: MapProjectile[];
 }
 const freshCombat = (): MapCombat => ({
   targetId: null, lastHeroHitId: null, heroNextAt: 0, companionNextAt: 0, skillReadyAt: 0,
+  skill2ReadyAt: 0,
   attackCount: 0, heroAttackStartedAt: 0, heroAttackUntil: 0, heroSkillFx: false,
   heroHurtStartedAt: 0, heroHurtUntil: 0, heroDeathStartedAt: 0, heroDeathUntil: 0,
-  companionAttackStartedAt: 0, companionAttackUntil: 0, floaters: [], bursts: [],
-  warriorBuffs: {}, warriorCd: {},
+  companionAttackStartedAt: 0, companionAttackUntil: 0,
+  companionHurtStartedAt: 0, companionHurtUntil: 0,
+  floaters: [], groundDrops: [], bursts: [], projectiles: [],
+  treeBuffs: {}, treeCd: {},
   ultimoReadyAt: 0, regenNextAt: 0,
 });
 /* NPC da vila com os recortes da folha: passeia devagar perto do
@@ -2381,6 +2952,23 @@ const cardinalAdjacentTile = (
   ax: number, ay: number, bx: number, by: number, areaId?: AreaId,
 ) => Math.abs(tileSnap(ax, areaId) - tileSnap(bx, areaId))
   + Math.abs(tileSnap(ay, areaId) - tileSnap(by, areaId)) === tileSizeForArea(areaId);
+/* distância na grade em blocos (Manhattan entre os centros de
+   bloco exatos de cada um): 1 = vizinho cardinal encostado,
+   2 = um bloco livre no meio em linha reta, ou diagonal 1+1.
+   É a medida do alcance de 2 blocos do mago e do
+   bloqueio do escudo do guerreiro (atacante a 2+ blocos). */
+const tileDistanceBlocks = (
+  ax: number, ay: number, bx: number, by: number, areaId?: AreaId,
+) => (Math.abs(tileSnap(ax, areaId) - tileSnap(bx, areaId))
+  + Math.abs(tileSnap(ay, areaId) - tileSnap(by, areaId))) / tileSizeForArea(areaId);
+const isRangedVocation = (v: Vocation) => v === "mago";
+/* blocos a exatamente 2 de distância de um bloco (deslocamentos
+   em blocos): primeiro os retos (um bloco livre no meio, o
+   "2 blocos" que se vê na tela), depois as diagonais 1+1 */
+const RANGED_SPOT_OFFSETS: [number, number][] = [
+  [2, 0], [-2, 0], [0, 2], [0, -2],
+  [1, 1], [1, -1], [-1, 1], [-1, -1],
+];
 /* direção de um bloco vizinho cardinal em relação a quem bate
    (para onde virar para acertar aquele mob); null se não é
    vizinho cardinal (longe, diagonal ou mesmo bloco) */
@@ -2664,7 +3252,7 @@ function questStatus(p: Progress, index: number): "ativa" | "concluida" | "bloqu
 }
 
 type SidePanel = "personagem" | "menu" | "config" | "missoes";
-type HeroPage = "lista" | "status" | "atributos" | "habilidades" | "montaria" | "conquistas";
+type HeroPage = "lista" | "status" | "atributos" | "habilidades" | "montaria" | "mascote" | "conquistas";
 /* gridMovement: movimento por bloco tipo TibiaME, aplicado no
    teste a pedido de Cauã (relatório do vídeo didático): Idle/Walk
    com facing da última direção, eixo dominante sem diagonal,
@@ -3044,6 +3632,29 @@ function CoelhoPortrait({ size = 44 }: { size?: number }) {
   return <canvas ref={ref} width={size} height={size} style={{ width: size, height: size, minWidth: size, minHeight: size, maxWidth: "none", maxHeight: "none", flex: "none" }} className="block shrink-0" aria-hidden="true" />;
 }
 
+/* Retrato do Mago na moldura do HUD: recorte em alta resolução
+   da folha dele (ver mago.ts), desenhado num canvas bem maior
+   que o tamanho exibido para não borrar. Só aparece para
+   personagem Mago no visual padrão; Guerreiro mantém o
+   retrato pintado na foto do HUD. */
+function MagoPortrait() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current; if (!c) return;
+    const ctx = c.getContext("2d"); if (!ctx) return;
+    let raf = 0;
+    const tick = () => {
+      if (drawMagoPortrait(ctx, c.width, c.height)) return;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} width={264} height={288} aria-hidden="true"
+    className="absolute block"
+    style={{ left: "6.1%", top: "15.8%", width: "19.4%", height: "49.5%" }} />;
+}
+
 /* Retrato emoldurado do NPC recortado da folha (diálogos e loja
    da Lina), sem a plaquinha com o nome. */
 function NpcPortrait({ id, size = 76 }: { id: NpcArtId; size?: number }) {
@@ -3064,9 +3675,9 @@ function NpcPortrait({ id, size = 76 }: { id: NpcArtId; size?: number }) {
   return <canvas ref={ref} width={size} height={size} style={{ width: size, height: size, minWidth: size, minHeight: size, maxWidth: "none", maxHeight: "none", flex: "none" }} className="block shrink-0" aria-hidden="true" />;
 }
 
-/* Ícone da Raposa de Fogo (recorte parado da folha) para o menu
+/* Ícone da montaria escolhida (recorte da folha) para o menu
    Herói e o botão rápido do mapa. */
-function MountIcon({ size = 44 }: { size?: number }) {
+function MountIcon({ size = 44, kind = "raposa" }: { size?: number; kind?: MountKind }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current; if (!c) return;
@@ -3075,20 +3686,26 @@ function MountIcon({ size = 44 }: { size?: number }) {
     const tick = (now: number) => {
       ctx.clearRect(0, 0, c.width, c.height);
       ctx.imageSmoothingEnabled = false;
-      drawMountFrame(ctx, Math.floor(now / 650) % 2 === 0 ? "parado_0" : "parado_1",
-        c.width / 2, c.height - 2, c.height - 5);
+      if (kind === "leao") {
+        /* leão de lado andando: frame inteiro 256 com patas na base */
+        drawLionFrame(ctx, "right", Math.floor(now / 220) % 4,
+          c.width / 2, c.height - 2, (c.height - 4) * 1.55);
+      } else {
+        drawMountFrame(ctx, Math.floor(now / 650) % 2 === 0 ? "parado_0" : "parado_1",
+          c.width / 2, c.height - 2, c.height - 5);
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [size]);
+  }, [size, kind]);
   return <canvas ref={ref} width={size} height={size} style={{ width: size, height: size, minWidth: size, minHeight: size, maxWidth: "none", maxHeight: "none", flex: "none" }} className="block shrink-0" aria-hidden="true" />;
 }
 
 /* Prévia da Montaria no menu Herói: o herói atual sentado na
-   Raposa de Fogo, girando pelas quatro direções e correndo de
-   lado, com os recortes da folha. */
-function MountPreview({ hero }: { hero: Hero }) {
+   montaria escolhida, girando pelas quatro direções e correndo
+   de lado, com os recortes da folha. */
+function MountPreview({ hero, kind }: { hero: Hero; kind: MountKind }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current; if (!c) return;
@@ -3105,33 +3722,110 @@ function MountPreview({ hero }: { hero: Hero }) {
         { dir: "right", moving: false, run: 0 },
       ];
       const phase = phases[Math.floor(now / 1700) % phases.length] ?? phases[0]!;
-      drawMount(ctx, c.width / 2, c.height - 12, 1.62, phase.dir,
-          (now / 1000) * 8.5, phase.moving, {
+      drawMount(ctx, c.width / 2, c.height - 12, kind === "leao" ? 1.42 : 1.62, phase.dir,
+        (now / 1000) * 8.5, phase.moving, {
+          mountKind: kind,
+          time: now / 1000,
+          run: phase.run,
+          drawRider: (rx, ry, ru, rdir) => drawPerson(ctx, rx, ry, ru, hero, rdir, 0, false, {
+            weaponId: hero.equipped?.arma ?? undefined,
+            armorId: hero.equipped?.armadura ?? undefined,
+            helmetId: hero.equipped?.elmo ?? undefined,
+            shieldId: hero.equipped?.escudo ?? undefined,
+            bootsId: hero.equipped?.botas ?? undefined,
             time: now / 1000,
-            run: phase.run,
-            drawRider: (rx, ry, ru, rdir) => drawPerson(ctx, rx, ry, ru, hero, rdir, 0, false, {
-              weaponId: hero.equipped?.arma ?? undefined,
-              armorId: hero.equipped?.armadura ?? undefined,
-              helmetId: hero.equipped?.elmo ?? undefined,
-              shieldId: hero.equipped?.escudo ?? undefined,
-              bootsId: hero.equipped?.botas ?? undefined,
-              time: now / 1000,
-              hideShadow: true,
+            hideShadow: true,
             }),
         });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [hero]);
+  }, [hero, kind]);
   return (
     <canvas ref={ref} width={300} height={205} role="img"
-      aria-label={`${hero.name} sentado na Raposa de Fogo`}
+      aria-label={`${hero.name} sentado em ${MOUNT_NAMES[kind]}`}
       style={{ width: "min(300px, 100%)", height: "auto" }} />
   );
 }
 
-function ItemIcon({ kind, size = 44 }: { kind: string; size?: number }) {
+/* Desenho de um mascote (mapa, prévia do menu e mascote de
+   outro jogador online usam o mesmo): Goblin Feiticeiro,
+   Gatinho e Dragãozinho são bonecos parte por parte
+   (mascote.ts); Slime de Estimação e Lobinho reaproveitam as
+   artes de monstro do jogo em tamanho de mascote; Raposinha
+   reaproveita a Raposa de Fogo sem sela/rider, menorzinha.
+   `u` é a escala dos personagens (charMapScale no mapa). */
+function drawPetSprite(
+  ctx: CanvasRenderingContext2D, kind: PetKind, cx: number, feetY: number,
+  u: number, dir: Dir,
+  opts: { moving?: boolean; walkPhase?: number; attack?: number; hurt?: number; time?: number } = {},
+) {
+  const pose = (opts.hurt ?? 0) > 0 ? "hurt" : (opts.attack ?? 0) > 0 ? "attack" : "idle";
+  const frame = opts.walkPhase ?? 0;
+  if (kind === "goblin") {
+    drawGoblinFeiticeiro(ctx, cx, feetY, u, dir, opts);
+  } else if (kind === "gatinho") {
+    drawGatinho(ctx, cx, feetY, u, dir, opts);
+  } else if (kind === "dragaozinho") {
+    drawDragaozinho(ctx, cx, feetY, u, dir, opts);
+  } else if (kind === "slime" || kind === "lobinho") {
+    drawMonster(ctx, cx, feetY, u * 2.45, kind === "slime" ? "slime-paz" : "lobo",
+      frame, dir, pose, !!opts.moving);
+  } else {
+    /* raposinha: a Raposa de Fogo em tamanho de mascote, sem
+       ninguém montado; apanhando clareia igual aos outros */
+    ctx.save();
+    if ((opts.hurt ?? 0) > 0) ctx.filter = "brightness(1.85) saturate(0.35)";
+    const lunge = (opts.attack ?? 0) > 0
+      ? Math.sin(Math.min(1, opts.attack ?? 0) * Math.PI) * u * 5 : 0;
+    drawMount(ctx,
+      cx + (dir === "left" ? -lunge : dir === "right" ? lunge : 0),
+      feetY + (dir === "down" ? lunge * 0.7 : dir === "up" ? -lunge * 0.7 : 0),
+      u * 0.68, dir, frame, !!opts.moving,
+      { mountKind: "raposa", time: opts.time ?? 0, walkPhase: frame });
+    ctx.restore();
+  }
+}
+
+/* Prévia animada de um mascote (Herói > Mascote e ícones):
+   andando no lugar girando pelas quatro direções e atacando
+   de vez em quando, com o mesmo desenho do mapa. Canvas em
+   dobro para não borrar no celular. */
+function PetPreview({ kind, width = 120, height = 138, cycle = true }: {
+  kind: PetKind; width?: number; height?: number; cycle?: boolean;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current; if (!c) return;
+    const ctx = c.getContext("2d"); if (!ctx) return;
+    let raf = 0;
+    const dirs: Dir[] = ["down", "right", "up", "left"];
+    const tick = (now: number) => {
+      ctx.clearRect(0, 0, c.width, c.height);
+      const tSec = now / 1000;
+      const dir = cycle ? dirs[Math.floor(now / 1500) % dirs.length] ?? "down" : "down";
+      const attackCycle = (now % 2600) / 2600;
+      const attack = attackCycle > 0.72 ? (attackCycle - 0.72) / 0.28 : 0;
+      drawPetSprite(ctx, kind, c.width / 2, c.height - 12, c.height / 104, dir, {
+        moving: attack === 0,
+        walkPhase: tSec * 5.2,
+        attack,
+        time: tSec,
+      });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [kind, cycle]);
+  return (
+    <canvas ref={ref} width={width * 2} height={height * 2} role="img"
+      aria-label={`${ACOMPANHANTE_NAMES[kind]}, mascote que acompanha você`}
+      style={{ width, height }} className="block shrink-0" />
+  );
+}
+
+function ItemIcon({ kind, size = 44, wide, fit }: { kind: string; size?: number; wide?: number; fit?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current; if (!c) return;
@@ -3141,8 +3835,20 @@ function ItemIcon({ kind, size = 44 }: { kind: string; size?: number }) {
   }, [kind, size]);
   /* Itens recortados das fotos de Cauã, como estão, em todos os
      lugares do item (bags, equipamentos, loja, batalha): Espada
-     de Gelo, clava, anel roxo e as poções de vida e de mana */
-  const cutoutUrl = kind === "espada-gelo" ? espadaGeloUrl
+     de Gelo, clava, anel roxo e as poções de vida e de mana.
+     As 18 espadas e os 18 cajados novos de Leo são artes
+     horizontais largas (a arma já ocupa ~98% da largura do
+     arquivo): num quadrado size x size ela ficava baixinha e
+     parecia minúscula no meio do slot (print de Leo com a
+     Espada Solar). Por isso quem exibe passa `wide`, a largura
+     real que a arma deve ocupar naquele lugar — quase toda a
+     largura do slot/cartão, com margem pequena — e a altura
+     continua `size`, com object-contain mantendo a proporção,
+     sem cortar ponta nem cabo e sem distorcer. Nos slots da
+     grade (`fit`), a largura ainda é limitada à célula menos
+     uma margem, para preencher o slot em qualquer largura de
+     tela sem vazar para o vizinho. */
+  const cutoutUrl = ESPADA_NOVA_ICON_URLS[kind] ?? CAJADO_NOVO_ICON_URLS[kind] ?? (kind === "espada-gelo" ? espadaGeloUrl
     : kind === "clava" ? clavaUrl
     : kind === "anel-roxo" ? anelRoxoUrl
     : kind === "escudo-explorador" ? escudoExploradorUrl
@@ -3151,10 +3857,12 @@ function ItemIcon({ kind, size = 44 }: { kind: string; size?: number }) {
     : kind === "armadura-explorador" ? armaduraExploradorUrl
     : kind === "pocao" ? pocaoVidaUrl
     : kind === "pocao-mana" ? pocaoManaUrl
-    : null;
+    : null);
   if (cutoutUrl) {
-    return <img src={cutoutUrl} alt="" aria-hidden="true" width={size} height={size}
-      style={{ width: size, height: size, minWidth: size, minHeight: size, maxWidth: "none", maxHeight: "none", flex: "none", imageRendering: "pixelated" }}
+    const isWideWeapon = isEspadaNovaIcon(kind) || isCajadoNovoIcon(kind);
+    const iconWidth = isWideWeapon && wide ? wide : size;
+    return <img src={cutoutUrl} alt="" aria-hidden="true" width={iconWidth} height={size}
+      style={{ width: iconWidth, height: size, minWidth: fit && isWideWeapon ? 0 : iconWidth, minHeight: size, maxWidth: fit && isWideWeapon ? "calc(100% - 6px)" : "none", maxHeight: "none", flex: "none", imageRendering: "pixelated" }}
       className="block shrink-0 object-contain" />;
   }
   return <canvas ref={ref} width={size} height={size} style={{ width: size, height: size, minWidth: size, minHeight: size, maxWidth: "none", maxHeight: "none", flex: "none" }} className="block shrink-0" aria-hidden="true" />;
@@ -3182,7 +3890,7 @@ function DropChancesPanel() {
     <div className="rounded-2xl border-[3px] border-[#57452e] bg-[#241a10] p-3 text-[#ffe9b8]">
       <p className="text-sm font-black">Drops de armas e armaduras</p>
       <p className="mt-0.5 text-xs font-semibold leading-snug text-[#e6ddc4]">
-        Monstro comum tem chance baixa de deixar equipamento. Na masmorra a chance sobe, e chefe de masmorra/calabouço deixa quase sempre, com raridade bem mais forte. Caindo equipamento, são 45% de ser arma e 55% de ser armadura (elmo, armadura, escudo, botas, colar ou anel). A cor da moldura e da etiqueta mostra a raridade; quanto maior, mais ataque/defesa e mais ouro na venda.
+        Monstro comum tem chance baixa de deixar equipamento. Na masmorra a chance sobe, e chefe de masmorra deixa quase sempre, com raridade bem mais forte. Caindo equipamento, são 45% de ser arma e 55% de ser armadura (elmo, armadura, escudo, botas, colar ou anel). A cor da moldura e da etiqueta mostra a raridade; quanto maior, mais ataque/defesa e mais ouro na venda. Item Lendário e Divino só cai do Guardião do Calabouço — e dele só cai Lendário ou Divino, nada abaixo disso.
       </p>
       <div className="mt-2.5 space-y-2">
         {order.map((tier) => {
@@ -3211,7 +3919,10 @@ function DropChancesPanel() {
         })}
       </div>
       <p className="mt-2 text-xs font-semibold leading-snug text-[#e6ddc4]">
-        Exclusivos: Espada de Gelo (Mítica) só dos Golems de Pedra da seção 3 da Masmorra do Mamaco, {formatDropPercent(ESPADA_GELO_DROP_CHANCE * 100)} além do drop de chefe. Clava (Incomum) e Anel Roxo (Raro) só dos slimes de fora do cercado do Vilarejo da Paz, {formatDropPercent(SLIME_PAZ_EQUIP_DROP_CHANCE * 100)} no total.
+        Armas novas — espadas e cajados (3 de cada por raridade, drop difícil por monstro morto, mesma chance para espada e para cajado): Comum {formatDropPercent((NEW_SWORD_DROP_CHANCES.comum.comum ?? 0) * 100)} em monstro comum e {formatDropPercent((NEW_SWORD_DROP_CHANCES.forte.comum ?? 0) * 100)} em forte; Incomum {formatDropPercent((NEW_SWORD_DROP_CHANCES.comum.incomum ?? 0) * 100)} em comum, {formatDropPercent((NEW_SWORD_DROP_CHANCES.forte.incomum ?? 0) * 100)} em forte e {formatDropPercent((NEW_SWORD_DROP_CHANCES.masmorra.incomum ?? 0) * 100)} na masmorra; Rara {formatDropPercent((NEW_SWORD_DROP_CHANCES.forte.rara ?? 0) * 100)} em forte, masmorra, elite e chefe de masmorra; Épica {formatDropPercent((NEW_SWORD_DROP_CHANCES.masmorra.epica ?? 0) * 100)} na masmorra, {formatDropPercent((NEW_SWORD_DROP_CHANCES.elite.epica ?? 0) * 100)} em elite e chefe de masmorra e {formatDropPercent(VAMPIRO_EPICA_SWORD_CHANCE * 100)} nos vampiros do Oeste. As armas Lendárias e Divinas novas só caem do Guardião do Calabouço: em cada drop dele, metade das vezes é uma arma nova da raridade rolada — uma das 3 espadas ou um dos 3 cajados daquela raridade (Divina é mais rara que Lendária).
+      </p>
+      <p className="mt-2 text-xs font-semibold leading-snug text-[#e6ddc4]">
+        Exclusivos: Espada de Gelo (Mítica) só dos Golems de Pedra da seção 3 da Masmorra do Mamaco, {formatDropPercent(ESPADA_GELO_DROP_CHANCE * 100)} além do drop de chefe. Clava (Incomum) e Anel Roxo (Raro) só dos slimes de fora do cercado do Vilarejo da Paz, {formatDropPercent(SLIME_PAZ_EQUIP_DROP_CHANCE * 100)} no total — esses slimes não dropam as armas novas.
       </p>
     </div>
   );
@@ -3319,7 +4030,8 @@ function MiniMap({ area, progress, open, onToggle, posRef, monstersRef, collecte
             color = alt ? "#6aa82c" : "#5c9024"; // grama nova da textura de Cauã
             // caminho básico de terra em T e descida ao portal
             const dirt = (cx > 340 && cx < 1260 && cy > 455 && cy < 690) ||
-              (cx > 700 && cx < 900 && cy >= 690 && cy < 1010);
+              (cx > 700 && cx < 900 && cy >= 690 && cy < 1010) ||
+              (cx > 716 && cx < 916 && cy > 395 && cy <= 455);
             if (dirt) color = "#6e4d08"; // marrom da textura de terra nova
           } else if (areaId === "floresta-paz") {
             color = alt ? "#5c9024" : "#4f7f1f"; // mesma grama do vilarejo, um tom mais fechado de floresta
@@ -4015,10 +4727,15 @@ export function App() {
      entregar — só ela dispara o efeito da quest. Despedida! e o
      X sempre encerram sem aceitar nada. */
   const [dialogue, setDialogue] = useState<{ name: string; role: string; lines: string[]; idx: number; npc?: NpcDef; companion?: boolean; questLabel?: string } | null>(null);
+  const [companionKind, setCompanionKind] = useState<AcompanhanteKind>("caua");
   const [companionActive, setCompanionActive] = useState(true);
   const [companionWaiting, setCompanionWaiting] = useState(false);
   const [companionWaitingArea, setCompanionWaitingArea] = useState<AreaId>("vila");
   const [companionHp, setCompanionHp] = useState(companionMaxHp(1));
+  /* progresso de cada mascote (nível/XP/HP próprios): trocar de
+     mascote não apaga o dos outros; o HP do Cauã jr continua
+     sendo companionHp, como sempre */
+  const [petsProgress, setPetsProgress] = useState<PetsProgress>(defaultPetsProgress);
   const [chatOpen, setChatOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
@@ -4095,42 +4812,50 @@ export function App() {
      guardião; só o segundo Sim libera a entrada, e toda
      tentativa nova pede os dois de novo */
   const [calaboucoConfirm, setCalaboucoConfirm] = useState<0 | 1 | 2>(0);
-  /* batalha automática no mapa: alvo atual e recarga da habilidade,
-     para o botão de ação virar a habilidade da vocação perto do mob */
+  /* batalha no mapa: alvo no alcance (1ª habilidade), monstro
+     mais perto no raio do botão de Ataque, próximo golpe básico,
+     recargas das duas habilidades da vocação e, para o Guerreiro,
+     recargas/buffs das ativas da árvore */
   const [combatUi, setCombatUi] = useState<{
-    targetId: number | null; skillReadyAt: number;
-    warriorBuffs: Partial<Record<WarriorSkillId, WarriorBuffState>>;
-    warriorCd: Partial<Record<WarriorSkillId, number>>;
+    targetId: number | null; nearId: number | null; heroNextAt: number;
+    skillReadyAt: number; skill2ReadyAt: number;
+    treeBuffs: Partial<Record<TreeSkillId, TreeBuffState>>;
+    treeCd: Partial<Record<TreeSkillId, number>>;
     ultimoReadyAt: number;
-  }>({ targetId: null, skillReadyAt: 0, warriorBuffs: {}, warriorCd: {}, ultimoReadyAt: 0 });
+  }>({ targetId: null, nearId: null, heroNextAt: 0, skillReadyAt: 0, skill2ReadyAt: 0, treeBuffs: {}, treeCd: {}, ultimoReadyAt: 0 });
   const [combatNow, setCombatNow] = useState(0);
   /* árvore do Guerreiro na tela de Habilidades: aviso de compra/
      reset e confirmação do reset gratuito */
-  const [warriorNotice, setWarriorNotice] = useState("");
-  const [confirmWarriorReset, setConfirmWarriorReset] = useState(false);
-  const [selectedWarriorSkill, setSelectedWarriorSkill] = useState<WarriorSkillId>("golpe-poderoso");
+  const [treeNotice, setTreeNotice] = useState("");
+  const [confirmTreeReset, setConfirmTreeReset] = useState(false);
+  const [selectedTreeSkill, setSelectedTreeSkill] = useState<TreeSkillId>("golpe-poderoso");
   /* tela de detalhe da habilidade (2026-12-17, organização do
      vídeo de Cauã): tocar numa linha da lista abre a tela dela
      com descrição, estrelas e pontos restantes; abaixo de 5
      estrelas os botões são Aumentar / Maximizar / Detalhes e
      com 5 estrelas só Escolher / Detalhes. "Detalhes" abre as
      informações completas dentro da própria tela. */
-  const [warriorDetailOpen, setWarriorDetailOpen] = useState(false);
-  const [warriorDetailInfoOpen, setWarriorDetailInfoOpen] = useState(false);
+  const [treeDetailOpen, setTreeDetailOpen] = useState(false);
+  const [treeDetailInfoOpen, setTreeDetailInfoOpen] = useState(false);
   /* tela própria da árvore: "treino" guarda ataque básico,
      habilidade da vocação e treinamento fora dela, sem vazar */
-  const [warriorViewTab, setWarriorViewTab] = useState<"arvore" | "treino">("arvore");
+  const [treeViewTab, setTreeViewTab] = useState<"arvore" | "treino">("arvore");
   useEffect(() => {
-    /* relógio da barra/recargas: anda com mob perto ou com
-       recarga/buff da árvore pendente, e para quando acaba */
-    const pending = Math.max(
-      combatUi.skillReadyAt,
-      ...Object.values(combatUi.warriorBuffs).map((b) => b?.until ?? 0),
-      combatUi.ultimoReadyAt, ...Object.values(combatUi.warriorCd).map((v) => v ?? 0),
+    /* relógio dos botões/barras: anda com alvo ou com qualquer
+       recarga/buff correndo (2ª habilidade e buffs da árvore
+       recarregam mesmo sem monstro perto), e para quando acaba */
+    const deadline = Math.max(
+      combatUi.skillReadyAt, combatUi.skill2ReadyAt,
+      ...Object.values(combatUi.treeBuffs).map((b) => b?.until ?? 0),
+      combatUi.ultimoReadyAt, ...Object.values(combatUi.treeCd).map((v) => v ?? 0),
     );
-    if (combatUi.targetId === null && pending <= performance.now()) return;
+    if (combatUi.targetId === null && deadline <= performance.now()) return;
     setCombatNow(performance.now());
-    const id = window.setInterval(() => setCombatNow(performance.now()), 200);
+    const id = window.setInterval(() => {
+      const nowMs = performance.now();
+      setCombatNow(nowMs);
+      if (combatUi.targetId === null && deadline <= nowMs) window.clearInterval(id);
+    }, 200);
     return () => window.clearInterval(id);
   }, [combatUi]);
   /* quando o Guerreiro Dourado foi equipado no Status (animação de transformação) */
@@ -4261,7 +4986,18 @@ export function App() {
     path: { x: number; y: number }[];
     stuckFor: number;
     repaths: number;
+    /* moldura amarela sobre o alvo tocado (pode ser outro lugar
+       que o dest de andar, quando o alvo tem colisão) */
+    mark?: MarkRect;
+    /* mago tocou num monstro longe: anda até ficar a
+       2 blocos dele e para ali atacando de longe (o destino é
+       recalculado a cada bloco se o monstro se mexer) */
+    attackMobId?: number;
   } | null>(null);
+  /* moldura passageira do toque que não vira andar (menu da
+     pessoa, alvo já do lado, sem caminho): aparece sobre o alvo
+     por um instante e some, sempre no esquadro dele */
+  const clickMarkRef = useRef<{ mark: MarkRect; until: number } | null>(null);
   const camRef = useRef({ x: 0, y: 0, zoom: 1 });
   /* passo de bloco do herói em andamento + área do quadro anterior
      (trocar de área cancela o passo e realinha na grade) */
@@ -4287,23 +5023,25 @@ export function App() {
   const dialogueEffectRef = useRef<(() => void) | null>(null);
   const combatRef = useRef<MapCombat>(freshCombat());
   const combatUiRef = useRef<{
-    targetId: number | null; skillReadyAt: number;
-    warriorBuffs: Partial<Record<WarriorSkillId, WarriorBuffState>>;
-    warriorCd: Partial<Record<WarriorSkillId, number>>;
+    targetId: number | null; nearId: number | null; heroNextAt: number;
+    skillReadyAt: number; skill2ReadyAt: number;
+    treeBuffs: Partial<Record<TreeSkillId, TreeBuffState>>;
+    treeCd: Partial<Record<TreeSkillId, number>>;
     ultimoReadyAt: number;
-  }>({ targetId: null, skillReadyAt: 0, warriorBuffs: {}, warriorCd: {}, ultimoReadyAt: 0 });
+  }>({ targetId: null, nearId: null, heroNextAt: 0, skillReadyAt: 0, skill2ReadyAt: 0, treeBuffs: {}, treeCd: {}, ultimoReadyAt: 0 });
   const resetCombat = () => {
     /* recargas e buffs da árvore sobrevivem à troca de área/
        alvo (senão trocar de mapa zerava recarga de graça) */
     const prev = combatRef.current;
     combatRef.current = {
       ...freshCombat(),
-      warriorBuffs: prev.warriorBuffs, warriorCd: prev.warriorCd,
+      treeBuffs: prev.treeBuffs, treeCd: prev.treeCd,
       ultimoReadyAt: prev.ultimoReadyAt, regenNextAt: prev.regenNextAt,
     };
     combatUiRef.current = {
-      targetId: null, skillReadyAt: 0,
-      warriorBuffs: prev.warriorBuffs, warriorCd: prev.warriorCd,
+      targetId: null, nearId: null, heroNextAt: 0,
+      skillReadyAt: 0, skill2ReadyAt: 0,
+      treeBuffs: prev.treeBuffs, treeCd: prev.treeCd,
       ultimoReadyAt: prev.ultimoReadyAt,
     };
     setCombatUi(combatUiRef.current);
@@ -4324,21 +5062,38 @@ export function App() {
     speech: "", speechUntil: 0, nextSpeechAt: 0, stuckFor: 0, nextRegenAt: 0,
     step: null as GridStep | null,
   });
+  const companionKindRef = useRef<AcompanhanteKind>("caua");
   const companionActiveRef = useRef(true);
   const companionWaitingRef = useRef(false);
   const companionWaitingAreaRef = useRef<AreaId>("vila");
   const companionHpRef = useRef(companionMaxHp(1));
+  const petsProgressRef = useRef<PetsProgress>(defaultPetsProgress());
+  /* mascote caído: quando volta sozinho ao lado do herói
+     (performance.now()) e último golpe levado (regeneração só
+     fora de combate, um tempo depois de apanhar) */
+  const petDownUntilRef = useRef<Record<PetKind, number>>({
+    goblin: 0, slime: 0, raposinha: 0, lobinho: 0, gatinho: 0, dragaozinho: 0,
+  });
+  const petLastHurtRef = useRef<Record<PetKind, number>>({
+    goblin: 0, slime: 0, raposinha: 0, lobinho: 0, gatinho: 0, dragaozinho: 0,
+  });
   const heroSpeechRef = useRef({ text: "", until: 0 });
   /* transição de montar/desmontar da Raposa de Fogo no mapa */
   const mountTransitionRef = useRef<{ kind: "montar" | "desmontar"; startedAt: number | null; until: number } | null>(null);
+  /* aviso pendente quando um save abre montado onde a montaria
+     não entra (Calabouço/Masmorra): abre a pé e quem chamou
+     mostra o aviso junto da mensagem de boas-vindas */
+  const mountLoadNoteRef = useRef("");
 
   heroRef.current = hero;
   progressRef.current = progress;
   areaRef.current = area;
+  companionKindRef.current = companionKind;
   companionActiveRef.current = companionActive;
   companionWaitingRef.current = companionWaiting;
   companionWaitingAreaRef.current = companionWaitingArea;
   companionHpRef.current = companionHp;
+  petsProgressRef.current = petsProgress;
   /* pedido de amizade esperando na janelinha (o primeiro que
      não foi fechado com "Agora não" e não está atrás de outra
      janela maior: casamento, chat ou diálogo) */
@@ -4348,6 +5103,48 @@ export function App() {
         (r) => !dismissedFriendRequestIds.includes(r.id),
       ) ?? null
     : null;
+  /* ----- mascotes: bônus e características do acompanhante ----- */
+  /** mascote acompanhando agora (null = Cauã jr ou Nenhum) */
+  const activePetKindNow = (): PetKind | null =>
+    companionActiveRef.current && isPetKind(companionKindRef.current)
+      ? companionKindRef.current : null;
+  /** % do bônus único ativo agora (0 se o mascote dele não
+      está acompanhando): dano/drop/ouro/defesa/xp/vida */
+  const petBonusPctNow = (bonus: PetBonusKind): number => {
+    const kind = activePetKindNow();
+    if (!kind || PET_DEFS[kind].bonus !== bonus) return 0;
+    return petBonusPct(kind, petsProgressRef.current[kind].level);
+  };
+  /** vida máxima de verdade do herói: base + árvore do
+      Guerreiro, com o % do Dragãozinho por cima enquanto ele
+      acompanha */
+  const effectiveMaxHpOf = (h: Hero): number =>
+    Math.round((h.maxHp + treeBonusesOf(h).maxHp)
+      * (1 + petBonusPctNow("vida") / 100));
+  const companionHpNow = (): number => {
+    const kind = companionKindRef.current;
+    return isPetKind(kind) ? petsProgressRef.current[kind].hp : companionHpRef.current;
+  };
+  const companionMaxHpNow = (heroLevel: number): number => {
+    const kind = companionKindRef.current;
+    return isPetKind(kind)
+      ? petMaxHp(kind, petsProgressRef.current[kind].level)
+      : companionMaxHp(heroLevel);
+  };
+  const setPetProgress = (kind: PetKind, prog: PetsProgress[PetKind]) => {
+    const next = { ...petsProgressRef.current, [kind]: prog };
+    petsProgressRef.current = next;
+    setPetsProgress(next);
+  };
+  const setCompanionHpNow = (hp: number) => {
+    const kind = companionKindRef.current;
+    if (isPetKind(kind)) {
+      setPetProgress(kind, { ...petsProgressRef.current[kind], hp });
+    } else {
+      companionHpRef.current = hp;
+      setCompanionHp(hp);
+    }
+  };
   pausedRef.current = !!(dialogue || shopOpen || bagOpen || inventoryOpen || confirmReset || calaboucoConfirm || selection || sidePanel || chatOpen || accountOpen || incomingProposal || pendingMerge || divorceConfirm || personMenu || friendModalRequest);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
@@ -4760,8 +5557,98 @@ export function App() {
       window.setTimeout(() => sayCompanion("Calabouço, cara! O Guardião tá lá no fundo... cuidado, rapaz!"), 450);
     }
     setArea("calabouco");
-    showToast(wasMounted ? "Calabouço · a Raposa de Fogo espera lá em cima" : "Calabouço");
+    showToast(wasMounted
+      ? `Você desceu a pé: ${MOUNT_NAMES[heroRef.current?.mountKind ?? "raposa"]} espera lá em cima, na entrada do Calabouço. Suba e aperte Montar para montar de novo.`
+      : "Calabouço", wasMounted ? 5600 : 3400);
     playSound(520);
+  };
+
+  /* subir a escada de volta do Calabouço pelo botão contextual
+     "Subir": mesma saída de andar para cima até ela, entre as
+     casas no caminho de terra, com o Cauã jr junto */
+  const exitCalabouco = () => {
+    const pos = posRef.current;
+    autoRef.current = null;
+    heroStepRef.current = null;
+    portalCdRef.current = performance.now() + 1600;
+    pos.x = CALABOUCO_EXIT_FRONT.x; pos.y = CALABOUCO_EXIT_FRONT.y; pos.dir = "down";
+    pos.moving = false; pos.run = 0; pos.pushing = false; pos.state = "idle";
+    if (companionActiveRef.current && !companionWaitingRef.current) {
+      const compSpawn = nearestFreePoint(pos.x - 72, pos.y + 28, "vilarejo");
+      companionRef.current.x = compSpawn.x;
+      companionRef.current.y = compSpawn.y;
+      companionRef.current.moving = false;
+      companionRef.current.stuckFor = 0;
+      window.setTimeout(() => sayCompanion("De volta ao Vilarejo da Paz, cara!"), 450);
+    }
+    setArea("vilarejo");
+    showToast("Vilarejo da Paz");
+    playSound(520);
+  };
+
+  /* entrar na Taverna do Tom pelo botão contextual "Entrar":
+     mesma entrada de empurrar a porta para cima */
+  const enterTaverna = () => {
+    const pos = posRef.current;
+    autoRef.current = null;
+    heroStepRef.current = null;
+    pos.x = TAVERN_ENTRY.x; pos.y = TAVERN_ENTRY.y; pos.dir = "up";
+    pos.moving = false; pos.run = 0; pos.pushing = false; pos.state = "idle";
+    if (companionActiveRef.current && !companionWaitingRef.current) {
+      const compSpawn = nearestFreePoint(TAVERN_ENTRY.x - 72, TAVERN_ENTRY.y + 24, "taverna");
+      companionRef.current.x = compSpawn.x;
+      companionRef.current.y = compSpawn.y;
+      companionRef.current.moving = false;
+      companionRef.current.stuckFor = 0;
+    }
+    setArea("taverna");
+    showToast("Taverna do Tom");
+    playSound(520);
+  };
+
+  /* atravessar um portal pelo botão contextual "Entrar": mesma
+     travessia de andar até ele, inclusive o portal do Vilarejo
+     da Paz selado até entregar a primeira quest da Lume */
+  const enterPortal = (p: Portal) => {
+    const pos = posRef.current;
+    const areaId = areaRef.current;
+    if (areaId === "vilarejo" && p.to === "vila"
+      && (progressRef.current.mocaQuest ?? 0) < 2) {
+      portalCdRef.current = performance.now() + 3200;
+      autoRef.current = null;
+      const stage = progressRef.current.mocaQuest ?? 0;
+      const kills = Math.min(progressRef.current.mocaSlimes ?? 0, MOCA_SLIME_GOAL);
+      showToast(stage === 0
+        ? "Portal bloqueado! Fale com a Lume no Vilarejo da Paz e pegue a primeira quest: Mate 20 slimes. Depois de entregar, o portal para a Vila do Amanhecer libera."
+        : kills >= MOCA_SLIME_GOAL
+          ? `Portal bloqueado! Você já matou os ${MOCA_SLIME_GOAL} slimes — volte à Lume e entregue a quest para liberar o portal para a Vila do Amanhecer.`
+          : `Portal bloqueado! Mate os ${MOCA_SLIME_GOAL} slimes fora do cercado (${kills}/${MOCA_SLIME_GOAL}) e entregue a quest para a Lume. Depois o portal para a Vila do Amanhecer libera.`);
+      sayCompanion("Portal trancado, cara! Primeiro a quest da Lume: 20 slimes!", 3600);
+      playSound(300);
+      return;
+    }
+    portalCdRef.current = performance.now() + 1600;
+    autoRef.current = null;
+    heroStepRef.current = null;
+    pos.x = p.tx; pos.y = p.ty;
+    pos.moving = false; pos.run = 0; pos.pushing = false; pos.state = "idle";
+    setArea(p.to);
+    showToast(AREAS[p.to].name);
+    if (companionActiveRef.current && !companionWaitingRef.current) {
+      const compSpawn = nearestFreePoint(p.tx - 72, p.ty + 28, p.to);
+      companionRef.current.x = compSpawn.x;
+      companionRef.current.y = compSpawn.y;
+      companionRef.current.moving = false;
+      companionRef.current.stuckFor = 0;
+      window.setTimeout(() => sayCompanion(
+        p.to === "vilarejo" ? "Vilarejo da Paz, onde tudo começa, cara!"
+          : p.to === "vila" ? "De volta pra Vila do Amanhecer, cara!"
+          : p.to === "floresta" ? "Floresta Verde! Fica de olho nos monstros."
+          : p.to === "mamaco" ? "Regiões do Mamaco! Bora explorar, cara!"
+          : "Um salão gótico dentro da caverna... tô contigo, rapaz!",
+      ), 450);
+    }
+    buzz(25);
   };
 
   /* liga/desliga uma configuração do OPTION (vale nos dois painéis:
@@ -4848,7 +5735,7 @@ export function App() {
     }
   };
 
-  /* Montar/desmontar a Raposa de Fogo (menu Herói > Montaria,
+  /* Montar/desmontar a montaria escolhida (menu Herói > Montaria,
      botão rápido do mapa ou tecla R). O estado fica salvo no
      personagem; a transição é o herói pulando para a sela. */
   const toggleMount = (closeMenu = false) => {
@@ -4856,6 +5743,21 @@ export function App() {
     if (!h || screenRef.current !== "game") return;
     if (mountTransitionRef.current) return;
     const next = !h.mounted;
+    /* Calabouço/Masmorra: a montaria espera na entrada. Apertar
+       Montar lá dentro NÃO liga o estado montado (era assim que
+       o leão "sumia": montado sem montaria à vista, sem poder
+       lutar) — avisa claro e o herói continua a pé de verdade.
+       Desmontar continua sempre permitido. */
+    if (next && mountWaitsOutside(areaRef.current)) {
+      playSound(330);
+      buzz(45);
+      if (closeMenu) setSidePanel(null);
+      showToast(
+        `Não dá para montar aqui: ${MOUNT_NAMES[h.mountKind ?? "raposa"]} espera ${mountWaitPlace(areaRef.current)}. Você continua a pé — saia e aperte Montar.`,
+        5600,
+      );
+      return;
+    }
     /* o relógio da transição é o do desenho (requestAnimationFrame):
        startedAt nasce no primeiro quadro, então a animação sempre
        avança mesmo se o relógio do clique estiver adiantado */
@@ -4874,23 +5776,124 @@ export function App() {
     playSound(next ? 760 : 520);
     buzz(30);
     if (closeMenu) setSidePanel(null);
+    const mountName = MOUNT_NAMES[h.mountKind ?? "raposa"];
     showToast(next
-      ? "Você montou na Raposa de Fogo! Empurre o joystick até o fim para correr."
-      : "Você desmontou da Raposa de Fogo.");
+      ? `Você montou em ${mountName}! Empurre o joystick até o fim para correr.`
+      : `Você desmontou de ${mountName}.`);
   };
   const toggleMountRef = useRef(toggleMount);
   toggleMountRef.current = toggleMount;
 
-  /* Cauã jr fala num balãozinho sobre a cabeça dele, sem poluir a tela */
+  /* Escolher a montaria (Herói > Montaria): Raposa de Fogo ou
+     Leão de Sela Azul. A escolha fica salva no personagem; se
+     já estiver montado, troca de montaria na hora, sem descer. */
+  const chooseMount = (kind: MountKind) => {
+    const h = heroRef.current;
+    if (!h || (h.mountKind ?? "raposa") === kind) return;
+    heroRef.current = { ...h, mountKind: kind };
+    setHero((cur) => (cur ? { ...cur, mountKind: kind } : cur));
+    playSound(700);
+    buzz(25);
+    showToast(h.mounted
+      ? `Agora você está montado em ${MOUNT_NAMES[kind]}.`
+      : mountWaitsOutside(areaRef.current)
+        ? `Montaria escolhida: ${MOUNT_NAMES[kind]}. Ela espera ${mountWaitPlace(areaRef.current)} — saia e aperte Montar para subir.`
+        : `Montaria escolhida: ${MOUNT_NAMES[kind]}. Aperte Montar para subir.`,
+    !h.mounted && mountWaitsOutside(areaRef.current) ? 5600 : 3400);
+  };
+
+  /* Trocar o acompanhante (Herói > Mascote, pedido de Leo):
+     Cauã jr continua existindo e funcionando como hoje, os
+     mascotes têm nível/XP/HP próprios e bônus único para o
+     dono, e Nenhum é andar sozinho. Só um acompanha por vez,
+     a escolha fica salva no personagem e quem entra aparece
+     do lado do herói na hora, em qualquer área. Trocar não
+     apaga o progresso de nenhum mascote. */
+  const chooseCompanion = (kind: AcompanhanteKind) => {
+    const h = heroRef.current;
+    if (!h || companionKindRef.current === kind) return;
+    const prevKind = companionKindRef.current;
+    companionKindRef.current = kind;
+    setCompanionKind(kind);
+    const active = kind !== "nenhum";
+    companionActiveRef.current = active;
+    setCompanionActive(active);
+    /* esperar aqui é só do Cauã jr: trocou, ele volta a seguir */
+    companionWaitingRef.current = false;
+    setCompanionWaiting(false);
+    /* Dragãozinho: a vida máxima sobe/desce com o bônus dele —
+       o HP atual acompanha a diferença, sem matar o herói */
+    const dragonPct = (k: AcompanhanteKind) => k === "dragaozinho"
+      ? petBonusPct("dragaozinho", petsProgressRef.current.dragaozinho.level) : 0;
+    const maxBefore = Math.round(h.maxHp * (1 + dragonPct(prevKind) / 100));
+    const maxAfter = Math.round(h.maxHp * (1 + dragonPct(kind) / 100));
+    const nextHp = Math.max(1, Math.min(maxAfter, h.hp + (maxAfter - maxBefore)));
+    heroRef.current = { ...h, companionKind: kind, hp: nextHp };
+    setHero((cur) => (cur ? { ...cur, companionKind: kind, hp: nextHp } : cur));
+    companionRef.current.speech = "";
+    companionRef.current.speechUntil = 0;
+    companionRef.current.step = null;
+    companionRef.current.moving = false;
+    if (active) {
+      const spawn = nearestFreePoint(posRef.current.x - 72, posRef.current.y + 28, areaRef.current);
+      companionRef.current.x = spawn.x;
+      companionRef.current.y = spawn.y;
+      companionRef.current.stuckFor = 0;
+      companionRef.current.nextSpeechAt = performance.now() + 24000;
+      if (kind === "caua" && companionHpRef.current <= 0) {
+        companionHpRef.current = companionMaxHp(h.level);
+        setCompanionHp(companionMaxHp(h.level));
+      }
+      if (isPetKind(kind)) {
+        const prog = petsProgressRef.current[kind];
+        if (prog.hp <= 0) {
+          /* mascote caído não revive só trocando: se o tempo
+             dele já passou, volta cheio; senão continua caído
+             e volta sozinho quando o tempo acabar */
+          if (performance.now() >= petDownUntilRef.current[kind]) {
+            setPetProgress(kind, { ...prog, hp: petMaxHp(kind, prog.level) });
+            petDownUntilRef.current[kind] = 0;
+          } else if (!petDownUntilRef.current[kind]) {
+            petDownUntilRef.current[kind] = performance.now() + 6000;
+          }
+        }
+      }
+      window.setTimeout(() => {
+        if (companionKindRef.current !== kind) return;
+        companionRef.current.speech = isPetKind(kind)
+          ? PET_DEFS[kind].speech[0] ?? "Pronto, chefe!"
+          : "Voltei, cara! Bora jogar junto?";
+        companionRef.current.speechUntil = performance.now() + 3400;
+      }, 250);
+    }
+    playSound(700);
+    buzz(25);
+    showToast(isPetKind(kind)
+      ? `Agora quem te acompanha é ${ACOMPANHANTE_NAMES[kind]} (Nv.${petsProgressRef.current[kind].level})! Bônus: ${petBonusLabel(kind, petsProgressRef.current[kind].level)}. Ele ganha 70% do XP dos monstros e sobe de nível junto com você.`
+      : kind === "caua"
+        ? "Cauã jr voltou a te acompanhar, como sempre."
+        : "Você vai andar sozinho agora. Para chamar um acompanhante de volta, Herói > Mascote.");
+  };
+
+  /* acompanhante fala num balãozinho sobre a cabeça dele, sem
+     poluir a tela (a voz do Cauã jr só sai com ele acompanhando) */
   const sayCompanion = (text: string, ms = 3000) => {
-    if (!companionActiveRef.current) return;
+    if (!companionActiveRef.current || companionKindRef.current !== "caua") return;
+    companionRef.current.speech = text;
+    companionRef.current.speechUntil = performance.now() + ms;
+    companionRef.current.nextSpeechAt = performance.now() + rand(20000, 38000);
+  };
+  const sayPet = (text: string, ms = 3000) => {
+    if (!isPetKind(companionKindRef.current)) return;
     companionRef.current.speech = text;
     companionRef.current.speechUntil = performance.now() + ms;
     companionRef.current.nextSpeechAt = performance.now() + rand(20000, 38000);
   };
   const companionHere = () =>
+    companionKindRef.current !== "nenhum" &&
     companionActiveRef.current &&
-    (!companionWaitingRef.current || companionWaitingAreaRef.current === areaRef.current);
+    (isPetKind(companionKindRef.current) ||
+      !companionWaitingRef.current || companionWaitingAreaRef.current === areaRef.current);
 
   /* entidades valendo o editor da trilha: mob/NPC/galinha
      movido nasce e vaga na casa nova, apagado não nasce, e o
@@ -4910,6 +5913,7 @@ export function App() {
     moveDir: "down", vx: 0, vy: 0, timer: rand(0, 2), alive: true, respawnAt: 0, chaseDir: null,
     hp: MONSTERS[type].hp, maxHp: MONSTERS[type].hp,
     nextAttackAt: 0, attackUntil: 0, hurtUntil: 0, attackStartedAt: 0, diedAt: 0, step: null,
+    slowUntil: 0,
   });
   const desiredMonsters = (): MonsterEnt[] => {
     const out: MonsterEnt[] = [];
@@ -5274,10 +6278,12 @@ export function App() {
       x: Math.round(posRef.current.x), y: Math.round(posRef.current.y),
       dir: posRef.current.dir,
       companion: {
+        kind: companionKindRef.current,
         active: companionActiveRef.current,
         waiting: companionWaitingRef.current,
         waitingArea: companionWaitingAreaRef.current,
         hp: companionHpRef.current,
+        pets: petsProgressRef.current,
       },
       chat: chatMessagesRef.current.slice(-CHAT_KEEP),
       explored: encodeExplored(exploredRef.current),
@@ -5298,7 +6304,7 @@ export function App() {
     if (screen !== "game" || !hero) return;
     const id = window.setTimeout(() => persistRef.current(), 700);
     return () => window.clearTimeout(id);
-  }, [hero, progress, area, screen, companionActive, companionWaiting, companionWaitingArea, companionHp, chatMessages]);
+  }, [hero, progress, area, screen, companionKind, companionActive, companionWaiting, companionWaitingArea, companionHp, petsProgress, chatMessages]);
 
   useEffect(() => {
     if (screen !== "game") return;
@@ -5324,12 +6330,22 @@ export function App() {
       if (!h || slot < 0) return;
       const pos = posRef.current;
       const areaNow = areaRef.current;
+      /* acompanhante na presença: os outros veem quem está
+         seguindo você (Cauã jr ou Goblin Feiticeiro). Esperando
+         em outra área ou Nenhum = não vai acompanhante nenhum. */
+      const compNow = companionRef.current;
+      const petHere = companionHere();
+      const petKindNow: AcompanhanteKind = petHere ? companionKindRef.current : "nenhum";
+      const petAttackingNow = petHere
+        && performance.now() < combatRef.current.companionAttackUntil;
       const signature = [
         areaNow, Math.round(pos.x), Math.round(pos.y), pos.dir,
         pos.moving ? 1 : 0, h.name, h.level, h.style ?? "",
-        h.mounted ? 1 : 0, h.hp, combatRef.current.targetId !== null && !h.mounted ? 1 : 0,
+        h.mounted ? 1 : 0, h.mountKind ?? "raposa", h.hp, combatRef.current.targetId !== null && !h.mounted ? 1 : 0,
         h.spouse?.name ?? "",
         poolSlotCount(poolOfHero(h, progressRef.current)),
+        petKindNow, petHere ? Math.round(compNow.x) : -1, petHere ? Math.round(compNow.y) : -1,
+        compNow.dir, compNow.moving ? 1 : 0, petAttackingNow ? 1 : 0,
       ].join("|");
       const nowMs = Date.now();
       const write = signature !== lastSent || nowMs - lastWriteAt > 3000;
@@ -5340,6 +6356,7 @@ export function App() {
         gender: h.gender, hair: h.hair, outfit: h.outfit,
         vocation: h.vocation, style: h.style ?? "base",
         mounted: !!h.mounted,
+        mountKind: h.mountKind ?? "raposa",
         attacking: combatRef.current.targetId !== null && !h.mounted,
         equipped: {
           arma: h.equipped?.arma ?? null, armadura: h.equipped?.armadura ?? null,
@@ -5350,6 +6367,12 @@ export function App() {
         maxHp: effectiveMaxHpOf(h),
         bagSlots: poolSlotCount(poolOfHero(h, progressRef.current)),
         spouseName: h.spouse?.name ?? "",
+        companionKind: petKindNow,
+        petX: petHere ? Math.round(compNow.x) : -1,
+        petY: petHere ? Math.round(compNow.y) : -1,
+        petDir: compNow.dir,
+        petMoving: petHere && compNow.moving,
+        petAttacking: petAttackingNow,
         write, chatSince: chatSinceRef.current,
       });
       if (!alive || !result) return;
@@ -5369,9 +6392,19 @@ export function App() {
         seen.add(pl.id);
         const ent = remoteRef.current.get(pl.id);
         if (ent) {
-          if (ent.data.area !== pl.area) { ent.x = pl.x; ent.y = pl.y; }
+          if (ent.data.area !== pl.area) {
+            ent.x = pl.x; ent.y = pl.y;
+            ent.petX = pl.petX ?? -1; ent.petY = pl.petY ?? -1;
+          }
+          /* HP caiu na presença: ele apanhou — toca os frames
+             de levando dano (Mago/Guerreiro) nesta tela */
+          if ((pl.hp ?? 0) < (ent.data.hp ?? 0)) {
+            const hurtNow = performance.now();
+            ent.hurtStartedAt = hurtNow;
+            ent.hurtUntil = hurtNow + PRINCIPAL_ANIM_SECONDS.dano * 1000;
+          }
           ent.data = pl;
-        } else remoteRef.current.set(pl.id, { data: pl, x: pl.x, y: pl.y, frame: 0, walkDist: 0, speech: "", speechUntil: 0 });
+        } else remoteRef.current.set(pl.id, { data: pl, x: pl.x, y: pl.y, frame: 0, walkDist: 0, petX: pl.petX ?? -1, petY: pl.petY ?? -1, petWalkDist: 0, speech: "", speechUntil: 0, hurtStartedAt: 0, hurtUntil: 0 });
       }
       for (const [id, ent] of [...remoteRef.current.entries()]) {
         if (!seen.has(id) && nowMs - (ent.data.at ?? 0) >= 12000) remoteRef.current.delete(id);
@@ -5875,8 +6908,13 @@ export function App() {
     const pos = posRef.current;
     const areaId = areaRef.current;
     const np = npcPos(npc.id);
+    const npcMark: MarkRect = {
+      ...personMark(np.x, np.y, !!npc.small),
+      follow: { kind: "npc", id: npc.id },
+    };
     if (Math.hypot(pos.x - np.x, pos.y - np.y) < 75) {
       autoRef.current = null;
+      clickMarkRef.current = { mark: npcMark, until: performance.now() + 1600 };
       talkTo(npc);
       return;
     }
@@ -5891,7 +6929,7 @@ export function App() {
       showToast(`Não achei caminho até ${npc.name}, cara. Chega mais perto e fala com ele.`);
       return;
     }
-    autoRef.current = { dest, path, stuckFor: 0, repaths: 0 };
+    autoRef.current = { dest, path, stuckFor: 0, repaths: 0, mark: npcMark };
     pendingTalkRef.current = {
       npcId: npc.id, area: areaId, until: performance.now() + 30_000,
     };
@@ -5928,8 +6966,16 @@ export function App() {
     setPersonMenu(null); setFriends([]);
     setIncomingFriendRequests([]); setOutgoingFriendRequests([]);
     outgoingFriendRef.current = [];
-    setHero(save.hero);
-    heroRef.current = save.hero;
+    /* save montado dentro do Calabouço/Masmorra (de antes desta
+       regra, ou apertando Montar lá dentro): abre a pé, porque lá
+       a montaria espera na entrada — nunca montado invisível */
+    const mountNormalized = !!save.hero.mounted && mountWaitsOutside(save.area);
+    const loadedHero = mountNormalized ? { ...save.hero, mounted: false } : save.hero;
+    mountLoadNoteRef.current = mountNormalized
+      ? ` ${MOUNT_NAMES[save.hero.mountKind ?? "raposa"]} espera ${mountWaitPlace(save.area)} — você está a pé aqui dentro.`
+      : "";
+    setHero(loadedHero);
+    heroRef.current = loadedHero;
     setProgress(save.progress);
     progressRef.current = save.progress;
     setArea(save.area);
@@ -5939,10 +6985,25 @@ export function App() {
        preto) e abertura ao redor de onde ele está */
     exploredRef.current = decodeExplored(save.explored);
     revealExplored(exploredRef.current, save.area, save.x, save.y);
+    /* acompanhante salvo deste personagem: save antigo entra
+       com o Cauã jr (normalizeSave), sem mudança forçada */
+    const kindNow: AcompanhanteKind = save.hero.companionKind ?? comp.kind ?? "caua";
+    setCompanionKind(kindNow);
+    companionKindRef.current = kindNow;
     setCompanionActive(comp.active);
     setCompanionWaiting(comp.waiting);
     setCompanionWaitingArea(comp.waitingArea ?? save.area);
     setCompanionHp(comp.hp);
+    /* mascotes deste personagem: nível/XP/HP de cada um;
+       save antigo entra todo mundo nível 1 */
+    const loadedPets = normalizePetsProgress(comp.pets, kindNow, comp.hp);
+    petsProgressRef.current = loadedPets;
+    setPetsProgress(loadedPets);
+    for (const petKind of PET_KINDS) {
+      petDownUntilRef.current[petKind] = loadedPets[petKind].hp <= 0
+        ? performance.now() + 6000 : 0;
+      petLastHurtRef.current[petKind] = 0;
+    }
     companionActiveRef.current = comp.active;
     companionWaitingRef.current = comp.waiting;
     companionWaitingAreaRef.current = comp.waitingArea ?? save.area;
@@ -5971,7 +7032,10 @@ export function App() {
        história; o mapa só abre no Começar/Pular */
     setScreen(opts?.story ? "story" : "game");
     if (!opts?.story && comp.active && !comp.waiting) {
-      window.setTimeout(() => sayCompanion("E aí, cara! Bora jogar junto?", 3800), 500);
+      window.setTimeout(() => {
+        if (isPetKind(kindNow)) sayPet(PET_DEFS[kindNow].speech[0] ?? "Bora, chefe!", 3400);
+        else sayCompanion("E aí, cara! Bora jogar junto?", 3800);
+      }, 500);
     }
   };
 
@@ -5989,14 +7053,20 @@ export function App() {
         const compSpawn = nearestFreePoint(posRef.current.x - 72, posRef.current.y + 28, areaRef.current);
         companionRef.current.x = compSpawn.x;
         companionRef.current.y = compSpawn.y;
-        window.setTimeout(() => sayCompanion("Bora continuar, cara!"), 500);
+        window.setTimeout(() => {
+          if (isPetKind(companionKindRef.current)) {
+            sayPet(PET_DEFS[companionKindRef.current].speech[0] ?? "Bora, chefe!");
+          } else sayCompanion("Bora continuar, cara!");
+        }, 500);
       }
       return;
     }
     /* salva o personagem anterior antes de trocar, sem misturar */
     if (screenRef.current === "game") persistRef.current();
     applySaveToGame(save, slotIndex);
-    showWelcomeToast(`Bem-vindo de volta, ${save.hero.name}!${settingsRef.current.invisibleToMonsters ? " Você está invisível para os monstros — desligue no OPTION para batalhar." : ""}`, settingsRef.current.invisibleToMonsters ? 2600 : 1500);
+    showWelcomeToast(`Bem-vindo de volta, ${save.hero.name}!${mountLoadNoteRef.current}${settingsRef.current.invisibleToMonsters ? " Você está invisível para os monstros — desligue no OPTION para batalhar." : ""}`,
+      mountLoadNoteRef.current ? 5600 : settingsRef.current.invisibleToMonsters ? 2600 : 1500);
+    mountLoadNoteRef.current = "";
   };
 
   /* ---------- criar personagem num slot vazio ---------- */
@@ -6035,10 +7105,15 @@ export function App() {
       attributes: emptyAttributes(),
       combatTraining: emptyCombatTraining(),
       warriorSkills: emptyWarriorSkills(),
+      mageSkills: emptyMageSkills(),
       equipped: defaultEquipped(fVocation), bagEquip: [],
       handEquip: [], backpackEquip: [],
       potionBag: "mao", manaPotionBag: "mao", herbBag: "mao", crystalBag: "mao",
       mounted: false,
+      /* personagem novo nasce acompanhado do Cauã jr, como
+         sempre; troca para o Goblin Feiticeiro ou Nenhum em
+         Herói > Mascote quando quiser */
+      companionKind: "caua",
     };
     /* personagem novo nasce no Vilarejo da Paz (região nova
        separada e limpa, com portal para a vila), no caminho de
@@ -6047,7 +7122,7 @@ export function App() {
     const save: SaveData = {
       v: 1, hero: newHero, progress: newProgress, area: "vilarejo",
       x: VILAREJO_SPAWN.x, y: VILAREJO_SPAWN.y,
-      companion: { active: true, waiting: false, waitingArea: "vilarejo", hp: companionMaxHp(1) },
+      companion: { kind: "caua", active: true, waiting: false, waitingArea: "vilarejo", hp: companionMaxHp(1), pets: defaultPetsProgress() },
       chat: [],
       explored: {}, // personagem novo: minimapa todo preto, abre ao andar
     };
@@ -6103,8 +7178,11 @@ export function App() {
       setChatMessages([]); chatMessagesRef.current = [];
       exploredRef.current = emptyExploredGrids();
       setChatInput(""); setChatOpen(false); setChatUnread(0);
+      setCompanionKind("caua"); companionKindRef.current = "caua";
       setCompanionActive(true); setCompanionWaiting(false); setCompanionWaitingArea("vila"); setCompanionHp(companionMaxHp(1));
       companionActiveRef.current = true; companionWaitingRef.current = false; companionHpRef.current = companionMaxHp(1);
+      petsProgressRef.current = defaultPetsProgress();
+      setPetsProgress(petsProgressRef.current);
       setScreen("select");
     }
     const firstOccupied = nextSlots.findIndex(Boolean);
@@ -6165,7 +7243,12 @@ export function App() {
       const save = slotIndex >= 0 ? coll.slots[slotIndex] : null;
       if (save) applySaveToGame(save, slotIndex);
     }
-    if (notice) { setAccountNotice(notice); showToast(notice); }
+    if (notice || mountLoadNoteRef.current) {
+      const fullNotice = `${notice}${mountLoadNoteRef.current}`;
+      mountLoadNoteRef.current = "";
+      setAccountNotice(fullNotice);
+      showToast(fullNotice, fullNotice.length > notice.length ? 5600 : 3400);
+    }
     return true;
   };
 
@@ -6450,13 +7533,26 @@ export function App() {
   };
 
   /* ---------- recompensas / nível ---------- */
-  const gainRewards = (xp: number, gold: number) => {
+  /* XP/ouro do herói (monstro ou quest). monsterXp presente =
+     veio de monstro morto: o mascote acompanhando (vivo) ganha
+     70% desse XP, sem tirar nada do herói, e sobe de nível com
+     dano/defesa/HP maiores e HP cheio. Com Cauã jr ou Nenhum
+     acompanhando, nenhum mascote ganha XP. Bônus de XP/ouro do
+     Gatinho/Raposinha já vem somado em xp/gold por quem chama
+     (killMonster); quest não tem bônus nem XP de mascote. */
+  const gainRewards = (xp: number, gold: number, monsterXp?: number) => {
     const hNow = heroRef.current;
+    let heroLeveled = false;
     if (hNow) {
       let lvl = hNow.level; let cur = hNow.xp + xp;
       while (cur >= xpNext(lvl)) { cur -= xpNext(lvl); lvl++; }
-      if (lvl > hNow.level) setCompanionHp(companionMaxHp(lvl));
+      heroLeveled = lvl > hNow.level;
+      if (heroLeveled && companionKindRef.current === "caua") {
+        setCompanionHp(companionMaxHp(lvl));
+        companionHpRef.current = companionMaxHp(lvl);
+      }
     }
+    const vidaPct = petBonusPctNow("vida");
     setHero((h) => {
       if (!h) return h;
       let { level, xp: cur, maxHp, maxMp } = h;
@@ -6467,19 +7563,61 @@ export function App() {
       }
       if (levelsGained > 0) {
         const points = levelsGained * ATTRIBUTE_POINTS_PER_LEVEL;
-        const skillPoints = h.vocation === "guerreiro" ? levelsGained : 0;
+        const skillPoints = levelsGained;
         window.setTimeout(() => showToast(
           `Subiu para o nível ${level}! Vida e mana restauradas. +${points} ponto(s) de atributo em Herói > Atributos${skillPoints > 0 ? ` e +${skillPoints} ponto(s) de habilidade em Herói > Habilidades` : ""}.`,
         ), 60);
       }
       return {
         ...h, level, xp: cur, maxHp, maxMp, gold: h.gold + gold,
-        /* vida cheia é o máximo efetivo (base novo + árvore),
-           sem gravar o bônus da árvore no maxHp salvo */
-        hp: levelsGained > 0 ? maxHp + warriorTreeBonusesOf(h).maxHp : h.hp,
+        /* vida cheia é o máximo efetivo (base novo + árvore,
+           com o % do Dragãozinho por cima), sem gravar bônus
+           nenhum no maxHp salvo */
+        hp: levelsGained > 0
+          ? Math.round((maxHp + treeBonusesOf(h).maxHp) * (1 + vidaPct / 100))
+          : h.hp,
         mp: levelsGained > 0 ? maxMp : Math.min(maxMp, h.mp + 4),
       };
     });
+    /* XP do mascote: 70% do XP do monstro, só acompanhando e vivo */
+    const petKind = activePetKindNow();
+    if (monsterXp !== undefined && monsterXp > 0 && petKind) {
+      const prog = petsProgressRef.current[petKind];
+      if (prog.hp > 0) {
+        const gain = petXpGain(monsterXp);
+        if (gain > 0) {
+          const comp = companionRef.current;
+          addMapFloater(comp.x, comp.y - 96, `+${gain} XP`, PET_DEFS[petKind].color);
+          const { progress: nextProg, levelsGained } = applyPetXp(petKind, prog, gain);
+          setPetProgress(petKind, nextProg);
+          if (levelsGained > 0) {
+            const [dmgMin, dmgMax] = petDamageRange(petKind, nextProg.level);
+            addMapBurst(comp.x, comp.y - 40, PET_DEFS[petKind].color, true);
+            addMapFloater(comp.x, comp.y - 122,
+              `Nv.${nextProg.level}!`, "#ffd23e");
+            playSound(1180, 0.16);
+            buzz(70);
+            sayPet(`Subi para o nível ${nextProg.level}, chefe!`, 3600);
+            /* Dragãozinho subiu: o bônus de vida cresceu e o
+               HP atual do herói acompanha a diferença */
+            if (petKind === "dragaozinho" && hNow) {
+              const pctBefore = petBonusPct("dragaozinho", prog.level);
+              const pctAfter = petBonusPct("dragaozinho", nextProg.level);
+              const extra = Math.round(hNow.maxHp * (pctAfter - pctBefore) / 100);
+              if (extra > 0) {
+                updateHero((cur) => ({
+                  ...cur,
+                  hp: Math.min(effectiveMaxHpOf(cur), cur.hp + extra),
+                }));
+              }
+            }
+            window.setTimeout(() => showToast(
+              `${ACOMPANHANTE_NAMES[petKind]} subiu para o nível ${nextProg.level}! Dano ${dmgMin}–${dmgMax}, defesa ${petDefense(petKind, nextProg.level)}, HP ${petMaxHp(petKind, nextProg.level)} (cheio) e bônus ${petBonusLabel(petKind, nextProg.level)}.`,
+            ), heroLeveled ? 1600 : 80);
+          }
+        }
+      }
+    }
   };
 
   /* ---------- atributos distribuíveis ---------- */
@@ -6532,7 +7670,7 @@ export function App() {
       maxMp,
       /* HP/MP atuais ajustam ao máximo novo (base + árvore),
          sem matar o herói */
-      hp: h.hp > 0 ? Math.max(1, Math.min(h.hp, maxHp + warriorTreeBonusesOf(h).maxHp)) : 0,
+      hp: h.hp > 0 ? Math.max(1, Math.min(h.hp, maxHp + treeBonusesOf(h).maxHp)) : 0,
       mp: Math.min(h.mp, maxMp),
     };
     setHero(next);
@@ -6553,51 +7691,45 @@ export function App() {
   /* "Escolher" na tela da habilidade: define qual buff daquele
      ramo fica no botão do mapa (só um de Ataque e um de Defesa)
      e salva a escolha no personagem. Passiva não equipa. */
-  const chooseWarriorSkill = (id: WarriorSkillId) => {
+  const chooseTreeSkill = (id: TreeSkillId) => {
     const h = heroRef.current;
-    if (!h || h.vocation !== "guerreiro") return;
-    const def = warriorSkillDef(id);
-    if (def.kind !== "buff" || def.branch === "vitalidade") return;
-    if ((warriorSkillsOf(h)[id] ?? 0) <= 0) {
+    if (!h) return;
+    const def = treeDefOf(h.vocation, id);
+    if (def.id !== id || def.kind !== "buff" || def.branch === "vitalidade") return;
+    if ((treeLevelsOf(h)[id] ?? 0) <= 0) {
       playSound(220, 0.12);
-      setWarriorNotice(`Compre ${def.name} nível 1 antes de equipar no mapa.`);
+      setTreeNotice(`Compre ${def.name} nível 1 antes de equipar no mapa.`);
       return;
     }
-    const next: Hero = {
-      ...h,
-      warriorEquipped: { ...warriorEquippedOf(h), [def.branch]: id },
-    };
+    const next = withTreeEquipped(h, { ...treeEquippedOf(h), [def.branch]: id });
     setHero(next);
     heroRef.current = next;
     persistRef.current();
     playSound(760, 0.12);
-    setWarriorNotice(
+    setTreeNotice(
       `${def.name} equipada no botão de ${def.branch === "ataque" ? "Ataque" : "Defesa"} do mapa.`,
     );
   };
 
-  const buyWarriorSkill = (id: WarriorSkillId) => {
+  const buyTreeSkill = (id: TreeSkillId) => {
     const h = heroRef.current;
-    if (!h || h.vocation !== "guerreiro") return;
-    const levels = warriorSkillsOf(h);
-    const check = canBuyWarriorSkill(levels, id, h.level);
+    if (!h) return;
+    const check = canBuyTreeSkill(h, id);
     if (!check.ok) {
       playSound(220, 0.12);
-      setWarriorNotice(check.reason);
+      setTreeNotice(check.reason);
       return;
     }
-    const def = warriorSkillDef(id);
-    const next: Hero = {
-      ...h,
-      warriorSkills: { ...levels, [id]: (levels[id] ?? 0) + 1 },
-    };
+    const def = treeDefOf(h.vocation, id);
+    const levels = { ...treeLevelsOf(h), [id]: (treeLevelsOf(h)[id] ?? 0) + 1 };
+    const next = withTreeLevels(h, levels);
     setHero(next);
     heroRef.current = next;
     persistRef.current();
     playSound(880, 0.1);
-    setConfirmWarriorReset(false);
-    setWarriorNotice(
-      `${def.name} nível ${next.warriorSkills?.[id]}! ${def.effectText(next.warriorSkills?.[id] ?? 1)}. Restam ${warriorPointsRemaining(next.warriorSkills ?? levels, h.level)} ponto(s).`,
+    setConfirmTreeReset(false);
+    setTreeNotice(
+      `${def.name} nível ${levels[id]}! ${def.effectText(levels[id] ?? 1)}. Restam ${treePointsRemainingOf(next)} ponto(s).`,
     );
   };
 
@@ -6606,59 +7738,59 @@ export function App() {
      restantes — passando pela MESMA checagem de compra nível a
      nível (pré-requisito e pontos), e grava uma vez só no save.
      Sem ponto ou com pré-requisito faltando, não sobe nada. */
-  const maximizeWarriorSkill = (id: WarriorSkillId) => {
+  const maximizeTreeSkill = (id: TreeSkillId) => {
     const h = heroRef.current;
-    if (!h || h.vocation !== "guerreiro") return;
-    let levels = warriorSkillsOf(h);
-    const firstCheck = canBuyWarriorSkill(levels, id, h.level);
+    if (!h) return;
+    const firstCheck = canBuyTreeSkill(h, id);
     if (!firstCheck.ok) {
       playSound(220, 0.12);
-      setWarriorNotice(firstCheck.reason);
+      setTreeNotice(firstCheck.reason);
       return;
     }
-    while (canBuyWarriorSkill(levels, id, h.level).ok) {
+    let levels = { ...treeLevelsOf(h) };
+    while (canBuyTreeSkill(withTreeLevels(h, levels), id).ok) {
       levels = { ...levels, [id]: (levels[id] ?? 0) + 1 };
     }
-    const def = warriorSkillDef(id);
-    const next: Hero = { ...h, warriorSkills: levels };
+    const def = treeDefOf(h.vocation, id);
+    const next = withTreeLevels(h, levels);
     setHero(next);
     heroRef.current = next;
     persistRef.current();
     playSound(880, 0.14);
-    setConfirmWarriorReset(false);
-    setWarriorNotice(
-      `${def.name} nível ${levels[id]}! ${def.effectText(levels[id] ?? 1)}. Restam ${warriorPointsRemaining(levels, h.level)} ponto(s).`,
+    setConfirmTreeReset(false);
+    setTreeNotice(
+      `${def.name} nível ${levels[id]}! ${def.effectText(levels[id] ?? 1)}. Restam ${treePointsRemainingOf(next)} ponto(s).`,
     );
   };
 
-  const resetWarriorSkills = () => {
+  const resetTreeSkills = () => {
     const h = heroRef.current;
-    if (!h || h.vocation !== "guerreiro") return;
-    const levels = warriorSkillsOf(h);
-    if (warriorPointsSpent(levels) <= 0) {
+    if (!h) return;
+    if (treePointsSpentOf(h) <= 0) {
       playSound(220, 0.12);
-      setConfirmWarriorReset(false);
-      setWarriorNotice("Nenhum ponto gasto ainda na árvore.");
+      setConfirmTreeReset(false);
+      setTreeNotice("Nenhum ponto gasto ainda na árvore.");
       return;
     }
+    const empty = h.vocation === "mago" ? emptyMageSkills() : emptyWarriorSkills();
     const next: Hero = {
-      ...h,
-      warriorSkills: emptyWarriorSkills(),
-      /* HP máximo recalcula na hora (sem Vitalidade/Força o
-         teto volta ao base salvo): HP atual apara, mínimo 1 */
+      ...withTreeLevels(h, empty),
+      /* HP máximo recalcula na hora (sem o ramo passivo o teto
+         volta ao base salvo): HP atual apara, mínimo 1 */
       hp: h.hp > 0 ? Math.max(1, Math.min(h.hp, h.maxHp)) : 0,
     };
-    /* buffs da árvore acabam junto; a recarga do Último Suspiro
-       fica, para resetar e recomprar não virar cura infinita */
-    combatRef.current.warriorBuffs = {};
-    combatRef.current.warriorCd = {};
+    /* buffs da árvore acabam junto; a recarga da passiva de
+       emergência fica, para resetar e recomprar não virar
+       cura infinita */
+    combatRef.current.treeBuffs = {};
+    combatRef.current.treeCd = {};
     syncCombatUi();
     setHero(next);
     heroRef.current = next;
     persistRef.current();
     playSound(660, 0.14);
-    setConfirmWarriorReset(false);
-    setWarriorNotice(
+    setConfirmTreeReset(false);
+    setTreeNotice(
       `Árvore resetada de graça! ${warriorPointsTotal(h.level)} ponto(s) para distribuir de novo.`,
     );
   };
@@ -6682,12 +7814,30 @@ export function App() {
   const syncCombatUi = () => {
     const c = combatRef.current;
     const prev = combatUiRef.current;
-    if (prev.targetId !== c.targetId || prev.skillReadyAt !== c.skillReadyAt
-      || prev.warriorCd !== c.warriorCd || prev.warriorBuffs !== c.warriorBuffs
+    /* monstro mais perto no raio do botão de Ataque (o alvo atual
+       no alcance ganha, para o botão não trocar de monstro no
+       meio da luta): é o que acende/apaga o botão de Ataque */
+    const pos = posRef.current;
+    let nearId: number | null = null;
+    let nearD = Infinity;
+    for (const m of monstersRef.current) {
+      if (m.area !== areaRef.current || !m.alive) continue;
+      const d = Math.hypot(m.x - pos.x, m.y - pos.y);
+      if (d > ATTACK_ENGAGE_RANGE) continue;
+      if (m.id === c.targetId) { nearId = m.id; nearD = -1; break; }
+      if (d < nearD) { nearD = d; nearId = m.id; }
+    }
+    if (prev.targetId !== c.targetId || prev.nearId !== nearId
+      || prev.heroNextAt !== c.heroNextAt
+      || prev.skillReadyAt !== c.skillReadyAt
+      || prev.skill2ReadyAt !== c.skill2ReadyAt
+      || prev.treeCd !== c.treeCd || prev.treeBuffs !== c.treeBuffs
       || prev.ultimoReadyAt !== c.ultimoReadyAt) {
       combatUiRef.current = {
-        targetId: c.targetId, skillReadyAt: c.skillReadyAt,
-        warriorBuffs: c.warriorBuffs, warriorCd: c.warriorCd,
+        targetId: c.targetId, nearId, heroNextAt: c.heroNextAt,
+        skillReadyAt: c.skillReadyAt,
+        skill2ReadyAt: c.skill2ReadyAt,
+        treeBuffs: c.treeBuffs, treeCd: c.treeCd,
         ultimoReadyAt: c.ultimoReadyAt,
       };
       setCombatUi(combatUiRef.current);
@@ -6700,9 +7850,33 @@ export function App() {
       startedAt: performance.now(),
     }];
   };
+  const addGroundDrop = (x: number, y: number, icon: string, color: string) => {
+    const c = combatRef.current;
+    c.groundDrops = [...c.groundDrops.slice(-7), {
+      id: ++floaterId.current, x, y, icon, color,
+      startedAt: performance.now(),
+    }];
+  };
   const addMapBurst = (x: number, y: number, color: string, big = false) => {
     const c = combatRef.current;
     c.bursts = [...c.bursts.slice(-7), { x, y, color, startedAt: performance.now(), big }];
+  };
+  /* projétil viajando de quem bate até o alvo no golpe à
+     distância (2 blocos ou mais, ou a 2ª habilidade de longe):
+     magia é uma esfera brilhante com rastro. Encostado não tem
+     projétil — o efeito é só o estouro no alvo, como antes. */
+  const addMapProjectile = (
+    fromX: number, fromY: number, toX: number, toY: number,
+    color: string, kind: MapProjectile["kind"],
+  ) => {
+    const dist = Math.hypot(toX - fromX, toY - fromY);
+    if (dist < 70) return;
+    const c = combatRef.current;
+    c.projectiles = [...c.projectiles.slice(-11), {
+      fromX, fromY: fromY - 44, toX, toY: toY - 38, color, kind,
+      startedAt: performance.now(),
+      durMs: Math.max(190, Math.min(430, dist * 1.7)),
+    }];
   };
   const burstColorOf = (h: Hero, skill: boolean) =>
     (h.style === "principal-lpc" ? "#c7d2e0"
@@ -6723,8 +7897,6 @@ export function App() {
     : h.style === "coelho" ? "#e8452c"
     : h.style === "dourado" ? "#ffd23e"
     : skill && h.vocation === "mago" ? "#ff8a3d"
-    : skill && h.vocation === "sacerdote" ? "#ffe27a"
-    : skill && h.vocation === "arqueiro" ? "#e8c87a"
     : "#bfe8ff");
 
   /* morte do mob no mapa: efeito, XP/ouro/drop/missão como antes,
@@ -6734,7 +7906,7 @@ export function App() {
     m.hp = 0;
     m.alive = false;
     m.diedAt = performance.now();
-    m.vx = 0; m.vy = 0; m.chaseDir = null;
+    m.vx = 0; m.vy = 0; m.chaseDir = null; m.slowUntil = 0; m.step = null;
     /* slime de fora do cercado do vilarejo volta rapidinho
        (8s) para a quest da Lume dar para cumprir os 20 sem
        esperar parado; os outros mobs mantêm o respawn de
@@ -6743,19 +7915,36 @@ export function App() {
        da quest do Pai sem esperar parado */
     m.respawnAt = performance.now() + (def.boss ? 999999999 : def.guardian ? 300000 : m.area === "vilarejo" ? 8000 : m.area === "floresta-paz" || m.area === "oeste" || m.area === "aldeia" || m.area === "campos" ? 15000 : 45000);
     m.nextAttackAt = 0;
+    /* bônus do mascote acompanhando nas recompensas do monstro:
+       Gatinho +% XP, Raposinha +% ouro, Slime +% chance de drop
+       (o XP do mascote é 70% do XP base do monstro, em
+       gainRewards, sem tirar nada do herói) */
+    const xpBonusPct = petBonusPctNow("xp");
+    const goldBonusPct = petBonusPctNow("ouro");
+    const dropMult = 1 + petBonusPctNow("drop") / 100;
+    const xpGain = Math.round(def.xp * (1 + xpBonusPct / 100));
+    const goldGain = Math.round(def.gold * (1 + goldBonusPct / 100));
     addMapBurst(m.x, m.y - 34, "#ffd23e", !!def.boss);
-    addMapFloater(m.x, m.y - 86, `+${def.xp} XP`, "#ffd23e");
-    addMapFloater(m.x, m.y - 62, `+${def.gold} ouro`, "#ffe9b8");
+    addMapFloater(m.x, m.y - 86,
+      `+${xpGain} XP${xpGain > def.xp ? ` (+${xpGain - def.xp} do Gatinho)` : ""}`, "#ffd23e");
+    addMapFloater(m.x, m.y - 62,
+      `+${goldGain} ouro${goldGain > def.gold ? ` (+${goldGain - def.gold} da Raposinha)` : ""}`, "#ffe9b8");
     playSound(def.boss ? 520 : 740, 0.14);
     buzz(def.boss ? 90 : 40);
     /* Drops de armas e armaduras por raridade (DROP_TABLES):
        monstro comum tem chance baixa de cair equipamento;
-       masmorra sobe; chefe de masmorra/calabouço cai quase
-       sempre e com raridade bem mais forte. O item que cai é
-       sempre um que já existe, na versão da raridade rolada
-       (mesmo ícone, nome/cor/status da raridade). Duplicado
-       pode cair de novo para vender/trocar; só os exclusivos
-       (Espada de Gelo, clava e anel roxo) não duplicam.
+       masmorra sobe; chefe de masmorra cai quase sempre e com
+       raridade bem mais forte. O item genérico que cai é um
+       que já existe, na versão da raridade rolada (mesmo ícone,
+       nome/cor/status da raridade). Duplicado pode cair de novo
+       para vender/trocar; só os exclusivos (Espada de Gelo,
+       clava e anel roxo) não duplicam. As 18 espadas e os 18
+       cajados novos rolam separados, com drop difícil por
+       raridade (rollNewSwordDrop e rollNewStaffDrop, mesmas
+       chances); Lendárias e Divinas — armas novas ou
+       equipamento genérico — só caem do Guardião do
+       Calabouço, e dele só cai Lendário ou Divino (drop
+       garantido + 35% de um segundo, mesma regra nos dois).
        Espada de Gelo continua fora de todos os pools: ela só
        dropa dos Golems de Pedra da seção 3, com 25% rolados
        para este jogador, além do drop de chefe dele; quem já
@@ -6779,7 +7968,7 @@ export function App() {
          drops do mesmo monstro respeitarem a capacidade real */
       let sim: Hero = hNow;
       let simProgress: Progress = progressRef.current;
-      const got: { name: string; place: BagId; color: string; equip: boolean }[] = [];
+      const got: { name: string; place: BagId; color: string; equip: boolean; icon: string }[] = [];
       const missed: string[] = [];
       const ownsNow = (id: string) =>
         Object.values(sim.equipped ?? {}).includes(id) || (sim.bagEquip ?? []).includes(id);
@@ -6789,7 +7978,7 @@ export function App() {
         const label = `${dropDef.name} (${rarityOf(dropDef).label})`;
         if (!place) { missed.push(label); return; }
         sim = { ...sim, ...withEquipAdded(sim, place, dropDef.id) };
-        got.push({ name: label, place, color: rarityOf(dropDef).color, equip: true });
+        got.push({ name: label, place, color: rarityOf(dropDef).color, equip: true, icon: dropDef.icon });
       };
       const addPotionDrop = (mana: boolean) => {
         const name = mana ? "Poção de Mana" : "Poção de Vida";
@@ -6801,7 +7990,7 @@ export function App() {
         sim = mana
           ? { ...sim, manaPotions: count + 1, manaPotionBag: place }
           : { ...sim, potions: count + 1, potionBag: place };
-        got.push({ name, place, color: mana ? "#7ac2ff" : "#7dff8a", equip: false });
+        got.push({ name, place, color: mana ? "#7ac2ff" : "#7dff8a", equip: false, icon: mana ? "pocao-mana" : "pocao" });
       };
 
       if (loboFloresta) {
@@ -6817,36 +8006,42 @@ export function App() {
           peleDropped = true;
           if (peltsNow === 0) sim = { ...sim, peltBag: place };
           simProgress = { ...simProgress, paiPelts: peltsNow + 1 };
-          got.push({ name: "Pele de Lobo", place, color: "#dfe6f2", equip: false });
+          got.push({ name: "Pele de Lobo", place, color: "#dfe6f2", equip: false, icon: "pele-lobo" });
         }
       }
 
       if (slimePaz) {
         const exclusive = [CLAVA_ID, ANEL_ROXO_ID].filter((id) => !ownsNow(id));
-        if (exclusive.length && Math.random() < SLIME_PAZ_EQUIP_DROP_CHANCE) {
+        if (exclusive.length && Math.random() < Math.min(0.95, SLIME_PAZ_EQUIP_DROP_CHANCE * dropMult)) {
           addEquipDrop(
             equipById(exclusive[Math.floor(Math.random() * exclusive.length)]),
             true,
           );
         }
-        if (Math.random() < SLIME_PAZ_POTION_DROP_CHANCE) addPotionDrop(false);
-        if (Math.random() < SLIME_PAZ_POTION_DROP_CHANCE) addPotionDrop(true);
+        if (Math.random() < Math.min(0.95, SLIME_PAZ_POTION_DROP_CHANCE * dropMult)) addPotionDrop(false);
+        if (Math.random() < Math.min(0.95, SLIME_PAZ_POTION_DROP_CHANCE * dropMult)) addPotionDrop(true);
       } else {
         if (m.type === "golem-pedra" && m.area === "masmorra3"
-          && Math.random() < ESPADA_GELO_DROP_CHANCE) {
+          && Math.random() < Math.min(0.95, ESPADA_GELO_DROP_CHANCE * dropMult)) {
           if (ownsNow(ESPADA_GELO_ID)) ouroNoLugar = ESPADA_GELO_OURO_NO_LUGAR;
           else addEquipDrop(equipById(ESPADA_GELO_ID), true);
         }
         const tier = dropTierOf(m.type, m.area);
         if (tier === "guardiao") {
-          /* Guardião do Calabouço: um drop garantido de
-             raridade alta e 35% de cair um segundo */
+          /* Guardião do Calabouço: um drop garantido e 35% de
+             cair um segundo — os dois só Lendário ou Divino,
+             metade das vezes uma arma nova da raridade (espada
+             ou cajado) */
           addEquipDrop(rollEquipmentDrop(tier, true));
-          if (Math.random() < GUARDIAN_SECOND_DROP_CHANCE) {
+          if (Math.random() < Math.min(0.95, GUARDIAN_SECOND_DROP_CHANCE * dropMult)) {
             addEquipDrop(rollEquipmentDrop(tier, true));
           }
         } else {
-          addEquipDrop(rollEquipmentDrop(tier));
+          /* arma nova primeiro: se cair, ela pega o slot da
+             bag antes do equipamento genérico */
+          addEquipDrop(rollNewSwordDrop(m.type, m.area, dropMult));
+          addEquipDrop(rollNewStaffDrop(m.type, m.area, dropMult));
+          addEquipDrop(rollEquipmentDrop(tier, false, dropMult));
         }
       }
 
@@ -6862,9 +8057,11 @@ export function App() {
           manaPotionBag: finalSim.manaPotionBag,
           peltBag: finalSim.peltBag,
         }));
-        got.forEach((g, i) => addMapFloater(
-          m.x, m.y - 110 - i * 24, `Drop: ${g.name}!`, g.color,
-        ));
+        got.forEach((g, i) => {
+          addMapFloater(m.x, m.y - 110 - i * 24, `Drop: ${g.name}!`, g.color);
+          /* o item caído aparece no chão onde o monstro morreu */
+          if (g.equip) addGroundDrop(m.x + (i - (got.length - 1) / 2) * 56, m.y + 16, g.icon, g.color);
+        });
       }
       if (ouroNoLugar > 0) {
         addMapFloater(m.x, m.y - 38, `+${ouroNoLugar} ouro`, "#ffe9b8");
@@ -6888,10 +8085,10 @@ export function App() {
       } else if (ouroNoLugar > 0) {
         showToast(`+${ouroNoLugar} ouro — já tinha a Espada de Gelo`);
       } else if (def.boss || def.guardian) {
-        showToast(`Vitória! +${def.xp} XP · +${def.gold} ouro`);
+        showToast(`Vitória! +${xpGain} XP · +${goldGain} ouro`);
       }
     }
-    gainRewards(def.xp, def.gold + ouroNoLugar);
+    gainRewards(xpGain, goldGain + ouroNoLugar, def.xp);
     setProgress((prog) => {
       const np = { ...prog, kills: prog.kills + 1 };
       /* a missão dos monstros é da Floresta Verde: lutar nas
@@ -6956,10 +8153,19 @@ export function App() {
     if (combatRef.current.targetId === m.id) combatRef.current.targetId = null;
     syncCombatUi();
     if (companionHere() && Math.random() < 0.35) {
-      sayCompanion(
-        ["Boa, cara! A gente mandou bem!", "Vencemos juntos, rapaz!", "Isso aí! Ninguém segura a gente!"][Math.floor(Math.random() * 3)] ?? "Boa, cara!",
-        3200,
-      );
+      if (isPetKind(companionKindRef.current)) {
+        sayPet(
+          PET_DEFS[companionKindRef.current].speech[
+            Math.floor(Math.random() * PET_DEFS[companionKindRef.current].speech.length)
+          ] ?? "Caiu, chefe!",
+          3200,
+        );
+      } else {
+        sayCompanion(
+          ["Boa, cara! A gente mandou bem!", "Vencemos juntos, rapaz!", "Isso aí! Ninguém segura a gente!"][Math.floor(Math.random() * 3)] ?? "Boa, cara!",
+          3200,
+        );
+      }
     }
   };
 
@@ -6971,42 +8177,57 @@ export function App() {
     if (m.hp <= 0) killMonster(m);
   };
 
-  /* golpe do herói (automático ou habilidade): mesmo dano de antes,
-     com a animação/efeito do traje no próprio mapa */
-  const heroHitMonster = (m: MonsterEnt, skill: boolean) => {
+  /* golpe do herói (automático, 1ª ou 2ª habilidade): mesmo
+     dano de antes no básico e na 1ª, com a animação/efeito do
+     traje no próprio mapa. A 2ª (skill2) tem multiplicador
+     próprio por vocação; opts.multiplier/train ficam para
+     golpes especiais sem treino. Os buffs de Ataque da árvore
+     somam % em todo golpe enquanto ativos (attackBuffMult). */
+  const heroHitMonster = (
+    m: MonsterEnt, skill: boolean,
+    skill2OrOpts?: boolean | { multiplier?: number; train?: boolean },
+  ) => {
+    const skill2 = skill2OrOpts === true;
+    const opts = typeof skill2OrOpts === "object" ? skill2OrOpts : undefined;
     const h = heroRef.current;
     if (!h || !m.alive) return;
-    const crit = Math.random() < 0.12;
     /* treinamento de combate: o grau de antes do golpe entra no
        dano de verdade (+1% por grau, até +10%), separado entre
        golpe básico e habilidade */
     const trainingBefore = combatTrainingOf(h);
-    const trainingXpBefore = skill ? trainingBefore.skillXp : trainingBefore.basicXp;
+    const trainingXpBefore = skill || skill2 ? trainingBefore.skillXp : trainingBefore.basicXp;
     const c = combatRef.current;
     const now = performance.now();
-    /* Buffs de Ataque da árvore (todos por tempo desde
-       2026-12-17): Golpe Poderoso e Fúria somam % de dano em
-       TODO golpe enquanto ativos; Ataque Mortal soma o % dele
-       só contra alvo abaixo de 30% de HP. Somam num bolo só
-       (sem multiplicar um pelo outro). attackTotalOf já inclui
-       a Força Física passiva. */
-    const buffPct = (id: WarriorSkillId) => {
-      const b = h.vocation === "guerreiro" ? c.warriorBuffs[id] : undefined;
+    /* Buffs de Ataque da árvore (todos por tempo): Guerreiro —
+       Golpe Poderoso e Fúria somam % de dano em TODO golpe e
+       Ataque Mortal só contra alvo abaixo de 30% de HP; Mago —
+       Chama Arcana soma % de dano, Foco Arcano soma chance de
+       crítico (base 12%), Gelo Eterno congela o alvo a cada
+       golpe e Tempestade Arcana respinga ao redor do alvo.
+       Somam num bolo só. attackTotalOf já inclui a passiva de
+       ataque (Força Física / Mente Afiada). */
+    const buffPct = (id: TreeSkillId) => {
+      const b = c.treeBuffs[id];
       return b && now < b.until ? b.value : 0;
     };
+    const crit = Math.random() < 0.12 + buffPct("foco-arcano") / 100;
     const mortalPct = m.hp < m.maxHp * 0.3 ? buffPct("ataque-mortal") : 0;
     const attackBuffMult = 1
-      + (buffPct("golpe-poderoso") + buffPct("furia") + mortalPct) / 100;
+      + (buffPct("golpe-poderoso") + buffPct("furia") + mortalPct
+        + buffPct("chama-arcana")) / 100;
     let dmg = Math.round(
       (attackTotalOf(h) + irand(0, 5))
-      * (skill ? 1.85 : 1) * (crit ? 1.6 : 1)
-      * trainingMultiplierOf(trainingXpBefore) * attackBuffMult,
+      * (opts?.multiplier ?? (skill2 ? SKILL2_MULT[h.vocation] : skill ? 1.85 : 1))
+      * (crit ? 1.6 : 1)
+      * trainingMultiplierOf(trainingXpBefore) * attackBuffMult
+      /* bônus do Goblin Feiticeiro acompanhando: +% de dano */
+      * (1 + petBonusPctNow("dano") / 100),
     );
     dmg = Math.max(3, dmg);
     c.attackCount += 1;
     c.heroAttackStartedAt = now;
-    c.heroAttackUntil = now + (skill ? 680 : 460);
-    c.heroSkillFx = skill;
+    c.heroAttackUntil = now + (skill2 ? 780 : skill ? 680 : 460);
+    c.heroSkillFx = skill || skill2;
     /* vira para o mob ao bater (só nas quatro direções), também
        por bloco: mob em qualquer bloco vizinho (cima, baixo,
        esquerda ou direita) faz o herói virar para ele e bater,
@@ -7020,27 +8241,56 @@ export function App() {
         ?? cardinalDirsToward(m.x - pos.x, m.y - pos.y, pos.dir)[0] ?? pos.dir;
     }
     c.lastHeroHitId = m.id;
-    addMapBurst(m.x, m.y - 36, burstColorOf(h, skill), skill);
-    playSound(skill ? 880 : 620, 0.09);
+    /* efeito da 2ª habilidade com cor própria por vocação, para
+       não confundir com a 1ª: investida laranja, gelo azul */
+    addMapBurst(m.x, m.y - 36, skill2
+      ? h.vocation === "mago" ? "#7ac2ff" : "#ffb02e"
+      : burstColorOf(h, skill), skill || skill2);
+    /* mago batendo de longe: o golpe viaja até o monstro
+       (magia azul, fogo laranja na Bola de Fogo, gelo no
+       Raio Congelante) */
+    if (isRangedVocation(h.vocation)) {
+      addMapProjectile(pos.x, pos.y, m.x, m.y,
+        skill2 ? "#7ac2ff" : skill ? "#ff8a3d" : "#57c8ff",
+        "magia");
+    }
+    playSound(skill2 ? (h.vocation === "mago" ? 1180 : 740) : skill ? 880 : 620, skill2 ? 0.13 : 0.09);
     buzz(crit ? 60 : 25);
     damageMonster(m, dmg, "#ffffff", crit);
-    /* Corte Giratório ativo (buff): o mesmo golpe respinga nos
-       inimigos dos outros lados — uma célula ao redor, máximo
-       de 4 alvos no total, um por lado — levando o % do nível
-       comprado. Direto no damageMonster (sem recursão, sem
-       treino extra); morte/drop contam normal. */
+    /* Gelo Eterno ativo (Mago): cada golpe congela o alvo pelo
+       tempo do nível — anda a 45% e, se ainda não estava lento,
+       o próximo golpe dele atrasa. */
+    const geloSec = buffPct("gelo-eterno");
+    if (geloSec > 0 && m.alive) {
+      const wasSlow = now < m.slowUntil;
+      m.slowUntil = Math.max(m.slowUntil, now + geloSec * 1000);
+      if (!wasSlow) {
+        if (m.nextAttackAt > now) m.nextAttackAt += 700;
+        addMapFloater(m.x, m.y - 104, "❄ LENTO!", "#7ac2ff");
+      }
+    }
+    /* Corte Giratório (Guerreiro) / Tempestade Arcana (Mago)
+       ativos: o mesmo golpe respinga nos inimigos dos outros
+       lados — Corte ao redor do herói, Tempestade ao redor do
+       alvo (mago bate de longe) — uma célula em volta, máximo
+       de 4 alvos no total, um por lado, levando o % do nível.
+       Direto no damageMonster (sem recursão, sem treino extra);
+       morte/drop contam normal. */
     const cortePct = buffPct("corte-giratorio");
-    if (cortePct > 0) {
-      const splashDmg = Math.max(1, Math.round(dmg * cortePct / 100));
+    const tempestadePct = buffPct("tempestade-arcana");
+    const splashPct = cortePct || tempestadePct;
+    if (splashPct > 0) {
+      const center = cortePct > 0 ? pos : m;
+      const splashDmg = Math.max(1, Math.round(dmg * splashPct / 100));
       const bySide = new Map<string, MonsterEnt>();
       for (const other of monstersRef.current) {
         if (other.id === m.id || other.area !== areaRef.current || !other.alive) continue;
         let side: string | null = null;
         if (settingsRef.current.gridMovement) {
-          side = adjacentDirOf(pos.x, pos.y, other.x, other.y, areaRef.current);
+          side = adjacentDirOf(center.x, center.y, other.x, other.y, areaRef.current);
         } else {
-          const dx = other.x - pos.x;
-          const dy = other.y - pos.y;
+          const dx = other.x - center.x;
+          const dy = other.y - center.y;
           if (Math.hypot(dx, dy) <= heroRangeFor(other)) {
             side = Math.abs(dx) >= Math.abs(dy)
               ? (dx >= 0 ? "right" : "left") : (dy >= 0 ? "down" : "up");
@@ -7049,55 +8299,71 @@ export function App() {
         if (side && !bySide.has(side)) bySide.set(side, other);
       }
       for (const other of [...bySide.values()].slice(0, 3)) {
-        addMapBurst(other.x, other.y - 36, "#ff8a70", false);
-        damageMonster(other, splashDmg, "#ffb199", false);
+        addMapBurst(other.x, other.y - 36,
+          cortePct > 0 ? "#ff8a70" : "#c77dff", false);
+        damageMonster(other, splashDmg,
+          cortePct > 0 ? "#ffb199" : "#e0b3ff", false);
       }
     }
     /* golpe que acertou treina: básico +1 XP, habilidade +2 XP,
        no campo separado de cada um (teto no domínio máximo).
        Depois do damageMonster para não atropelar drop/recompensa
        de uma eventual morte do mob neste mesmo golpe. */
-    const trainingGain = skill ? 2 : 1;
+    const trainingGain = opts?.train === false ? 0 : skill || skill2 ? 2 : 1;
     const trainingXpAfter = Math.min(TRAINING_MAX_XP, trainingXpBefore + trainingGain);
     if (trainingXpAfter > trainingXpBefore) {
       updateHero((cur) => {
         const curTraining = combatTrainingOf(cur);
         return {
           ...cur,
-          combatTraining: skill
+          combatTraining: skill || skill2
             ? { ...curTraining, skillXp: Math.min(TRAINING_MAX_XP, curTraining.skillXp + trainingGain) }
             : { ...curTraining, basicXp: Math.min(TRAINING_MAX_XP, curTraining.basicXp + trainingGain) },
         };
       });
       const gradeAfter = trainingGradeOf(trainingXpAfter);
       if (gradeAfter > trainingGradeOf(trainingXpBefore)) {
-        showToast(skill
+        showToast(skill || skill2
           ? `Treinamento de habilidade grau ${gradeAfter}/10 · +${gradeAfter}% de dano`
           : `Treinamento básico grau ${gradeAfter}/10 · +${gradeAfter}% de dano`);
         playSound(920, 0.14);
       }
     }
-    if (skill && h.vocation === "sacerdote") {
-      const heal = Math.round(effectiveMaxHpOf(h) * 0.18);
-      updateHero((cur) => ({ ...cur, hp: Math.min(effectiveMaxHpOf(cur), cur.hp + heal) }));
-      addMapFloater(pos.x, pos.y - 92, `+${heal}`, "#7dff8a");
-    }
   };
 
-  /* Cauã jr ajuda atacando perto do mob, como antes */
+  /* Acompanhante ajuda atacando o mob: Cauã jr como antes
+     (faísca a até 2 blocos, dano crescendo com o nível do
+     herói); cada mascote bate com o dano do nível dele
+     (petDamageRange) — Goblin Feiticeiro e Dragãozinho de
+     longe (2 a 4 blocos, magia/fogo), os outros encostados.
+     Ajuda de verdade sem matar tudo sozinho nos níveis
+     iniciais e fica forte conforme sobe. Quem ele matar
+     conta XP, ouro, drop e missão para o herói igual
+     (damageMonster -> killMonster, o mesmo caminho do golpe
+     do herói), e o mascote ganha 70% do XP do monstro. */
   const companionHitMonster = (m: MonsterEnt) => {
     const h = heroRef.current;
     if (!h || !m.alive) return;
-    const dmg = Math.max(3, 5 + Math.round(h.level * 1.2) + irand(0, 4));
+    const kind = companionKindRef.current;
+    const pet = isPetKind(kind) ? kind : null;
+    const petProg = pet ? petsProgressRef.current[pet] : null;
+    const dmg = pet && petProg
+      ? petDamageRange(pet, petProg.level)[0] + irand(0, 4)
+      : Math.max(3, 5 + Math.round(h.level * 1.2) + irand(0, 4));
+    const ranged = pet ? PET_DEFS[pet].ranged : true;
     const c = combatRef.current;
     const now = performance.now();
     c.companionAttackStartedAt = now;
-    c.companionAttackUntil = now + 460;
+    c.companionAttackUntil = now + (pet ? 540 : 460);
     const comp = companionRef.current;
     comp.dir = cardinalDirsToward(m.x - comp.x, m.y - comp.y, comp.dir)[0] ?? comp.dir;
-    addMapBurst(m.x, m.y - 36, "#7df0d8");
-    playSound(980, 0.08);
-    damageMonster(m, dmg, "#7df0d8", false);
+    const color = pet ? PET_DEFS[pet].color : "#7df0d8";
+    addMapBurst(m.x, m.y - 36, color, !!pet && ranged);
+    /* magia/fogo viajando de quem bate até o mob, para o golpe
+       de longe ficar legível no mapa */
+    if (ranged) addMapProjectile(comp.x, comp.y, m.x, m.y, color, "magia");
+    playSound(pet === "dragaozinho" ? 520 : pet ? 760 : 980, 0.08);
+    damageMonster(m, dmg, color, false);
   };
 
   /* morte do herói: HP cheio, sem perder progresso, ouro nem
@@ -7126,7 +8392,10 @@ export function App() {
       companionRef.current.y = compSpawn.y;
       companionRef.current.moving = false;
       companionRef.current.stuckFor = 0;
-      window.setTimeout(() => sayCompanion("Ufa! Te trouxe de volta, cara.", 3600), 400);
+      window.setTimeout(() => {
+        if (isPetKind(companionKindRef.current)) sayPet("Você voltou, chefe!", 3400);
+        else sayCompanion("Ufa! Te trouxe de volta, cara.", 3600);
+      }, 400);
     }
     graceRef.current = performance.now() + 2500;
     resetCombat();
@@ -7169,28 +8438,58 @@ export function App() {
        desde 2026-12-17): Escudo Reforçado soma defesa fixa
        (dobrado com escudo equipado) só enquanto dura */
     const nowHit = performance.now();
-    const defBuffPct = (id: WarriorSkillId) => {
-      const b = h.vocation === "guerreiro"
-        ? combatRef.current.warriorBuffs[id] : undefined;
+    const defBuffPct = (id: TreeSkillId) => {
+      const b = combatRef.current.treeBuffs[id];
       return b && nowHit < b.until ? b.value : 0;
     };
+    /* Escudo Reforçado (Guerreiro, dobra com escudo) ou
+       Barreira Arcana (Mago): defesa fixa enquanto dura */
     const escudoBuffDef = defBuffPct("escudo-reforcado")
-      * (h.equipped?.escudo ? 2 : 1);
+      * (h.equipped?.escudo ? 2 : 1) + defBuffPct("barreira-arcana");
     const defReduction = Math.floor((defenseTotalOf(h) + escudoBuffDef) / 2);
     const crit = def.critAtk !== undefined && Math.random() < 0.12;
-    const dmg = def.critAtk !== undefined
-      ? (crit ? def.critAtk : def.atk)
+    const rawDmg = def.critAtk !== undefined
+      ? Math.max(1, crit ? def.critAtk : def.atk)
       : Math.max(2, def.atk + irand(0, 4) - Math.floor(h.level / 2) - defReduction);
-    buzz(crit ? 90 : 45);
-    playSound(180, 0.12);
+    /* golpe à distância: atacante a 2 ou mais blocos na grade
+       (magia de sangue do vampiro; no andar livre, longe do
+       corpo a corpo). O projétil viaja até o herói e, se ele
+       for Guerreiro, o escudo bloqueia 40% desse dano (mínimo
+       1) — equilíbrio para o mago batendo de longe não
+       deixar o guerreiro desvantajoso. Encostado, o dano é o
+       de sempre, sem bloqueio. */
+    const attackerBlocks = tileDistanceBlocks(
+      m.x, m.y, posRef.current.x, posRef.current.y, m.area);
+    const rangedHit = settingsRef.current.gridMovement
+      ? attackerBlocks >= RANGED_ATTACK_BLOCKS
+      : Math.hypot(m.x - posRef.current.x, m.y - posRef.current.y) > 96;
+    const blocked = rangedHit && h.vocation === "guerreiro";
+    /* bônus do Lobinho acompanhando: +% de defesa = dano
+       recebido reduzido nessa %, depois do bloqueio do escudo */
+    const dmg = Math.max(1, Math.round(
+      (blocked ? rawDmg * (1 - WARRIOR_BLOCK_REDUCTION) : rawDmg)
+      * (1 - petBonusPctNow("defesa") / 100),
+    ));
+    if (rangedHit) {
+      addMapProjectile(m.x, m.y, posRef.current.x, posRef.current.y,
+        isVampiro(m) ? "#e8452c" : "#ff8a3d", "sangue");
+    }
+    buzz(crit ? 90 : blocked ? 35 : 45);
+    playSound(blocked ? 320 : 180, 0.12);
     // de vez em quando o mob acerta o Cauã jr, que segura o golpe por você
-    // (por bloco não: a mordida é só no herói do bloco vizinho)
+    // (por bloco não: a mordida é só no herói do bloco vizinho;
+    // mascote apanha pelo monsterHitPet, no combatStep)
     const comp = companionRef.current;
-    if (!settingsRef.current.gridMovement && companionHere() && companionHpRef.current > 0
+    if (!settingsRef.current.gridMovement && companionKindRef.current === "caua"
+      && companionHere() && companionHpRef.current > 0
       && Math.hypot(comp.x - m.x, comp.y - m.y) < 140 && Math.random() < 0.3) {
       const compHp = Math.max(0, companionHpRef.current - dmg);
       companionHpRef.current = compHp;
       setCompanionHp(compHp);
+      /* Cauã jr levando dano: frames de dano do Mago dele */
+      const hurtNow = performance.now();
+      combatRef.current.companionHurtStartedAt = hurtNow;
+      combatRef.current.companionHurtUntil = hurtNow + PRINCIPAL_ANIM_SECONDS.dano * 1000;
       addMapFloater(comp.x, comp.y - 92, `-${dmg}${crit ? " CRÍTICO!" : ""}`, crit ? "#ffd23e" : "#ff6b5c");
       if (compHp <= 0) {
         sayCompanion("Ai! Vou descansar um pouco atrás de você, cara...", 3600);
@@ -7200,46 +8499,63 @@ export function App() {
     /* Buffs de Defesa no dano recebido: Bloqueio ativo (chance
        de metade), Resistência ativa e Defesa Implacável ativa
        reduzem em %, empilhando com teto de 75% — nunca
-       invulnerável. Sem buff ativo, nenhum dos três vale.
-       EXCEÇÃO DO GUARDIÃO: contra ele nenhuma das três reduz
-       (nem o Último Suspiro salva): os 1000 dele continuam
-       letais e os dois avisos da escada continuam verdadeiros.
-       O Cauã jr, quando segura o golpe, leva o dano cheio de
-       antes (a árvore é do herói, não dele). */
+       invulnerável. Sem buff ativo, nenhum dos três vale. Isso
+       vem depois do bloqueio de escudo contra golpe à distância
+       e do bônus de defesa do Lobinho, já somados em dmg.
+       EXCEÇÃO DO GUARDIÃO: contra ele nada reduz (nem escudo,
+       nem mascote, nem árvore, nem o Último Suspiro salva): os
+       1000 dele continuam letais e os dois avisos da escada
+       continuam verdadeiros. O Cauã jr, quando segura o golpe,
+       leva o dano de antes (a árvore é do herói, não dele). */
     const isGuardiao = m.type === "guardiao" || !!def.guardian;
-    const tree = warriorTreeBonusesOf(h);
-    const blockChancePct = defBuffPct("bloqueio");
-    const blocked = !isGuardiao && blockChancePct > 0
+    const tree = treeBonusesOf(h);
+    const blockChancePct = defBuffPct("bloqueio") || defBuffPct("veu-de-gelo");
+    const treeBlocked = !isGuardiao && blockChancePct > 0
       && Math.random() * 100 < blockChancePct;
-    const heroDmg = isGuardiao ? dmg : applyWarriorDamageReduction(dmg, {
-      resistPct: defBuffPct("resistencia"),
-      implacavelPct: defBuffPct("defesa-implacavel"),
-      blocked,
+    const heroDmg = isGuardiao ? rawDmg : applyWarriorDamageReduction(dmg, {
+      resistPct: defBuffPct("resistencia") || defBuffPct("manto-arcano"),
+      implacavelPct: defBuffPct("defesa-implacavel") || defBuffPct("egide-celestial"),
+      blocked: treeBlocked,
     }).dmg;
     let hp = h.hp - heroDmg;
+    /* bloqueio (escudo à distância ou Bloqueio da árvore)
+       aparece no golpe: número menor, azul de aço, com aviso */
     addMapFloater(posRef.current.x, posRef.current.y - 92,
-      `-${heroDmg}${blocked ? " BLOQUEADO!" : ""}${crit ? " CRÍTICO!" : ""}`,
-      blocked ? "#7ac2ff" : crit ? "#ffd23e" : "#ff6b5c");
+      (blocked || treeBlocked) && !isGuardiao
+        ? `-${heroDmg} 🛡 BLOQUEADO${crit ? " CRÍTICO!" : ""}`
+        : `-${heroDmg}${crit ? " CRÍTICO!" : ""}`,
+      (blocked || treeBlocked) && !isGuardiao ? "#bfe8ff" : crit ? "#ffd23e" : "#ff6b5c");
     /* Último Suspiro: caiu abaixo de 20% do HP máximo efetivo
        (mas não morreu) e a recarga de 90s já passou: cura o %
        comprado sobre o HP máximo efetivo, uma vez por recarga.
        Golpe que mata de uma vez não dispara — e contra o
        Guardião ele nunca dispara. */
     const effMaxHp = effectiveMaxHpOf(h);
+    let renascimentoMp = 0;
     if (!isGuardiao && hp > 0 && tree.ultimoPct > 0
       && hp < effMaxHp * 0.2 && nowHit >= combatRef.current.ultimoReadyAt) {
       const heal = Math.round(effMaxHp * tree.ultimoPct / 100);
       hp = Math.min(effMaxHp, hp + heal);
       combatRef.current.ultimoReadyAt = nowHit + 90_000;
       syncCombatUi();
+      const isMage = h.vocation === "mago";
+      /* Renascimento Arcano também devolve o mesmo % da mana */
+      renascimentoMp = isMage ? Math.round(h.maxMp * tree.ultimoPct / 100) : 0;
       addMapFloater(posRef.current.x, posRef.current.y - 124,
-        `ÚLTIMO SUSPIRO +${heal}`, "#7dff8a");
-      addMapBurst(posRef.current.x, posRef.current.y - 40, "#7dff8a", true);
+        isMage ? `RENASCIMENTO +${heal}` : `ÚLTIMO SUSPIRO +${heal}`,
+        isMage ? "#c77dff" : "#7dff8a");
+      addMapBurst(posRef.current.x, posRef.current.y - 40,
+        isMage ? "#c77dff" : "#7dff8a", true);
       playSound(760, 0.16);
-      showToast(`Último Suspiro! +${heal} de vida. Recarga de 90s.`);
+      showToast(isMage
+        ? `Renascimento Arcano! +${heal} de vida e +${renascimentoMp} de mana. Recarga de 90s.`
+        : `Último Suspiro! +${heal} de vida. Recarga de 90s.`);
     }
-    /* mordida do lobo: clarão maior no herói, junto do número */
-    addMapBurst(posRef.current.x, posRef.current.y - 40, "#ff6b5c", isFlorestaWolf(m));
+    /* mordida do lobo: clarão maior no herói, junto do número;
+       bloqueio: clarão de aço no escudo */
+    addMapBurst(posRef.current.x, posRef.current.y - 40,
+      (blocked || treeBlocked) && !isGuardiao ? "#bfe8ff" : "#ff6b5c",
+      isFlorestaWolf(m) || ((blocked || treeBlocked) && !isGuardiao));
     if (hp <= 0 && usesPrincipalAnim(h.style)) {
       /* Personagem Principal caindo: toca a morte da folha dele
          no mapa (cambaleia, ajoelha e cai deitado) e só então
@@ -7263,24 +8579,103 @@ export function App() {
         combatRef.current.heroHurtStartedAt = nowMs;
         combatRef.current.heroHurtUntil = nowMs + PRINCIPAL_ANIM_SECONDS.dano * 1000;
       }
-      updateHero((cur) => ({ ...cur, hp }));
+      updateHero((cur) => ({
+        ...cur, hp,
+        mp: renascimentoMp > 0
+          ? Math.min(cur.maxMp, cur.mp + renascimentoMp) : cur.mp,
+      }));
     }
   };
 
-  /* mobs vivos nos blocos vizinhos cardinais do herói (cima,
-     baixo, esquerda e direita), na ordem horária dos lados —
-     é quem o ataque automático alcança por bloco, cercado ou
-     não; diagonal e bloco longe ficam de fora */
-  const adjacentCombatTargets = (): { mob: MonsterEnt; dir: Dir }[] => {
+  /* golpe do mob no mascote: ele tem HP e defesa de verdade
+     (características do nível dele) — a defesa reduz o dano
+     (metade da DEF, igual à conta do herói, mínimo 1). Se o
+     HP zerar, ele cai onde está, perde 10% do XP juntado
+     neste nível (regra de Leo, sem cair de nível) e volta
+     sozinho depois de alguns segundos ao lado do herói com
+     HP cheio (o retorno é no loop do mapa). A perda é só
+     neste golpe fatal: mascote já caído tem HP 0 e o
+     retorno lá em cima barra qualquer golpe novo até ele
+     voltar, então não desconta de novo enquanto está caído
+     nem ao recarregar/trocar de mascote. */
+  const monsterHitPet = (m: MonsterEnt, pet: PetKind) => {
+    const prog = petsProgressRef.current[pet];
+    if (prog.hp <= 0) return;
+    const def = MONSTERS[m.type];
+    const comp = companionRef.current;
+    m.attackStartedAt = performance.now();
+    m.attackUntil = m.attackStartedAt + (isVampiro(m) ? 720 : isFlorestaWolf(m) ? 560 : 420);
+    const faceDir = (settingsRef.current.gridMovement
+      ? adjacentDirOf(m.x, m.y, comp.x, comp.y, m.area)
+      : null)
+      ?? cardinalDirsToward(comp.x - m.x, comp.y - m.y, m.moveDir)[0]
+      ?? m.dir;
+    m.moveDir = faceDir;
+    if (isFlorestaWolf(m)) { m.dir = faceDir; m.vx = 0; m.vy = 0; }
+    if (faceDir === "left" || faceDir === "right" || monsterFacesAllDirs(m)) m.dir = faceDir;
+    const crit = def.critAtk !== undefined && Math.random() < 0.12;
+    const rawDmg = def.critAtk !== undefined
+      ? Math.max(1, crit ? def.critAtk : def.atk)
+      : def.atk + irand(0, 4);
+    const dmg = Math.max(1, rawDmg - Math.floor(petDefense(pet, prog.level) / 2));
+    const attackerBlocks = tileDistanceBlocks(m.x, m.y, comp.x, comp.y, m.area);
+    const rangedHit = settingsRef.current.gridMovement
+      ? attackerBlocks >= RANGED_ATTACK_BLOCKS
+      : Math.hypot(m.x - comp.x, m.y - comp.y) > 96;
+    if (rangedHit) {
+      addMapProjectile(m.x, m.y, comp.x, comp.y,
+        isVampiro(m) ? "#e8452c" : "#ff8a3d", "sangue");
+    }
+    buzz(crit ? 70 : 35);
+    playSound(200, 0.11);
+    const hp = Math.max(0, prog.hp - dmg);
+    /* caiu: desconta o XP junto do HP zerado, numa escrita só
+       — menu, party e save já leem o XP menor na hora */
+    const death = hp <= 0 ? applyPetDeathXpLoss(prog) : null;
+    setPetProgress(pet, death ? { ...death.progress, hp } : { ...prog, hp });
+    petLastHurtRef.current[pet] = performance.now();
+    const hurtNow = performance.now();
+    combatRef.current.companionHurtStartedAt = hurtNow;
+    combatRef.current.companionHurtUntil = hurtNow + 460;
+    addMapFloater(comp.x, comp.y - 92,
+      `-${dmg}${crit ? " CRÍTICO!" : ""}`, crit ? "#ffd23e" : "#ff6b5c");
+    addMapBurst(comp.x, comp.y - 40, "#ff6b5c", false);
+    if (hp <= 0 && death) {
+      petDownUntilRef.current[pet] = performance.now() + 6000;
+      comp.moving = false;
+      comp.step = null;
+      if (death.xpLost > 0) {
+        addMapFloater(comp.x, comp.y - 124, `-${death.xpLost} XP`, "#d8a6ff");
+      }
+      sayPet("Ai! Caí, chefe... já volto!", 3600);
+      showToast(death.xpLost > 0
+        ? `${ACOMPANHANTE_NAMES[pet]} caiu e perdeu ${death.xpLost} de XP! Ele volta sozinho em alguns segundos ao seu lado, com a vida cheia e sem cair de nível.`
+        : `${ACOMPANHANTE_NAMES[pet]} caiu! Ele não tinha XP neste nível para perder e volta sozinho em alguns segundos ao seu lado, com a vida cheia e sem cair de nível.`, 5400);
+    }
+  };
+
+  /* mobs vivos dentro do alcance do herói por bloco, na ordem
+     horária dos lados: guerreiro só no bloco vizinho
+     cardinal (cima, baixo, esquerda, direita), como sempre;
+     mago até 2 blocos na grade (reto com um bloco
+     livre no meio, diagonal 1+1 ou encostado). É quem o ataque
+     automático e a 1ª habilidade alcançam. */
+  const inRangeCombatTargets = (): { mob: MonsterEnt; dir: Dir; blocks: number }[] => {
     const pos = posRef.current;
-    const found: { mob: MonsterEnt; dir: Dir }[] = [];
+    const ranged = heroRef.current
+      ? isRangedVocation(heroRef.current.vocation) : false;
+    const found: { mob: MonsterEnt; dir: Dir; blocks: number }[] = [];
     for (const m of monstersRef.current) {
       if (m.area !== areaRef.current || !m.alive) continue;
-      const dir = adjacentDirOf(pos.x, pos.y, m.x, m.y, areaRef.current);
-      if (dir) found.push({ mob: m, dir });
+      const blocks = tileDistanceBlocks(pos.x, pos.y, m.x, m.y, areaRef.current);
+      if (ranged ? blocks > RANGED_ATTACK_BLOCKS : blocks !== 1) continue;
+      const dir = adjacentDirOf(pos.x, pos.y, m.x, m.y, areaRef.current)
+        ?? cardinalDirsToward(m.x - pos.x, m.y - pos.y, pos.dir)[0] ?? pos.dir;
+      found.push({ mob: m, dir, blocks });
     }
     found.sort((a, b) =>
-      CLOCKWISE_DIRS.indexOf(a.dir) - CLOCKWISE_DIRS.indexOf(b.dir));
+      CLOCKWISE_DIRS.indexOf(a.dir) - CLOCKWISE_DIRS.indexOf(b.dir)
+      || a.blocks - b.blocks);
     return found;
   };
 
@@ -7288,57 +8683,107 @@ export function App() {
     const pos = posRef.current;
     if (settingsRef.current.gridMovement) {
       /* por bloco: alvo do ataque automático e da habilidade é
-         mob em qualquer bloco vizinho cardinal, não importa o
-         lado — o herói vira para ele sozinho. Entre golpes o
-         alvo atual se mantém (anel e Cauã jr estáveis); sem
-         alvo atual, prefere o mob da frente e depois o próximo
-         lado no sentido horário. A alternância cercado acontece
-         no golpe automático (combatStep). */
-      const adjacent = adjacentCombatTargets();
-      if (adjacent.length === 0) return null;
-      const current = adjacent.find(
+         mob dentro do alcance da vocação (vizinho cardinal no
+         corpo a corpo; até 2 blocos para mago), não
+         importa o lado — o herói vira para ele sozinho. Entre
+         golpes o alvo atual se mantém (anel e Cauã jr estáveis);
+         sem alvo atual, prefere o mob da frente e depois o
+         próximo lado no sentido horário. A alternância cercado
+         acontece no golpe automático (combatStep). */
+      const inRange = inRangeCombatTargets();
+      if (inRange.length === 0) return null;
+      const current = inRange.find(
         (a) => a.mob.id === combatRef.current.targetId);
       if (current) return current.mob;
-      const front = adjacent.find((a) => a.dir === pos.dir);
+      const front = inRange.find((a) => a.dir === pos.dir);
       if (front) return front.mob;
       const start = CLOCKWISE_DIRS.indexOf(pos.dir);
       for (let i = 1; i <= CLOCKWISE_DIRS.length; i++) {
         const dir = CLOCKWISE_DIRS[(start + i) % CLOCKWISE_DIRS.length];
-        const next = adjacent.find((a) => a.dir === dir);
+        const next = inRange.find((a) => a.dir === dir);
         if (next) return next.mob;
       }
-      return adjacent[0]?.mob ?? null;
+      return inRange[0]?.mob ?? null;
     }
+    /* andar livre (fora do teste por bloco): mago
+       alcançam 2 blocos em pixels, corpo a corpo o de antes */
+    const rangedFree = heroRef.current
+      ? isRangedVocation(heroRef.current.vocation) : false;
     let best: MonsterEnt | null = null;
     let bestD = Infinity;
     for (const m of monstersRef.current) {
       if (m.area !== areaRef.current || !m.alive) continue;
       const d = Math.hypot(m.x - pos.x, m.y - pos.y);
-      if (d <= heroRangeFor(m) && d < bestD) { best = m; bestD = d; }
+      const range = rangedFree
+        ? RANGED_ATTACK_BLOCKS * TILE_SIZE + 16 : heroRangeFor(m);
+      if (d <= range && d < bestD) { best = m; bestD = d; }
     }
     return best;
   };
 
-  /* botão de ação com mob perto = habilidade da vocação, com custo
-     de mana e recarga, direto no mapa */
+  /* bloco livre a exatamente 2 de distância do monstro para
+     mago parar e atirar de longe, com o caminho até
+     ele: prefere o bloco reto (um bloco livre no meio) de
+     caminho mais curto; sem bloco reto livre/alcançável, vale
+     a diagonal 1+1. null = nenhum bloco serve (aí o toque
+     anda até o lado do monstro, como antes). Só lê refs e
+     funções da grade, então o loop do mapa pode usar também. */
+  const rangedAttackSpot = (
+    mob: MonsterEnt, areaId: AreaId,
+  ): { dest: { x: number; y: number }; path: { x: number; y: number }[] } | null => {
+    const pos = posRef.current;
+    const mobTile = tileOf(mob.x, mob.y, areaId);
+    const size = tileSizeForArea(areaId);
+    const monsterTile = (x: number, y: number) => monstersRef.current.some((m) =>
+      m.area === areaId && m.alive
+      && (sameTile(x, y, m.x, m.y, areaId)
+        || (m.step !== null && sameTile(x, y, m.step.toX, m.step.toY, areaId))));
+    let best: { dest: { x: number; y: number }; path: { x: number; y: number }[]; straight: boolean } | null = null;
+    for (const [i, [ox, oy]] of RANGED_SPOT_OFFSETS.entries()) {
+      const straight = i < 4;
+      if (best?.straight && !straight) break;
+      const dest = { x: mobTile.x + ox * size, y: mobTile.y + oy * size };
+      if (!tileCenterFree(dest.x, dest.y, areaId, monsterTile)) continue;
+      const path = findTilePath(pos.x, pos.y, dest.x, dest.y, areaId, monsterTile);
+      if (!path) continue;
+      if (!best || path.length < best.path.length) {
+        best = { dest, path, straight };
+      }
+    }
+    return best ? { dest: best.dest, path: best.path } : null;
+  };
+
+  /* 1ª habilidade da vocação, com botão próprio no cluster de
+     combate (antes morava no botão de ação): custo de mana e
+     recarga de sempre, só sai com monstro no alcance da vocação
+     (encostado no corpo a corpo, até 2 blocos no mago) */
   const useSkill = () => {
     const h = heroRef.current;
-    if (!h || pausedRef.current) return;
-    if (settingsRef.current.invisibleToMonsters) return;
-    const target = nearestCombatTarget();
-    if (!target) return;
+    if (!h || pausedRef.current || h.hp <= 0) return;
     const v = VOCATIONS[h.vocation];
     const now = performance.now();
     if (h.mounted) {
-      showToast("Desmonta da Raposa de Fogo para lutar, cara.");
+      showToast(`Desmonta de ${MOUNT_NAMES[heroRef.current?.mountKind ?? "raposa"]} para lutar, cara.`);
       return;
     }
     if (now < combatRef.current.skillReadyAt) {
-      showToast(`${v.skill} recarregando...`);
+      showToast(`${v.skill} recarregando... faltam ${((combatRef.current.skillReadyAt - now) / 1000).toFixed(1)}s.`);
       return;
     }
     if (h.mp < v.skillCost) {
       showToast(`Mana insuficiente para ${v.skill} (custa ${v.skillCost} MP).`);
+      playSound(220, 0.12);
+      return;
+    }
+    if (settingsRef.current.invisibleToMonsters) {
+      showToast("Invisível para os monstros: desligue no OPTION para lutar.");
+      return;
+    }
+    const target = nearestCombatTarget();
+    if (!target) {
+      showToast(isRangedVocation(h.vocation)
+        ? `Nenhum monstro no alcance para ${v.skill} — chegue a até 2 blocos de um monstro.`
+        : `Nenhum monstro encostado para ${v.skill} — chegue do lado de um monstro.`);
       playSound(220, 0.12);
       return;
     }
@@ -7360,32 +8805,32 @@ export function App() {
      começa a recarga dele. Cada buff tem o próprio relógio e
      vários podem ficar ativos juntos. Vitalidade é passiva e
      não passa por aqui. */
-  const useWarriorSkill = (id: WarriorSkillId) => {
+  const useTreeSkill = (id: TreeSkillId) => {
     const h = heroRef.current;
-    if (!h || pausedRef.current || h.vocation !== "guerreiro" || h.hp <= 0) return;
+    if (!h || pausedRef.current || h.hp <= 0) return;
     /* buff não ataca ninguém: ativa mesmo com a invisibilidade
        de teste ligada (senão o clique não fazia nada em silêncio
        e não dava para testar duração/círculo no teste) */
-    const def = warriorSkillDef(id);
-    if (def.kind !== "buff") return;
-    const levels = warriorSkillsOf(h);
+    const def = treeDefOf(h.vocation, id);
+    if (def.id !== id || def.kind !== "buff") return;
+    const levels = treeLevelsOf(h);
     const lvl = levels[id] ?? 0;
     if (lvl <= 0) return;
     /* só a equipada daquele ramo é usável no mapa */
     if (def.branch !== "vitalidade"
-      && equippedWarriorSkillId(levels, warriorEquippedOf(h), def.branch) !== id) return;
+      && equippedTreeSkillId(h, def.branch) !== id) return;
     if (h.mounted) {
-      showToast("Desmonta da Raposa de Fogo para lutar, cara.");
+      showToast(`Desmonta de ${MOUNT_NAMES[h.mountKind ?? "raposa"]} para lutar, cara.`);
       return;
     }
     const c = combatRef.current;
     const now = performance.now();
-    const active = c.warriorBuffs[id];
+    const active = c.treeBuffs[id];
     if (active && now < active.until) {
       showToast(`${def.name} já está ativa por mais ${Math.ceil((active.until - now) / 1000)}s.`);
       return;
     }
-    if (now < (c.warriorCd[id] ?? 0)) {
+    if (now < (c.treeCd[id] ?? 0)) {
       showToast(`${def.name} recarregando...`);
       return;
     }
@@ -7394,16 +8839,16 @@ export function App() {
       playSound(220, 0.12);
       return;
     }
-    const value = warriorSkillValue(levels, id);
-    const durationSec = warriorSkillDurationSec(def, lvl);
+    const value = treeSkillValueOf(h, id);
+    const durationSec = treeSkillDurationSec(def, lvl);
     const until = now + durationSec * 1000;
     updateHero((cur) => ({ ...cur, mp: cur.mp - def.mana }));
     /* nunca duas do mesmo ramo ativas juntas: se trocou a
        equipada com a anterior ainda ativa, a anterior desliga
        agora e entra na recarga dela */
-    const nextBuffs = { ...c.warriorBuffs };
-    const nextCd = { ...c.warriorCd };
-    for (const other of WARRIOR_SKILLS) {
+    const nextBuffs = { ...c.treeBuffs };
+    const nextCd = { ...c.treeCd };
+    for (const other of treeDefsOf(h.vocation)) {
       if (other.id === id || other.branch !== def.branch) continue;
       const ob = nextBuffs[other.id];
       if (ob && now < ob.until) {
@@ -7413,10 +8858,10 @@ export function App() {
       }
     }
     nextBuffs[id] = { until, durationMs: durationSec * 1000, value };
-    c.warriorBuffs = nextBuffs;
+    c.treeBuffs = nextBuffs;
     /* recarga só DEPOIS que o buff acabar */
-    c.warriorCd = { ...nextCd, [id]: until + def.cooldownSec * 1000 };
-    const branch = WARRIOR_BRANCHES.find((b) => b.id === def.branch);
+    c.treeCd = { ...nextCd, [id]: until + def.cooldownSec * 1000 };
+    const branch = treeBranchesOf(h.vocation).find((b) => b.id === def.branch);
     const floater = id === "golpe-poderoso" ? `GOLPE PODEROSO +${value}%`
       : id === "corte-giratorio" ? "CORTE GIRATÓRIO"
       : id === "furia" ? `FÚRIA +${value}%`
@@ -7425,6 +8870,14 @@ export function App() {
         ? `ESCUDO +${value * (h.equipped?.escudo ? 2 : 1)} DEF`
       : id === "bloqueio" ? `BLOQUEIO ${value}%`
       : id === "resistencia" ? `RESISTÊNCIA -${value}%`
+      : id === "chama-arcana" ? `CHAMA ARCANA +${value}%`
+      : id === "gelo-eterno" ? "GELO ETERNO ❄"
+      : id === "foco-arcano" ? `FOCO ARCANO +${value}% CRÍTICO`
+      : id === "tempestade-arcana" ? "TEMPESTADE ARCANA"
+      : id === "barreira-arcana" ? `BARREIRA +${value} DEF`
+      : id === "veu-de-gelo" ? `VÉU DE GELO ${value}%`
+      : id === "manto-arcano" ? `MANTO -${value}%`
+      : id === "egide-celestial" ? `ÉGIDE -${value}%`
       : `DEFESA -${value}%`;
     addMapFloater(posRef.current.x, posRef.current.y - 92,
       `${floater} · ${durationSec}s`,
@@ -7441,19 +8894,312 @@ export function App() {
     syncCombatUi();
   };
 
+  /* monstro vivo mais perto no raio do botão de Ataque; o alvo
+     atual no alcance ganha, igual ao acender do botão */
+  const nearestAttackTarget = (): MonsterEnt | null => {
+    const pos = posRef.current;
+    let best: MonsterEnt | null = null;
+    let bestD = Infinity;
+    for (const m of monstersRef.current) {
+      if (m.area !== areaRef.current || !m.alive) continue;
+      const d = Math.hypot(m.x - pos.x, m.y - pos.y);
+      if (d > ATTACK_ENGAGE_RANGE) continue;
+      if (m.id === combatRef.current.targetId) return m;
+      if (d < bestD) { bestD = d; best = m; }
+    }
+    return best;
+  };
+
+  /* botão de Ataque (pedido de Leo): monstro no alcance da
+     vocação, bate na hora no mesmo ritmo do ataque automático
+     (sem apertar mais rápido que o intervalo de sempre);
+     monstro por perto mas longe do alcance, anda até ele —
+     guerreiro encosta no bloco vizinho, mago
+     para a 2 blocos atirando de longe, igual a tocar no monstro.
+     Sem monstro por perto o botão fica apagado e nem chama aqui. */
+  const useAttack = () => {
+    const h = heroRef.current;
+    if (!h || pausedRef.current || h.hp <= 0) return;
+    if (h.mounted) {
+      showToast(`Desmonta de ${MOUNT_NAMES[heroRef.current?.mountKind ?? "raposa"]} para lutar, cara.`);
+      return;
+    }
+    if (settingsRef.current.invisibleToMonsters) {
+      showToast("Invisível para os monstros: desligue no OPTION para lutar.");
+      return;
+    }
+    const now = performance.now();
+    const inRange = nearestCombatTarget();
+    if (inRange) {
+      autoRef.current = null;
+      combatRef.current.targetId = inRange.id;
+      if (now >= combatRef.current.heroNextAt) {
+        combatRef.current.heroNextAt = now + HERO_ATTACK_MS;
+        heroHitMonster(inRange, false);
+      }
+      syncCombatUi();
+      return;
+    }
+    const target = nearestAttackTarget();
+    if (!target) return;
+    const pos = posRef.current;
+    const areaId = areaRef.current;
+    const grid = settingsRef.current.gridMovement;
+    const monsterTile = (x: number, y: number) => monstersRef.current.some((m) =>
+      m.area === areaId && m.alive
+      && (sameTile(x, y, m.x, m.y, areaId)
+        || (m.step !== null && sameTile(x, y, m.step.toX, m.step.toY, areaId))));
+    const markSize = Math.max(64, (monsterBodyRadius(target) + 16) * 2);
+    const mark: MarkRect = {
+      x: target.x, y: target.y - markSize / 2 + 4, w: markSize, h: markSize,
+      follow: { kind: "monster", id: String(target.id) },
+    };
+    let dest: { x: number; y: number } | null = null;
+    let path: { x: number; y: number }[] | null = null;
+    if (grid && isRangedVocation(h.vocation)) {
+      const spot = rangedAttackSpot(target, areaId);
+      if (spot && spot.path.length > 0) { dest = spot.dest; path = spot.path; }
+    }
+    if (!dest || !path) {
+      if (grid) {
+        dest = nearestTilePoint(target.x, target.y, areaId, monsterTile);
+        path = findTilePath(pos.x, pos.y, dest.x, dest.y, areaId, monsterTile);
+      } else {
+        const clickBlocked = (x: number, y: number) => monstersRef.current.some((m) =>
+          m.area === areaId && m.alive
+          && Math.hypot(x - m.x, y - m.y) < monsterBodyRadius(m) + 13);
+        dest = nearestFreePoint(target.x, target.y, areaId, clickBlocked);
+        path = findPath(pos.x, pos.y, dest.x, dest.y, areaId, clickBlocked);
+      }
+    }
+    if (!path || path.length === 0) {
+      showToast(`Sem caminho livre até ${MONSTERS[target.type].name} — contorne o obstáculo e tente de novo.`);
+      playSound(220, 0.12);
+      return;
+    }
+    pendingTalkRef.current = null;
+    autoRef.current = {
+      dest, path, stuckFor: 0, repaths: 0, mark, attackMobId: target.id,
+    };
+    buzz(18);
+  };
+  const useAttackRef = useRef(useAttack);
+  useAttackRef.current = useAttack;
+
+  /* monstro vivo mais perto dentro do alcance da 2ª habilidade */
+  const nearestSkill2Target = (): MonsterEnt | null => {
+    const pos = posRef.current;
+    let best: MonsterEnt | null = null;
+    let bestD = Infinity;
+    for (const m of monstersRef.current) {
+      if (m.area !== areaRef.current || !m.alive) continue;
+      const d = Math.hypot(m.x - pos.x, m.y - pos.y);
+      if (d <= SKILL2_RANGE && d < bestD) { best = m; bestD = d; }
+    }
+    return best;
+  };
+
+  /* botão próprio da 2ª habilidade de cada vocação, ao lado do
+     botão de ação: Investida Brutal (avança + empurra) e Raio
+     Congelante (dano + lentidão). Mana/recarga só gastam se a
+     habilidade realmente sair. */
+  const useSkill2 = () => {
+    const h = heroRef.current;
+    if (!h || pausedRef.current || h.hp <= 0) return;
+    const v = VOCATIONS[h.vocation];
+    const now = performance.now();
+    const pos = posRef.current;
+    const areaId = areaRef.current;
+    if (h.mounted) {
+      showToast(`Desmonta de ${MOUNT_NAMES[heroRef.current?.mountKind ?? "raposa"]} para lutar, cara.`);
+      return;
+    }
+    if (now < combatRef.current.skill2ReadyAt) {
+      showToast(`${v.skill2} recarregando... faltam ${((combatRef.current.skill2ReadyAt - now) / 1000).toFixed(1)}s.`);
+      return;
+    }
+    if (h.mp < v.skill2Cost) {
+      showToast(`Mana insuficiente para ${v.skill2} (custa ${v.skill2Cost} MP).`);
+      playSound(220, 0.12);
+      return;
+    }
+    const spend = () => {
+      updateHero((cur) => ({ ...cur, mp: cur.mp - v.skill2Cost }));
+      combatRef.current.skill2ReadyAt = now + v.skill2CooldownMs;
+      combatRef.current.heroNextAt = now + HERO_ATTACK_MS;
+    };
+
+    if (settingsRef.current.invisibleToMonsters) {
+      showToast("Invisível para os monstros: desligue no OPTION para lutar.");
+      return;
+    }
+    const target = nearestSkill2Target();
+    if (!target) {
+      showToast(`Nenhum monstro perto para ${v.skill2} — chegue a até 4 blocos de um monstro.`);
+      playSound(220, 0.12);
+      return;
+    }
+
+    /* Guerreiro: planeja o avanço e o empurrão ANTES de gastar
+       mana — sem caminho livre até um bloco vizinho do monstro,
+       a investida não sai e nada é gasto. O empurrão só acontece
+       se o bloco atrás do monstro estiver livre (sem parede,
+       cerca, água, outro corpo nem sair do território dele);
+       chefão/guardião é pesado demais e não empurra. */
+    let investida: {
+      landing: { x: number; y: number }; dir: Dir;
+      trail: { x: number; y: number }[];
+      pushTo: { x: number; y: number } | null;
+    } | null = null;
+    if (h.vocation === "guerreiro") {
+      const grid = settingsRef.current.gridMovement;
+      const heavy = !!MONSTERS[target.type].boss || !!MONSTERS[target.type].guardian;
+      const territory = target.type === "guardiao" ? 130 : isMasmorra(areaId) ? 100 : 190;
+      if (grid) {
+        const size = tileSizeForArea(areaId);
+        const heroTile = tileOf(pos.x, pos.y, areaId);
+        const mobTile = tileOf(target.x, target.y, areaId);
+        const extra = (x: number, y: number) =>
+          monstersRef.current.some((m) => m.area === areaId && m.alive && m.id !== target.id
+            && (sameTile(x, y, m.x, m.y, areaId)
+              || (m.step !== null && sameTile(x, y, m.step.toX, m.step.toY, areaId))))
+          || (companionHere() && (sameTile(x, y, companionRef.current.x, companionRef.current.y, areaId)
+            || (companionRef.current.step !== null
+              && sameTile(x, y, companionRef.current.step.toX, companionRef.current.step.toY, areaId))))
+          || npcsRef.current.some((n) => n.area === areaId
+            && (sameTile(x, y, n.x, n.y, areaId)
+              || (n.step !== null && sameTile(x, y, n.step.toX, n.step.toY, areaId))))
+          || (areaId === "vilarejo" && vilarejoInsideFence(x, y));
+        const sides = [...CLOCKWISE_DIRS].sort((a, b) => {
+          const [ax, ay] = DIR_VECTOR[a];
+          const [bx, by] = DIR_VECTOR[b];
+          return Math.hypot(mobTile.x + ax * size - heroTile.x, mobTile.y + ay * size - heroTile.y)
+            - Math.hypot(mobTile.x + bx * size - heroTile.x, mobTile.y + by * size - heroTile.y);
+        });
+        for (const side of sides) {
+          const [sx, sy] = DIR_VECTOR[side];
+          const landing = { x: mobTile.x + sx * size, y: mobTile.y + sy * size };
+          const dir = OPPOSITE_DIR[side];
+          let trail: { x: number; y: number }[] = [];
+          if (landing.x === heroTile.x && landing.y === heroTile.y) {
+            trail = [];
+          } else {
+            if (!tileCenterFree(landing.x, landing.y, areaId, extra)) continue;
+            const path = findTilePath(heroTile.x, heroTile.y, landing.x, landing.y, areaId, extra);
+            if (!path || path.length > 6) continue;
+            trail = path;
+          }
+          const [dx, dy] = DIR_VECTOR[dir];
+          const pushTo = { x: mobTile.x + dx * size, y: mobTile.y + dy * size };
+          const canPush = !heavy
+            && Math.hypot(pushTo.x - target.hx, pushTo.y - target.hy) < territory
+            && tileStepFree(mobTile.x, mobTile.y, pushTo.x, pushTo.y, areaId, extra);
+          investida = { landing, dir, trail, pushTo: canPush ? pushTo : null };
+          break;
+        }
+      } else {
+        const dir = dominantCardinalDirs(target.x - pos.x, target.y - pos.y)[0] ?? pos.dir;
+        const [dx, dy] = DIR_VECTOR[dir];
+        const landing = { x: target.x - dx * 58, y: target.y - dy * 58 };
+        const samplesFree = (x0: number, y0: number, x1: number, y1: number) => {
+          for (const t of [0.25, 0.5, 0.75, 1]) {
+            if (worldCollides(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, areaId)) return false;
+          }
+          return true;
+        };
+        const bodyFree = (x: number, y: number) => !monstersRef.current.some((m) =>
+          m.area === areaId && m.alive && m.id !== target.id
+          && Math.hypot(x - m.x, y - m.y) < monsterBodyRadius(m) + 13);
+        if (samplesFree(pos.x, pos.y, landing.x, landing.y) && bodyFree(landing.x, landing.y)) {
+          const pushTo = { x: target.x + dx * 64, y: target.y + dy * 64 };
+          const canPush = !heavy
+            && Math.hypot(pushTo.x - target.hx, pushTo.y - target.hy) < territory
+            && samplesFree(target.x, target.y, pushTo.x, pushTo.y) && bodyFree(pushTo.x, pushTo.y)
+            && !(areaId === "vilarejo" && vilarejoInsideFence(pushTo.x, pushTo.y));
+          investida = {
+            landing, dir,
+            trail: [0.33, 0.66].map((t) => ({
+              x: pos.x + (landing.x - pos.x) * t, y: pos.y + (landing.y - pos.y) * t,
+            })),
+            pushTo: canPush ? pushTo : null,
+          };
+        }
+      }
+      if (!investida) {
+        showToast(`Sem caminho livre para a ${v.skill2} até ${MONSTERS[target.type].name} — chegue mais perto ou contorne o obstáculo.`);
+        playSound(220, 0.12);
+        return;
+      }
+    }
+
+    spend();
+    combatRef.current.targetId = target.id;
+
+    if (investida) {
+      /* avança de uma vez até o bloco vizinho do monstro, com
+         rastro de efeito pelo caminho; para alinhado na grade */
+      for (const p of investida.trail) addMapBurst(p.x, p.y - 36, "#ffb02e", false);
+      pos.walkDist += Math.hypot(investida.landing.x - pos.x, investida.landing.y - pos.y);
+      pos.x = investida.landing.x;
+      pos.y = investida.landing.y;
+      pos.dir = investida.dir;
+      pos.moving = false;
+      pos.state = "idle";
+      pos.pushing = false;
+      heroStepRef.current = null;
+      autoRef.current = null;
+      addMapFloater(pos.x, pos.y - 112, `${v.skill2}!`, "#ffb02e");
+    } else {
+      addMapBurst(pos.x, pos.y - 42, "#7ac2ff", false);
+      addMapFloater(pos.x, pos.y - 112, `${v.skill2}!`, "#7ac2ff");
+    }
+
+    heroHitMonster(target, false, true);
+
+    /* empurra mesmo se o golpe matou: o corpo voa um bloco para
+       trás (no slime, a animação de morte aparece lá) */
+    if (investida) {
+      if (investida.pushTo) {
+        target.x = investida.pushTo.x;
+        target.y = investida.pushTo.y;
+        target.step = null;
+        target.vx = 0; target.vy = 0; target.chaseDir = null;
+        target.timer = Math.max(target.timer, 0.6);
+        addMapBurst(target.x, target.y - 36, "#ffb02e", false);
+        addMapFloater(target.x, target.y - 104, "EMPURRADO!", "#ffb02e");
+      } else if (MONSTERS[target.type].boss || MONSTERS[target.type].guardian) {
+        addMapFloater(target.x, target.y - 104, "Pesado demais!", "#ffe9b8");
+      }
+    }
+    if (h.vocation === "mago" && target.alive) {
+      /* gelo de verdade: anda a 45% e o próximo golpe dele atrasa */
+      target.slowUntil = now + SLOW_MS;
+      if (target.nextAttackAt > now) target.nextAttackAt += 700;
+      addMapFloater(target.x, target.y - 104, "❄ LENTO!", "#7ac2ff");
+    }
+    syncCombatUi();
+  };
+  const useSkill2Ref = useRef(useSkill2);
+  useSkill2Ref.current = useSkill2;
+
   /* passo do combate, chamado pelo loop do mapa a cada quadro */
   const combatStep = (now: number) => {
     const h = heroRef.current;
     const c = combatRef.current;
     if (!h || h.hp <= 0) return; // caído (morte do principal): sem atacar nem apanhar
-    /* Regeneração (árvore do Guerreiro): +HP a cada 5s até o
-       máximo efetivo, mesmo sem mob por perto */
-    const regen = warriorTreeBonusesOf(h).regenPer5s;
-    if (regen > 0 && now >= c.regenNextAt) {
+    /* Regeneração (Guerreiro) / Fluxo de Mana (Mago): +HP ou
+       +MP a cada 5s até o máximo, mesmo sem mob por perto */
+    const treeRegen = treeBonusesOf(h);
+    if ((treeRegen.regenPer5s > 0 || treeRegen.regenMpPer5s > 0)
+      && now >= c.regenNextAt) {
       c.regenNextAt = now + 5000;
       const effMax = effectiveMaxHpOf(h);
-      if (h.hp < effMax) {
-        updateHero((cur) => ({ ...cur, hp: Math.min(effectiveMaxHpOf(cur), cur.hp + regen) }));
+      if (h.hp < effMax || h.mp < h.maxMp) {
+        updateHero((cur) => ({
+          ...cur,
+          hp: Math.min(effectiveMaxHpOf(cur), cur.hp + treeRegen.regenPer5s),
+          mp: Math.min(cur.maxMp, cur.mp + treeRegen.regenMpPer5s),
+        }));
       }
     }
     if (settingsRef.current.invisibleToMonsters) {
@@ -7480,16 +9226,17 @@ export function App() {
         c.heroNextAt = now + HERO_ATTACK_MS;
         if (settingsRef.current.gridMovement) {
           /* cercado: cada golpe automático vai para o próximo
-             mob vizinho no sentido horário (cima, direita,
+             mob no alcance no sentido horário (cima, direita,
              baixo, esquerda), alternando os alvos — um em cima,
              um embaixo, um de cada lado, todos apanham por vez,
-             sem focar um só enquanto os outros mordem */
-          const adjacent = adjacentCombatTargets();
-          if (adjacent.length > 1) {
-            const lastIdx = adjacent.findIndex(
+             sem focar um só enquanto os outros mordem. Para
+             mago o alcance é 2 blocos. */
+          const inRange = inRangeCombatTargets();
+          if (inRange.length > 1) {
+            const lastIdx = inRange.findIndex(
               (a) => a.mob.id === c.lastHeroHitId);
             if (lastIdx >= 0) {
-              target = adjacent[(lastIdx + 1) % adjacent.length]?.mob ?? target;
+              target = inRange[(lastIdx + 1) % inRange.length]?.mob ?? target;
               c.targetId = target.id;
             }
           }
@@ -7507,14 +9254,55 @@ export function App() {
           ?? cardinalDirsToward(target.x - pos.x, target.y - pos.y, pos.dir)[0]
           ?? pos.dir;
       }
-      if (target.alive && companionHere() && companionHpRef.current > 0 && now >= c.companionNextAt) {
-        const comp = companionRef.current;
-        /* Cauã jr bate do bloco vizinho do mob alvo (qualquer
-           lado, virando para ele ao bater); ele se posiciona
-           num bloco vizinho livre do alvo atual */
-        const compInRange = settingsRef.current.gridMovement
-          ? cardinalAdjacentTile(comp.x, comp.y, target.x, target.y, areaRef.current)
-          : Math.hypot(comp.x - target.x, comp.y - target.y) <= 124;
+    }
+    /* golpe do acompanhante: Cauã jr bate no alvo do herói a
+       até 2 blocos, como sempre. Mascote bate no alvo do herói
+       ou no monstro hostil mais perto dentro do alcance dele
+       (de longe 2 a 4 blocos; encostado, 1 bloco) — sem puxar
+       monstro de longe do herói (o monstro também precisa
+       estar a até 4 blocos do herói, para o mascote não
+       farmar sozinho de longe). Mascote caído não ataca. */
+    if (companionHere() && companionHpNow() > 0 && now >= c.companionNextAt) {
+      const comp = companionRef.current;
+      const grid = settingsRef.current.gridMovement;
+      const blocksFromComp = (m: MonsterEnt) => grid
+        ? tileDistanceBlocks(comp.x, comp.y, m.x, m.y, areaRef.current)
+        : Math.hypot(comp.x - m.x, comp.y - m.y) / TILE_SIZE;
+      const kind = companionKindRef.current;
+      if (isPetKind(kind)) {
+        const petDef = PET_DEFS[kind];
+        const inPetRange = (m: MonsterEnt) => {
+          const blocks = blocksFromComp(m);
+          return petDef.ranged
+            ? blocks <= petDef.rangeBlocks
+            : blocks <= petDef.rangeBlocks + (grid ? 0 : 0.4);
+        };
+        let petTarget: MonsterEnt | null =
+          target && target.alive && inPetRange(target) ? target : null;
+        if (!petTarget) {
+          let bestBlocks = Infinity;
+          for (const m of monstersRef.current) {
+            if (m.area !== areaRef.current || !m.alive) continue;
+            if (!inPetRange(m)) continue;
+            const compBlocks = blocksFromComp(m);
+            if (compBlocks >= bestBlocks) continue;
+            const heroBlocks = grid
+              ? tileDistanceBlocks(pos.x, pos.y, m.x, m.y, areaRef.current)
+              : Math.hypot(pos.x - m.x, pos.y - m.y) / TILE_SIZE;
+            if (heroBlocks > GOBLIN_RANGE_BLOCKS) continue;
+            bestBlocks = compBlocks;
+            petTarget = m;
+          }
+        }
+        if (petTarget) {
+          c.companionNextAt = now + petDef.attackMs;
+          companionHitMonster(petTarget);
+        } else {
+          c.companionNextAt = now + 300;
+        }
+      } else if (target && target.alive) {
+        const compInRange = blocksFromComp(target) <= RANGED_ATTACK_BLOCKS
+          || (!grid && Math.hypot(comp.x - target.x, comp.y - target.y) <= 140);
         if (compInRange) {
           c.companionNextAt = now + COMPANION_ATTACK_MS;
           companionHitMonster(target);
@@ -7528,29 +9316,71 @@ export function App() {
        Por bloco, mob morde com o herói em qualquer bloco vizinho
        cardinal dele (cima, baixo, esquerda ou direita), virando
        para ele ao morder; fora disso persegue/aproxima sem bater
-       e na diagonal também não morde */
+       e na diagonal também não morde. Mascote acompanhando
+       também apanha: monstro encostado nele (ou vampiro
+       atirando a até 2 blocos) às vezes vira nele, e monstro
+       que só alcança o mascote bate nele em vez de ficar
+       esperando o herói. */
+    const petKindNow = activePetKindNow();
+    const petAlive = petKindNow !== null
+      && petsProgressRef.current[petKindNow].hp > 0 && companionHere();
+    const compPos = companionRef.current;
     for (const m of monstersRef.current) {
       if (m.area !== areaRef.current || !m.alive) continue;
       const d = Math.hypot(m.x - pos.x, m.y - pos.y);
       const grid = settingsRef.current.gridMovement;
       const range = monsterRangeFor(m);
+      /* vampiro atira a magia de sangue de até 2 blocos (é o
+         dano à distância que o escudo do guerreiro bloqueia);
+         os outros mobs continuam só encostados */
       const canBite = grid
         ? cardinalAdjacentTile(m.x, m.y, pos.x, pos.y, areaRef.current)
-        : d <= range;
-      if (d > (grid ? tileSizeForArea(areaRef.current) * 2 + 32 : range + 30)) {
+          || (isVampiro(m)
+            && tileDistanceBlocks(m.x, m.y, pos.x, pos.y, areaRef.current)
+              <= RANGED_ATTACK_BLOCKS)
+        : d <= range || (isVampiro(m) && d <= RANGED_ATTACK_BLOCKS * TILE_SIZE + 12);
+      const petBlocks = petAlive
+        ? (grid
+          ? tileDistanceBlocks(m.x, m.y, compPos.x, compPos.y, areaRef.current)
+          : Math.hypot(m.x - compPos.x, m.y - compPos.y) / TILE_SIZE)
+        : Infinity;
+      const canBitePet = petAlive && (grid
+        ? cardinalAdjacentTile(m.x, m.y, compPos.x, compPos.y, areaRef.current)
+          || (isVampiro(m) && petBlocks <= RANGED_ATTACK_BLOCKS)
+        : Math.hypot(m.x - compPos.x, m.y - compPos.y) <= range
+          || (isVampiro(m)
+            && Math.hypot(m.x - compPos.x, m.y - compPos.y)
+              <= RANGED_ATTACK_BLOCKS * TILE_SIZE + 12));
+      if (!canBite && !canBitePet
+        && d > (grid ? tileSizeForArea(areaRef.current) * 2 + 32 : range + 30)) {
         m.nextAttackAt = 0;
         continue;
       }
-      if (canBite && now > graceRef.current) {
+      if ((canBite || canBitePet) && now > graceRef.current) {
         if (m.nextAttackAt === 0) {
           /* lobo pula e morde assim que entra no alcance (quadro
              seguinte), antes do primeiro golpe do herói matar ele */
           m.nextAttackAt = now + (isFlorestaWolf(m) ? 0 : 650);
         } else if (now >= m.nextAttackAt) {
-          /* lobo morde de novo um pouco mais rápido que o resto */
-          m.nextAttackAt = now + (isFlorestaWolf(m) ? 1150 : MONSTER_ATTACK_MS);
-          monsterHitHero(m);
-          if (areaRef.current !== m.area) return; // herói caiu e reviveu na vila
+          /* lobo morde de novo um pouco mais rápido que o resto;
+             congelado pelo Raio Congelante, qualquer mob morde
+             bem mais devagar enquanto durar a lentidão */
+          m.nextAttackAt = now + (isFlorestaWolf(m) ? 1150 : MONSTER_ATTACK_MS)
+            * (now < m.slowUntil ? SLOW_ATTACK_FACTOR : 1);
+          /* de vez em quando o golpe vai no mascote que está
+             perto (encostado/atirando nele, ou a até 2 blocos
+             segurando o golpe pelo dono, como o Cauã jr no
+             andar livre); sem alcançar o herói, vai no mascote */
+          const hitPet = petKindNow !== null && petAlive && (
+            (canBitePet && (!canBite || Math.random() < 0.35))
+            || (canBite && petBlocks <= RANGED_ATTACK_BLOCKS && Math.random() < 0.3)
+          );
+          if (hitPet && petKindNow) {
+            monsterHitPet(m, petKindNow);
+          } else if (canBite) {
+            monsterHitHero(m);
+            if (areaRef.current !== m.area) return; // herói caiu e reviveu na vila
+          }
         }
       }
     }
@@ -7901,7 +9731,7 @@ export function App() {
       openDialogue(npc, [
         "Oi, oi! Você é o herói da trilha? Que legal!",
         "Eu cuido das galinhas da praça. Elas ciscam o dia todo sem pressa nenhuma!",
-        "O baú da aldeia fica a nordeste, mas os goblins de lá são bravos. Chama o Cauã jr pra ajudar!",
+        "O baú da aldeia fica a nordeste, mas os goblins de lá são bravos. Leva um acompanhante pra ajudar — o Cauã jr ou um mascote, troca em Herói > Mascote!",
       ]);
     } else if (npc.id === "anciao") {
       if (p.quest === 0) {
@@ -8047,9 +9877,10 @@ export function App() {
       : `+ Cristal roxo (${carried})`);
   };
 
-  /* pedir para o Cauã jr esperar aqui ou voltar a seguir */
+  /* pedir para o Cauã jr esperar aqui ou voltar a seguir
+     (só ele: mascote sempre acompanha) */
   const toggleCompanionWaiting = () => {
-    if (!companionActiveRef.current) return;
+    if (!companionActiveRef.current || companionKindRef.current !== "caua") return;
     if (companionWaitingRef.current) {
       setCompanionWaiting(false);
       companionWaitingRef.current = false;
@@ -8066,36 +9897,33 @@ export function App() {
       companionWaitingAreaRef.current = areaRef.current;
       companionRef.current.moving = false;
       sayCompanion("Pode deixar, espero aqui, cara.");
-      showToast(`${COMPANION_NAME} vai esperar aqui em ${AREAS[areaRef.current].name}. Fale com ele ou use o OPTION do menu para chamar de volta.`);
+      showToast(`${COMPANION_NAME} vai esperar aqui em ${AREAS[areaRef.current].name}. Fale com ele no mapa para chamar de volta.`);
     }
     playSound(640);
-  };
-
-  /* chamar / dispensar o companheiro (OPTION do menu) */
-  const toggleCompanionActive = () => {
-    if (companionActiveRef.current) {
-      setCompanionActive(false);
-      companionActiveRef.current = false;
-      showToast(`${COMPANION_NAME} foi descansar. Chame ele de volta no OPTION do menu quando quiser jogar junto.`);
-    } else {
-      setCompanionActive(true);
-      setCompanionWaiting(false);
-      companionActiveRef.current = true;
-      companionWaitingRef.current = false;
-      const compSpawn = nearestFreePoint(posRef.current.x - 72, posRef.current.y + 28, areaRef.current);
-      companionRef.current.x = compSpawn.x;
-      companionRef.current.y = compSpawn.y;
-      const h = heroRef.current;
-      if (h && companionHpRef.current <= 0) setCompanionHp(companionMaxHp(h.level));
-      window.setTimeout(() => sayCompanion("Voltei, cara! Bora jogar junto?"), 250);
-      showToast(`${COMPANION_NAME} entrou para a party e está seguindo você.`);
-    }
-    playSound(700);
   };
 
   const talkToCompanion = () => {
     const h = heroRef.current; if (!h) return;
     dialogueEffectRef.current = null;
+    const petKind = activePetKindNow();
+    if (petKind) {
+      const prog = petsProgressRef.current[petKind];
+      const [dmgMin, dmgMax] = petDamageRange(petKind, prog.level);
+      setDialogue({
+        name: ACOMPANHANTE_NAMES[petKind],
+        role: `Mascote · Nv.${prog.level} · XP ${prog.xp}/${petXpNext(prog.level)} · HP ${prog.hp}/${petMaxHp(petKind, prog.level)}`,
+        companion: true,
+        idx: 0,
+        lines: [
+          prog.hp <= 0
+            ? "Ai, chefe... caí, mas já volto ao seu lado com a vida cheia!"
+            : `${PET_DEFS[petKind].speech[0] ?? "Bora, chefe!"} Eu sigo você em todo lugar — nível ${prog.level}, dano ${dmgMin}–${dmgMax} e defesa ${petDefense(petKind, prog.level)}.`,
+          `${PET_DEFS[petKind].desc} Meu bônus para você: ${petBonusLabel(petKind, prog.level)}.`,
+          `Eu ganho 70% do XP dos monstros que a gente derruba e subo de nível junto. Se eu cair em combate, perco ${PET_DEATH_XP_LOSS_PCT}% do XP deste nível, sem cair de nível. Pra trocar de acompanhante, é só abrir Herói > Mascote.`,
+        ],
+      });
+      return;
+    }
     const waiting = companionWaitingRef.current;
     setDialogue({
       name: COMPANION_NAME,
@@ -8207,8 +10035,9 @@ export function App() {
       reply = companionReply(text, {
         areaName: AREAS[areaRef.current].name,
         objective: [objective(progressRef.current), paiObjective(progressRef.current)].filter(Boolean).join(" · "),
-        active: companionActiveRef.current,
+        active: companionActiveRef.current && companionKindRef.current === "caua",
         waiting: companionWaitingRef.current,
+        kind: companionKindRef.current,
       });
     }
     /* com outro jogador online, o Cauã jr não responde por cima da
@@ -8353,6 +10182,32 @@ export function App() {
         dialogueEffectRef.current = null;
         setDialogue({ name: spot.name, role: "Salão Gótico · Caverna do Cristal", lines: spot.lines, idx: 0 });
       }
+    } else if (it.kind === "escada-descer") {
+      /* Descer pelo botão: abre os mesmos dois avisos de pisar
+         na escada; só o segundo Sim desce (enterCalabouco) */
+      calaboucoPromptArmedRef.current = false;
+      autoRef.current = null;
+      setCalaboucoConfirm(1);
+      playSound(440);
+    } else if (it.kind === "escada-subir") {
+      exitCalabouco();
+    } else if (it.kind === "taverna-entrar") {
+      enterTaverna();
+    } else if (it.kind === "portal") {
+      const portal = AREAS[areaRef.current].portals[Number(it.id)];
+      if (portal) {
+        if (portal.art === "portal-azul" || portal.art === "portal-vermelho") {
+          /* círculo mágico da masmorra: pisa no centro dele e o
+             gatilho de sempre leva à próxima seção */
+          autoRef.current = null;
+          posRef.current.x = portal.x;
+          posRef.current.y = portal.y;
+          posRef.current.dir = "up";
+          buzz(25);
+        } else {
+          enterPortal(portal);
+        }
+      }
     }
   };
   const doInteractRef = useRef(doInteract);
@@ -8376,13 +10231,18 @@ export function App() {
   };
   const rest = () => {
     const h = heroRef.current; if (!h) return;
-    const compHurt = companionActiveRef.current && companionHpRef.current < companionMaxHp(h.level);
+    const compHurt = companionActiveRef.current
+      && companionHpNow() < companionMaxHpNow(h.level);
     if (h.hp >= effectiveMaxHpOf(h) && h.mp >= h.maxMp && !compHurt) { showToast("Vocês já estão totalmente descansados."); return; }
     if (h.gold < 10) { showToast("Ouro insuficiente para descansar (10 de ouro)."); return; }
     setHero({ ...h, gold: h.gold - 10, hp: effectiveMaxHpOf(h), mp: h.maxMp });
-    if (companionActiveRef.current) setCompanionHp(companionMaxHp(h.level));
+    if (companionActiveRef.current) {
+      setCompanionHpNow(companionMaxHpNow(h.level));
+      const petKind = activePetKindNow();
+      if (petKind) petDownUntilRef.current[petKind] = 0;
+    }
     showToast(companionActiveRef.current
-      ? "Você e o Cauã jr descansaram e recuperaram vida e mana por completo."
+      ? `Você e ${companionDisplayName(companionKindRef.current)} descansaram e recuperaram vida e mana por completo.`
       : "Você descansou e recuperou vida e mana por completo.");
   };
   const sell = (kind: "erva" | "cristal") => {
@@ -8522,6 +10382,10 @@ export function App() {
       showToast(`${def.name} não é vendido, cara — dropa dos slimes de fora do cercado do Vilarejo da Paz.`);
       return;
     }
+    if (def.dropOnly) {
+      showToast(`${def.name} não é vendido, cara — é drop difícil de monstro${def.rarity === "lendaria" || def.rarity === "divina" ? ", só do Guardião do Calabouço" : ""}.`);
+      return;
+    }
     if (ownsEquip(def.id)) { showToast(`Você já tem ${def.name}.`); return; }
     const place = placeForNewItem(h, progressRef.current);
     if (!place) {
@@ -8613,13 +10477,19 @@ export function App() {
           k,
         ];
       }
-      if (k === "e" || k === " " || k === "enter") {
-        if (combatRef.current.targetId !== null && !settingsRef.current.invisibleToMonsters) {
-          useSkillRef.current();
-        } else {
+      /* espaço = botão de Ataque; E/Enter = botão de ação
+         contextual quando ele está na tela, senão a 1ª
+         habilidade; 1 = 1ª habilidade, 2/F = 2ª habilidade */
+      if (k === " " && !e.repeat) useAttackRef.current();
+      if (k === "e" || k === "enter") {
+        if (interactRef.current) {
           doInteractRef.current();
+        } else if (!e.repeat) {
+          useSkillRef.current();
         }
       }
+      if (k === "1" && !e.repeat) useSkillRef.current();
+      if ((k === "f" || k === "2") && !e.repeat) useSkill2Ref.current();
       if (k === "b") setBagOpen((v) => !v);
       if (k === "i") { setInventoryMode("inventario"); setInventoryOpen((v) => !v); }
       if (k === "m") toggleMinimapRef.current();
@@ -8770,7 +10640,12 @@ export function App() {
          faixa de cima do T e descida para o portal */
       const vilarejoDirtAt = (px: number, py: number) =>
         (px > 340 && px < 1260 && py > 455 && py < 690) ||
-        (px > 700 && px < 900 && py >= 690 && py < 1010);
+        (px > 700 && px < 900 && py >= 690 && py < 1010) ||
+        /* pátio de terra no fim do caminho, entre as casas:
+           sobe até a escada do Calabouço e acompanha o eixo
+           dela (x=816, centro do bloco da escada), para ela
+           assentar na terra do caminho e não na grama */
+        (px > 716 && px < 916 && py > 395 && py <= 455);
       /* caminhos de terra da floresta */
       const dirtAt = (px: number, py: number) =>
         (py > 510 && py < 610) || (px > 710 && px < 850 && py < 610);
@@ -9175,6 +11050,51 @@ export function App() {
           pos.pushing = false;
           while (remaining > 0.0001) {
             if (!heroStepRef.current) {
+              /* andando até o monstro do botão de Ataque (ou do
+                 toque, no mago): mago ao entrar
+                 a 2 blocos para ali e atira de longe, sem encostar;
+                 guerreiro para no bloco vizinho
+                 encostado. Se o monstro se mexeu e o bloco de
+                 parada não serve mais, recalcula o bloco.
+                 Monstro morreu/sumiu: cancela o destino. Se o
+                 monstro encostar no herói, ele continua atacando
+                 encostado, sem fugir sozinho — quem manda no
+                 movimento é o jogador. */
+              const autoAtk = autoRef.current;
+              if (!manualDir && autoAtk && autoAtk.attackMobId !== undefined) {
+                const mob = monstersRef.current.find((m) =>
+                  m.id === autoAtk.attackMobId && m.alive && m.area === areaId);
+                const heroNow = heroRef.current;
+                if (!mob || !heroNow
+                  || settingsRef.current.invisibleToMonsters) {
+                  autoRef.current = null;
+                } else if (isRangedVocation(heroNow.vocation)) {
+                  if (tileDistanceBlocks(pos.x, pos.y, mob.x, mob.y, areaId)
+                    <= RANGED_ATTACK_BLOCKS) {
+                    autoRef.current = null;
+                    break;
+                  } else if (tileDistanceBlocks(autoAtk.dest.x, autoAtk.dest.y, mob.x, mob.y, areaId)
+                    !== RANGED_ATTACK_BLOCKS) {
+                    const spot = rangedAttackSpot(mob, areaId);
+                    if (spot && spot.path.length > 0) {
+                      autoAtk.dest = spot.dest;
+                      autoAtk.path = spot.path;
+                      autoAtk.stuckFor = 0;
+                    }
+                  }
+                } else if (cardinalAdjacentTile(pos.x, pos.y, mob.x, mob.y, areaId)) {
+                  autoRef.current = null;
+                  break;
+                } else if (!cardinalAdjacentTile(autoAtk.dest.x, autoAtk.dest.y, mob.x, mob.y, areaId)) {
+                  const dest = nearestTilePoint(mob.x, mob.y, areaId, monsterTileBlocked(areaId));
+                  const path = findTilePath(pos.x, pos.y, dest.x, dest.y, areaId, monsterTileBlocked(areaId));
+                  if (path && path.length > 0) {
+                    autoAtk.dest = dest;
+                    autoAtk.path = path;
+                    autoAtk.stuckFor = 0;
+                  }
+                }
+              }
               let dir: Dir | null = manualDir;
               let speed = manualSpeed;
               if (!dir && autoRef.current) {
@@ -9390,14 +11310,52 @@ export function App() {
         if (companionActiveRef.current) {
           const comp = companionRef.current;
           const hNow = heroRef.current;
-          // recuperação lenta fora de batalha
-          if (hNow && companionHpRef.current < companionMaxHp(hNow.level) && now > comp.nextRegenAt) {
-            comp.nextRegenAt = now + 3000;
-            const healed = Math.min(companionMaxHp(hNow.level), companionHpRef.current + 2);
-            companionHpRef.current = healed;
-            setCompanionHp(healed);
+          /* mascote caído: fica onde caiu (sem seguir nem
+             atacar) e volta sozinho depois de alguns segundos
+             ao lado do herói, com HP cheio, mantendo nível,
+             dano, defesa e bônus (o XP já foi descontado na
+             queda, aqui não desconta de novo) */
+          const downPet = activePetKindNow();
+          let petDown = false;
+          if (downPet && petsProgressRef.current[downPet].hp <= 0) {
+            if (now >= petDownUntilRef.current[downPet]) {
+              const prog = petsProgressRef.current[downPet];
+              setPetProgress(downPet, { ...prog, hp: petMaxHp(downPet, prog.level) });
+              petDownUntilRef.current[downPet] = 0;
+              const spawn = nearestFreePoint(pos.x - 72, pos.y + 28, areaId);
+              comp.x = spawn.x; comp.y = spawn.y;
+              comp.step = null; comp.moving = false; comp.stuckFor = 0;
+              addMapBurst(comp.x, comp.y - 40, PET_DEFS[downPet].color, true);
+              addMapFloater(comp.x, comp.y - 96, "Voltei!", PET_DEFS[downPet].color);
+              sayPet("Voltei, chefe! Vida cheia!", 3400);
+              showToast(`${ACOMPANHANTE_NAMES[downPet]} voltou ao seu lado com a vida cheia!`);
+            } else {
+              petDown = true;
+              comp.moving = false;
+              comp.step = null;
+            }
           }
-          if (gridOn() && !companionWaitingRef.current) {
+          // recuperação lenta fora de batalha
+          if (hNow && !petDown && now > comp.nextRegenAt) {
+            const petNow = activePetKindNow();
+            if (petNow) {
+              const prog = petsProgressRef.current[petNow];
+              const max = petMaxHp(petNow, prog.level);
+              if (prog.hp > 0 && prog.hp < max
+                && combatRef.current.targetId === null
+                && now - petLastHurtRef.current[petNow] > 5000) {
+                comp.nextRegenAt = now + 3000;
+                setPetProgress(petNow, { ...prog, hp: Math.min(max, prog.hp + 2) });
+              }
+            } else if (companionKindRef.current === "caua"
+              && companionHpRef.current < companionMaxHp(hNow.level)) {
+              comp.nextRegenAt = now + 3000;
+              const healed = Math.min(companionMaxHp(hNow.level), companionHpRef.current + 2);
+              companionHpRef.current = healed;
+              setCompanionHp(healed);
+            }
+          }
+          if (gridOn() && !companionWaitingRef.current && !petDown) {
             /* Cauã jr por bloco: segue bloco a bloco e para no bloco
                vizinho do herói (não entra no bloco dele nem de
                monstro); longe ou preso, teleporta para um bloco
@@ -9428,31 +11386,62 @@ export function App() {
                 return;
               }
             };
-            /* em combate por bloco, Cauã jr não fica só atrás do
-               herói: ele procura um bloco vizinho livre do mob
-               alvo atual e para virado para ele, para bater do
-               bloco vizinho igual ao herói */
+            /* em combate por bloco, o acompanhante não fica só
+               atrás do herói: Cauã jr procura um bloco livre a
+               2 de distância do mob alvo e para virado para ele;
+               mascote de longe para a 2-4 blocos (prefere 3,
+               reto), atirando sem encostar; mascote corpo a
+               corpo encosta no bloco vizinho do mob. Já estando
+               dentro do alcance, fica onde está. */
             const combatMob = !settingsRef.current.invisibleToMonsters
-              && companionHpRef.current > 0
+              && companionHpNow() > 0
               ? monstersRef.current.find((m) =>
                 m.id === combatRef.current.targetId && m.alive && m.area === areaId)
               : undefined;
             let goalX = pos.x; let goalY = pos.y; let goalIsMob = false;
             if (combatMob) {
-              const mobTile = tileOf(combatMob.x, combatMob.y, areaId);
-              const spots = (["up", "down", "left", "right"] as Dir[])
-                .map((d) => {
-                  const [vx, vy] = DIR_VECTOR[d];
-                  return { x: mobTile.x + vx * tileSizeForArea(areaId), y: mobTile.y + vy * tileSizeForArea(areaId) };
-                })
-                .sort((a, b) =>
-                  Math.hypot(a.x - comp.x, a.y - comp.y)
-                  - Math.hypot(b.x - comp.x, b.y - comp.y));
-              for (const spot of spots) {
-                if (!tileCenterFree(spot.x, spot.y, areaId, monsterTileBlocked(areaId))) continue;
-                if (heroTileBlocked(spot.x, spot.y)) continue;
-                goalX = spot.x; goalY = spot.y; goalIsMob = true;
-                break;
+              const petKind = activePetKindNow();
+              const petRanged = petKind ? PET_DEFS[petKind].ranged : false;
+              const compBlocks = tileDistanceBlocks(
+                comp.x, comp.y, combatMob.x, combatMob.y, areaId);
+              const inSpot = petKind
+                ? petRanged
+                  ? compBlocks >= RANGED_ATTACK_BLOCKS && compBlocks <= GOBLIN_RANGE_BLOCKS
+                  : compBlocks === 1
+                : compBlocks === RANGED_ATTACK_BLOCKS;
+              if (inSpot && !comp.step) {
+                const compTile = tileOf(comp.x, comp.y, areaId);
+                goalX = compTile.x; goalY = compTile.y; goalIsMob = true;
+              } else {
+                const mobTile = tileOf(combatMob.x, combatMob.y, areaId);
+                const size = tileSizeForArea(areaId);
+                const offsets: [number, number][] = petKind && petRanged
+                  ? [[3, 0], [-3, 0], [0, 3], [0, -3],
+                     [2, 0], [-2, 0], [0, 2], [0, -2],
+                     [2, 1], [2, -1], [-2, 1], [-2, -1],
+                     [1, 2], [1, -2], [-1, 2], [-1, -2],
+                     [4, 0], [-4, 0], [0, 4], [0, -4],
+                     [1, 1], [1, -1], [-1, 1], [-1, -1]]
+                  : petKind
+                    ? [[1, 0], [-1, 0], [0, 1], [0, -1]]
+                    : RANGED_SPOT_OFFSETS;
+                const spots = offsets
+                  .map(([ox, oy], i) => ({
+                    x: mobTile.x + ox * size, y: mobTile.y + oy * size,
+                    straight: ox === 0 || oy === 0,
+                    order: i,
+                  }))
+                  .sort((a, b) =>
+                    Number(b.straight) - Number(a.straight)
+                    || a.order - b.order
+                    || Math.hypot(a.x - comp.x, a.y - comp.y)
+                      - Math.hypot(b.x - comp.x, b.y - comp.y));
+                for (const spot of spots) {
+                  if (!tileCenterFree(spot.x, spot.y, areaId, monsterTileBlocked(areaId))) continue;
+                  if (heroTileBlocked(spot.x, spot.y)) continue;
+                  goalX = spot.x; goalY = spot.y; goalIsMob = true;
+                  break;
+                }
               }
             }
             let remaining = dt;
@@ -9533,9 +11522,14 @@ export function App() {
               if (comp.x === step.toX && comp.y === step.toY) comp.step = null;
             }
             if (pos.moving && now > comp.nextSpeechAt && now > comp.speechUntil) {
-              sayCompanion(COMPANION_IDLE_LINES[Math.floor(Math.random() * COMPANION_IDLE_LINES.length)] ?? "Bora, cara!");
+              if (isPetKind(companionKindRef.current)) {
+                const lines = PET_DEFS[companionKindRef.current].speech;
+                sayPet(lines[Math.floor(Math.random() * lines.length)] ?? "Bora, chefe!");
+              } else {
+                sayCompanion(COMPANION_IDLE_LINES[Math.floor(Math.random() * COMPANION_IDLE_LINES.length)] ?? "Bora, cara!");
+              }
             }
-          } else if (!companionWaitingRef.current) {
+          } else if (!companionWaitingRef.current && !petDown) {
             const teleportNear = () => {
               const offsets: [number, number][] = [[-72, 28], [72, 28], [-72, -42], [72, -42], [0, 84], [0, -84], [-96, 0], [96, 0]];
               for (const [ox, oy] of offsets) {
@@ -9614,7 +11608,12 @@ export function App() {
             }
             // falinha de vez em quando andando, sem poluir a tela
             if (pos.moving && now > comp.nextSpeechAt && now > comp.speechUntil) {
-              sayCompanion(COMPANION_IDLE_LINES[Math.floor(Math.random() * COMPANION_IDLE_LINES.length)] ?? "Bora, cara!");
+              if (isPetKind(companionKindRef.current)) {
+                const lines = PET_DEFS[companionKindRef.current].speech;
+                sayPet(lines[Math.floor(Math.random() * lines.length)] ?? "Bora, chefe!");
+              } else {
+                sayCompanion(COMPANION_IDLE_LINES[Math.floor(Math.random() * COMPANION_IDLE_LINES.length)] ?? "Bora, cara!");
+              }
             }
           } else {
             /* esperando: termina o bloco atual e para alinhado */
@@ -9641,7 +11640,7 @@ export function App() {
           if (!m.alive) {
             if (now > m.respawnAt && !MONSTERS[m.type].boss) {
               m.alive = true; m.x = m.hx; m.y = m.hy;
-              m.hp = m.maxHp; m.nextAttackAt = 0; m.attackUntil = 0; m.hurtUntil = 0; m.attackStartedAt = 0; m.diedAt = 0;
+              m.hp = m.maxHp; m.nextAttackAt = 0; m.attackUntil = 0; m.hurtUntil = 0; m.attackStartedAt = 0; m.diedAt = 0; m.slowUntil = 0;
               m.vx = 0; m.vy = 0; m.chaseDir = null; m.step = null;
               m.dir = m.type === "guardiao" || m.type === "fantasma-oeste" || isVampiro(m) || isFlorestaWolf(m) ? "down" : "right"; m.moveDir = "down";
             }
@@ -9688,12 +11687,23 @@ export function App() {
              Chefão/golem que não persegue morde se o herói parar
              em qualquer bloco vizinho dele, virando para ele. */
           const cardinalAdj = gridOn() && cardinalAdjacentTile(m.x, m.y, pos.x, pos.y, areaId);
+          /* vampiro é atirador de magia: para a 2 blocos do
+             herói e atira a magia de sangue de longe, sem
+             encostar (se o herói encostar nele, bate de perto
+             como antes; se afastar além de 2, volta a perseguir).
+             É esse tiro que o escudo do guerreiro bloqueia. */
+          const vampiroInRange = isVampiro(m) && (gridOn()
+            ? tileDistanceBlocks(m.x, m.y, pos.x, pos.y, areaId) <= RANGED_ATTACK_BLOCKS
+            : distHero <= RANGED_ATTACK_BLOCKS * TILE_SIZE + 12);
           /* lobo da Floresta fareja de longe (230) e vem atrás;
              invisibilidade de teste ligada = ele nem percebe */
           const chasing = !heroInvisible && !MONSTERS[m.type].boss && m.type !== "golem-mamaco"
             && distHero < (m.type === "guardiao" ? 210 : isFlorestaWolf(m) ? 230 : 150)
+            && !vampiroInRange
             && (gridOn() ? !cardinalAdj : distHero > monsterRangeFor(m) - 4);
-          if (!heroInvisible && (gridOn() ? cardinalAdj : distHero <= monsterRangeFor(m))) {
+          if (!heroInvisible && (gridOn()
+            ? cardinalAdj || vampiroInRange
+            : distHero <= monsterRangeFor(m) || vampiroInRange)) {
             /* chegou no alcance da mordida: para de andar, vira
                para o herói (nas quatro direções quem tem quadro)
                e morde no intervalo dele — sem vagar para longe
@@ -9751,7 +11761,10 @@ export function App() {
             m.dir = m.moveDir;
             if (chasing) m.chaseDir = m.moveDir;
           }
-          const monsterSpeed = Math.hypot(m.vx, m.vy);
+          /* Raio Congelante: congelado anda a 45% da velocidade,
+             vagando ou perseguindo, por bloco ou andar livre */
+          const monsterSpeed = Math.hypot(m.vx, m.vy)
+            * (now < m.slowUntil ? SLOW_FACTOR : 1);
           if (gridOn()) {
             /* monstro por bloco: a decisão (vagar/perseguir/parar no
                alcance) é a mesma de cima; só o andar vira passo de
@@ -10325,7 +12338,7 @@ export function App() {
            Empurrar para cima encostando na porta da casa de telhado azul
            entra; andar para baixo até a porta por dentro sai. */
         if (areaId === "vila" && (pos.moving || pos.pushing) && pos.dir === "up" &&
-            Math.abs(pos.x - 495) < (gridOn() ? TILE_SIZE + 8 : 30) && pos.y > 262 && pos.y < 308) {
+            Math.abs(pos.x - 495) < (gridOn() ? TILE_SIZE + 8 : 30) && pos.y > 292 && pos.y < 338) {
           autoRef.current = null;
           pos.x = TAVERN_ENTRY.x; pos.y = TAVERN_ENTRY.y; pos.dir = "up";
           if (companionActiveRef.current && !companionWaitingRef.current) {
@@ -10363,10 +12376,10 @@ export function App() {
            novo: o aviso só rearma depois de sair da frente da
            escada. Dentro, andar para cima até a escada da
            parede norte sobe de volta sem aviso, saindo entre as
-           casas no caminho de terra. Gatilho acompanha a escada
-           proporcional ao jogador (48x48, base em y=440): pisar
-           nela ou bem na frente dela avisa, sem disparar só de
-           passar pelo caminho de terra ao sul. */
+           casas no caminho de terra. A escada está exata num
+           bloco só (centro 816,432) e o gatilho acompanha esse
+           bloco: pisar nele avisa, sem disparar só de passar
+           pelo bloco da frente, ao sul dela. */
         const atCalaboucoStair = areaId === "vilarejo" &&
           Math.abs(pos.x - ESCADA_CALABOUCO.x) < 40 &&
           pos.y > ESCADA_CALABOUCO.y - 26 && pos.y < ESCADA_CALABOUCO.y + 40;
@@ -10425,7 +12438,9 @@ export function App() {
             window.setTimeout(() => sayCompanion("Masmorra do Mamaco, primeira seção! Cuidado com as Aranhas das Pedras e os Lodos Cristalinos, cara!"), 450);
           }
           setArea("masmorra");
-          showToast(wasMounted ? "Masmorra do Mamaco — Seção 1 · a Raposa de Fogo espera lá fora" : "Masmorra do Mamaco — Seção 1");
+          showToast(wasMounted
+            ? `Você entrou a pé: ${MOUNT_NAMES[heroRef.current?.mountKind ?? "raposa"]} espera lá fora, na entrada da Masmorra do Mamaco. Saia e aperte Montar para montar de novo.`
+            : "Masmorra do Mamaco — Seção 1", wasMounted ? 5600 : 3400);
           playSound(520);
         } else if (areaId === "masmorra" && (pos.moving || pos.pushing) && pos.dir === "down" &&
             Math.abs(pos.x - 796) < 70 && pos.y > 782) {
@@ -10506,7 +12521,8 @@ export function App() {
               portalCdRef.current = now + 1600;
               portalAzulSeladoRef.current = false;
               pos.x = 796; pos.y = 761; pos.dir = "up";
-              if (heroRef.current?.mounted) {
+              const wasMountedPortal = !!heroRef.current?.mounted;
+              if (wasMountedPortal && heroRef.current) {
                 mountTransitionRef.current = null;
                 heroRef.current = { ...heroRef.current, mounted: false };
                 setHero((cur) => (cur ? { ...cur, mounted: false } : cur));
@@ -10524,7 +12540,9 @@ export function App() {
                 ), 450);
               }
               setArea(proxima);
-              showToast(AREAS[proxima].name);
+              showToast(wasMountedPortal
+                ? `${AREAS[proxima].name} · você segue a pé: ${MOUNT_NAMES[heroRef.current?.mountKind ?? "raposa"]} espera lá fora, na entrada da Masmorra do Mamaco.`
+                : AREAS[proxima].name, wasMountedPortal ? 5600 : 3400);
               playSound(760);
             }
           }
@@ -10553,19 +12571,20 @@ export function App() {
             }
           }
         }
-        /* interação mais próxima */
+        /* interação mais próxima: é ela que faz o botão de ação
+           aparecer (só perto de NPC ou de coisa interagível, com
+           o rótulo do caso) e sumir ao afastar. O Cauã jr NÃO
+           conta: ele segue o herói, então o botão nunca sumiria —
+           falar com ele é tocando direto nele. */
         let best: { kind: string; id: string; label: string; d: number } | null = null;
         const consider = (kind: string, id: string, lbl: string, x: number, y: number, bias = 0, radius = 86) => {
           const d = Math.hypot(pos.x - x, pos.y - y);
-          // bias = prioridade menor: o Cauã jr nunca rouba a interação
-          // de um NPC, item coletável, casa ou placa por perto.
+          // bias = prioridade menor: portal/escada/cristal nunca roubam
+          // a interação de um NPC, item coletável, casa ou placa por perto.
           // Personagens menores: alcance de conversa menor (75, na proporção dos 40%);
           // casas, placas, itens e galinhas mantêm o alcance de antes.
           if (d < radius && (!best || d + bias < best.d)) best = { kind, id, label: lbl, d: d + bias };
         };
-        if (companionHere()) {
-          consider("companion", "caua-jr", "Falar", companionRef.current.x, companionRef.current.y, 46, 75);
-        }
         if (areaId === "vila" || areaId === "vilarejo" || areaId === "floresta-paz" || areaId === "oeste" || areaId === "aldeia" || areaId === "campos") {
           for (const n of NPCS) {
             if ((n.area ?? "vila") !== areaId) continue;
@@ -10586,12 +12605,35 @@ export function App() {
             ? [...editedTrailHouses(areaId), ...addedTrailHouses(areaId)]
             : AREAS[areaId].houses;
           for (const h of interactHouses) {
-            /* taverna entra automático andando pra porta, sem botão */
-            if (h.kind === "taverna") continue;
+            /* porta da taverna: Entrar no botão contextual (andar
+               empurrando a porta para cima continua entrando) */
+            if (h.kind === "taverna") {
+              consider("taverna-entrar", h.id, "Entrar",
+                h.x + h.w * h.door, h.y + h.h + 34);
+              continue;
+            }
             consider("house", h.id,
               h.kind === "loja" ? "Loja" : "Bater",
               h.x + h.w * h.door, h.y + h.h + 34);
           }
+        }
+        /* escada do Calabouço e portais: Descer/Subir/Entrar no
+           botão contextual, sem tirar o gatilho de andar até lá.
+           O raio é maior que o do gatilho automático, para o
+           botão aparecer antes de atravessar. Boca/gate da
+           masmorra (art "masmorra") continua só andando. */
+        AREAS[areaId].portals.forEach((p, i) => {
+          if (p.art === "escada") {
+            consider(areaId === "calabouco" ? "escada-subir" : "escada-descer",
+              String(i), areaId === "calabouco" ? "Subir" : "Descer",
+              p.x, p.y, 8, 96);
+          } else if (p.art !== "masmorra") {
+            consider("portal", String(i), "Entrar", p.x, p.y, 14, 118);
+          }
+        });
+        if (areaId === "taverna") {
+          consider("taverna-exit", "taverna-exit", "Sair",
+            TAVERN_DOOR.x, TAVERN_DOOR.y - 30, 0, 92);
         }
         for (const n of AREAS[areaId].nodes) {
           const at = collectedRef.current.get(n.id);
@@ -10681,42 +12723,6 @@ export function App() {
          sobre o piso, o herói anda por cima */
       if (areaId === "caverna") {
         for (const p of CAVE_FLOOR) drawGothicProp(ctx, p, t);
-      }
-      /* marcadorzinho do destino tocado no mapa: anel dourado
-         pulsante no chão com pontinha, some ao chegar */
-      if (autoRef.current) {
-        const dest = autoRef.current.dest;
-        const calm = settingsRef.current.reduceMotion;
-        const pulse = calm ? 0 : (Math.sin(t * 5) + 1) / 2;
-        ctx.save();
-        ctx.strokeStyle = `rgba(255,210,62,${0.75 + pulse * 0.25})`;
-        ctx.lineWidth = 3;
-        if (settingsRef.current.gridMovement) {
-          /* destino é um bloco: contorno quadrado do bloco tocado */
-          const destSize = tileSizeForArea(areaId);
-          ctx.strokeRect(dest.x - destSize / 2 + 2, dest.y - destSize / 2 + 2,
-            destSize - 4, destSize - 4);
-        } else {
-          ctx.beginPath();
-          ctx.ellipse(dest.x, dest.y, 15 + pulse * 5, 7 + pulse * 2.4, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.fillStyle = "#ffd23e";
-        ctx.beginPath();
-        ctx.ellipse(dest.x, dest.y, 4.5, 2.6, 0, 0, Math.PI * 2);
-        ctx.fill();
-        const bob = calm ? 0 : Math.sin(t * 5) * 3;
-        ctx.fillStyle = "#e8a33d";
-        ctx.strokeStyle = "rgba(90,58,0,0.9)";
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.moveTo(dest.x, dest.y - 8 + bob);
-        ctx.lineTo(dest.x - 7, dest.y - 22 + bob);
-        ctx.lineTo(dest.x + 7, dest.y - 22 + bob);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
       }
       }); /* fim da camada Ground */
 
@@ -11210,6 +13216,26 @@ export function App() {
               ctx.stroke();
               ctx.restore();
             }
+            /* Raio Congelante: anel de gelo e cristais nos pés
+               enquanto o mob estiver lento, para ver de longe */
+            if (now < m.slowUntil) {
+              ctx.save();
+              ctx.strokeStyle = "rgba(122,194,255,0.95)";
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.ellipse(m.x, m.y + 4, monsterBodyRadius(m) + 7, (monsterBodyRadius(m) + 7) * 0.38, 0, 0, Math.PI * 2);
+              ctx.stroke();
+              ctx.fillStyle = "rgba(191,232,255,0.95)";
+              for (const off of [-22, 0, 22]) {
+                ctx.beginPath();
+                ctx.moveTo(m.x + off, m.y - 12);
+                ctx.lineTo(m.x + off + 6, m.y + 6);
+                ctx.lineTo(m.x + off - 6, m.y + 6);
+                ctx.closePath();
+                ctx.fill();
+              }
+              ctx.restore();
+            }
             const pose = now < m.attackUntil ? "attack" : now < m.hurtUntil ? "hurt" : "idle";
             /* tremor ao apanhar: no lobo da Floresta ele sai só
                no eixo para onde o sprite olha — tremor de lado
@@ -11294,6 +13320,58 @@ export function App() {
         const walking = remoteTraveled > 0.0001;
         const rx = ent.x; const ry = ent.y;
         const remote = ent.data;
+        /* acompanhante do jogador online (Cauã jr ou Goblin
+           Feiticeiro dele): interpola em cruz igual ao dono e
+           desenha com nome, na profundidade dele. Versão antiga
+           sem posição (petX -1) não desenha acompanhante. */
+        const remotePetKind = remote.companionKind ?? "caua";
+        if (remotePetKind !== "nenhum" && (remote.petX ?? -1) >= 0 && (remote.petY ?? -1) >= 0) {
+          const pdx = (remote.petX ?? 0) - ent.petX;
+          const pdy = (remote.petY ?? 0) - ent.petY;
+          const pdist = Math.hypot(pdx, pdy);
+          let petTraveled = 0;
+          if (ent.petX < 0 || pdist > 340) {
+            ent.petX = remote.petX ?? 0; ent.petY = remote.petY ?? 0;
+            ent.petWalkDist = alignWalkDistance(ent.petWalkDist);
+          } else if (pdist > 1.5) {
+            const step = Math.min(pdist, Math.max(170, pdist * 3.4) * dt);
+            const dir = cardinalDirsToward(pdx, pdy, remote.petDir ?? "down")[0] ?? "down";
+            const [sx, sy] = DIR_VECTOR[dir];
+            const axisDist = sx !== 0 ? Math.abs(pdx) : Math.abs(pdy);
+            const move = Math.min(step, axisDist);
+            ent.petX += sx * move;
+            ent.petY += sy * move;
+            petTraveled = move;
+            ent.petWalkDist += move;
+          }
+          const petXNow = ent.petX; const petYNow = ent.petY;
+          const petWalking = petTraveled > 0.0001;
+          const petWalkDistNow = ent.petWalkDist;
+          characters({
+            y: petYNow,
+            fn: () => {
+              const u = charMapScale(areaId);
+              if (isPetKind(remotePetKind)) {
+                drawPetSprite(ctx, remotePetKind, petXNow, petYNow, u, remote.petDir ?? "down", {
+                  moving: petWalking,
+                  walkPhase: walkPhaseFromDistance(petWalkDistNow),
+                  attack: remote.petAttacking ? (t * 1.9) % 1 : 0,
+                  time: t,
+                });
+                label(ctx, ACOMPANHANTE_NAMES[remotePetKind], petXNow,
+                  petYNow - (areaId === "mamaco" || isMasmorra(areaId) ? 66 : 78),
+                  PET_DEFS[remotePetKind].color);
+              } else {
+                drawPerson(ctx, petXNow, petYNow, u, COMPANION_APP, remote.petDir ?? "down", 0, petWalking, {
+                  identity: "caua-jr", time: t,
+                  walkPhase: walkPhaseFromDistance(petWalkDistNow),
+                  attack: remote.petAttacking ? (t * 1.4) % 1 : undefined,
+                });
+                label(ctx, COMPANION_NAME, petXNow, petYNow - (areaId === "mamaco" || isMasmorra(areaId) ? 74 : 87), "#b8fff2");
+              }
+            },
+          });
+        }
         characters({
           y: ry,
           fn: () => {
@@ -11307,6 +13385,7 @@ export function App() {
             };
             if (remote.mounted) {
               drawMount(ctx, rx, ry, u, remote.dir, ent.frame, walking, {
+                mountKind: remote.mountKind === "leao" ? "leao" : "raposa",
                 time: t,
                 run: remote.run,
                 walkPhase: mountPhaseFromDistance(ent.walkDist),
@@ -11322,12 +13401,21 @@ export function App() {
                    que a interpolação realmente deslizou, igual
                    ao herói local (ciclo por bloco de 64) */
                 walkPhase: walkPhaseFromDistance(ent.walkDist),
-                attack: remote.attacking ? (t * 1.4) % 1 : undefined,
+                /* batendo (presença) e levando dano (queda de
+                   HP): frames da folha da vocação dele */
+                attack: now < ent.hurtUntil ? undefined
+                  : remote.attacking ? (t * 1.4) % 1 : undefined,
+                principalAnim: now < ent.hurtUntil ? "dano" : undefined,
+                principalProgress: now < ent.hurtUntil
+                  ? Math.min(1, (now - ent.hurtStartedAt)
+                    / Math.max(1, ent.hurtUntil - ent.hurtStartedAt))
+                  : 0,
                 ...equipOpts,
               });
             }
             const labelDy = (remote.mounted
-              ? (areaId === "mamaco" || isMasmorra(areaId) ? 90 : 106)
+              ? (areaId === "mamaco" || isMasmorra(areaId) ? 90 : 106) +
+                (remote.mountKind === "leao" ? 18 : 0)
               : (areaId === "mamaco" || isMasmorra(areaId) ? 68 : 80))
              ;
             label(ctx, `${remote.name}  Nv.${remote.level}`, rx, ry - labelDy, "#bfe8ff");
@@ -11352,13 +13440,60 @@ export function App() {
               ? Math.min(1, (now - compAtk.companionAttackStartedAt)
                 / Math.max(1, compAtk.companionAttackUntil - compAtk.companionAttackStartedAt))
               : 0;
-            drawPerson(ctx, comp.x, comp.y, charMapScale(areaId), COMPANION_APP, comp.dir, comp.frame, comp.moving, {
-              identity: "caua-jr", time: t,
-              walkPhase: walkPhaseFromDistance(comp.walkDist),
-              attack: compAtkProg > 0 ? compAtkProg : undefined,
-            });
-            label(ctx, `${COMPANION_NAME}  Nv.${h.level}`, comp.x, comp.y - (areaId === "mamaco" || isMasmorra(areaId) ? 74 : 87), "#b8fff2");
-            if (comp.speech && now < comp.speechUntil) speechBubble(ctx, comp.speech, comp.x, comp.y - (areaId === "mamaco" || isMasmorra(areaId) ? 94 : 111), comp.y, camY, camX, vw, zoom);
+            const compHurtProg = now < compAtk.companionHurtUntil
+              ? Math.min(1, (now - compAtk.companionHurtStartedAt)
+                / Math.max(1, compAtk.companionHurtUntil - compAtk.companionHurtStartedAt))
+              : 0;
+            const petKind = activePetKindNow();
+            if (petKind) {
+              /* mascote acompanhando: desenho dele andando nas
+                 4 direções com a passada pela distância
+                 percorrida, atacando e recuando ao levar dano;
+                 caído fica translúcido onde caiu até voltar */
+              const prog = petsProgressRef.current[petKind];
+              const down = prog.hp <= 0;
+              if (down) ctx.globalAlpha = 0.45;
+              drawPetSprite(ctx, petKind, comp.x, comp.y, charMapScale(areaId), comp.dir, {
+                moving: comp.moving && !down,
+                walkPhase: walkPhaseFromDistance(comp.walkDist),
+                attack: down || compHurtProg > 0 ? 0 : compAtkProg,
+                hurt: compHurtProg,
+                time: t,
+              });
+              if (down) ctx.globalAlpha = 1;
+              const labelY = comp.y - (areaId === "mamaco" || isMasmorra(areaId) ? 66 : 78);
+              label(ctx, down
+                ? `${ACOMPANHANTE_NAMES[petKind]}  Caído`
+                : `${ACOMPANHANTE_NAMES[petKind]}  Nv.${prog.level}`,
+              comp.x, labelY, PET_DEFS[petKind].color);
+              /* barrinha de vida do mascote logo abaixo do nome */
+              const maxHp = petMaxHp(petKind, prog.level);
+              const barW = 54; const barH = 6;
+              ctx.fillStyle = "rgba(20,12,6,0.8)";
+              ctx.beginPath();
+              ctx.roundRect(comp.x - barW / 2 - 1, labelY + 9, barW + 2, barH + 2, 3);
+              ctx.fill();
+              ctx.fillStyle = prog.hp / maxHp > 0.35 ? "#2ea86a" : "#e8452c";
+              if (prog.hp > 0) {
+                ctx.beginPath();
+                ctx.roundRect(comp.x - barW / 2, labelY + 10,
+                  Math.max(3, barW * (prog.hp / maxHp)), barH, 3);
+                ctx.fill();
+              }
+              if (comp.speech && now < comp.speechUntil) speechBubble(ctx, comp.speech, comp.x, comp.y - (areaId === "mamaco" || isMasmorra(areaId) ? 86 : 102), comp.y, camY, camX, vw, zoom);
+            } else {
+              drawPerson(ctx, comp.x, comp.y, charMapScale(areaId), COMPANION_APP, comp.dir, comp.frame, comp.moving, {
+                identity: "caua-jr", time: t,
+                walkPhase: walkPhaseFromDistance(comp.walkDist),
+                /* Cauã jr é Mago: bate e leva dano com os frames
+                   da folha do Mago (dano tem prioridade) */
+                attack: compHurtProg > 0 ? undefined : compAtkProg > 0 ? compAtkProg : undefined,
+                principalAnim: compHurtProg > 0 ? "dano" : undefined,
+                principalProgress: compHurtProg,
+              });
+              label(ctx, `${COMPANION_NAME}  Nv.${h.level}`, comp.x, comp.y - (areaId === "mamaco" || isMasmorra(areaId) ? 74 : 87), "#b8fff2");
+              if (comp.speech && now < comp.speechUntil) speechBubble(ctx, comp.speech, comp.x, comp.y - (areaId === "mamaco" || isMasmorra(areaId) ? 94 : 111), comp.y, camY, camX, vw, zoom);
+            }
           },
         });
       }
@@ -11395,12 +13530,16 @@ export function App() {
                Pixel art: anel elíptico no chão com brilho suave,
                risquinhos girando e quadradinhos de energia na
                borda; não muda velocidade, movimento nem colisão. */
-            const buffUntilOf = (ids: WarriorSkillId[]) => Math.max(0,
-              ...ids.map((bid) => cbtHero.warriorBuffs[bid]?.until ?? 0));
-            const buffCircle = h.hp > 0 && h.vocation === "guerreiro"
+            const buffUntilOf = (ids: TreeSkillId[]) => Math.max(0,
+              ...ids.map((bid) => cbtHero.treeBuffs[bid]?.until ?? 0));
+            const buffCircle = h.hp > 0
               ? warriorBuffCircleColor(now,
-                buffUntilOf(["golpe-poderoso", "corte-giratorio", "furia", "ataque-mortal"]),
-                buffUntilOf(["escudo-reforcado", "bloqueio", "resistencia", "defesa-implacavel"]))
+                buffUntilOf(h.vocation === "mago"
+                  ? ["chama-arcana", "gelo-eterno", "foco-arcano", "tempestade-arcana"]
+                  : ["golpe-poderoso", "corte-giratorio", "furia", "ataque-mortal"]),
+                buffUntilOf(h.vocation === "mago"
+                  ? ["barreira-arcana", "veu-de-gelo", "manto-arcano", "egide-celestial"]
+                  : ["escudo-reforcado", "bloqueio", "resistencia", "defesa-implacavel"]))
               : null;
             if (buffCircle) {
               /* novo modelo (2026-12-17, referência de Cauã, só
@@ -11572,9 +13711,11 @@ export function App() {
               });
             } else if (transitioning && transition) {
               drawMountTransition(ctx, pos.x, pos.y, u, transition.kind,
-                (now - (transition.startedAt ?? now)) / 700, t, drawRider);
+                (now - (transition.startedAt ?? now)) / 700, t, drawRider,
+                h.mountKind ?? "raposa");
             } else if (h.mounted) {
               drawMount(ctx, pos.x, pos.y, u, pos.dir, pos.frame, pos.moving, {
+                mountKind: h.mountKind ?? "raposa",
                 time: t,
                 run: pos.run,
                 walkPhase: mountPhaseFromDistance(pos.walkDist),
@@ -11641,7 +13782,7 @@ export function App() {
               });
             }
             ctx.globalAlpha = 1;
-            const heroNameY = pos.y - (onMount ? (areaId === "mamaco" || isMasmorra(areaId) ? 90 : 106) : (areaId === "mamaco" || isMasmorra(areaId) ? 68 : 80));
+            const heroNameY = pos.y - (onMount ? (areaId === "mamaco" || isMasmorra(areaId) ? 90 : 106) + (h.mountKind === "leao" ? 18 : 0) : (areaId === "mamaco" || isMasmorra(areaId) ? 68 : 80));
             label(ctx, `${h.name}  Nv.${h.level}`, pos.x, heroNameY,
               ghost ? "#bfe8ff" : "#ffe9b8");
             /* herói casado: cônjuge acima do nome dele */
@@ -11657,9 +13798,107 @@ export function App() {
       /* camada Effects: por cima de Environment/Characters/
          Foreground já ordenados pelo Y-Sort no flush */
       layers.effects(() => {
+      /* quadrado amarelo do toque: por cima do cenário (na camada
+         do chão ele ficava cortado atrás de casa/herói e parecia
+         fora de esquadro), exatamente sobre o bloco/objeto
+         tocado, acompanhando a câmera e quem se mexe. O pontinho
+         e a setinha ficam no centro da moldura. */
+      {
+        const autoMark = autoRef.current?.mark
+          ?? (autoRef.current
+            ? tileMark(autoRef.current.dest.x, autoRef.current.dest.y, areaId)
+            : null);
+        const clickMark = clickMarkRef.current && now < clickMarkRef.current.until
+          ? clickMarkRef.current.mark : null;
+        let mark = autoMark ?? clickMark;
+        if (mark?.follow) {
+          const f = mark.follow;
+          const ent = f.kind === "monster"
+            ? monstersRef.current.find((m) => String(m.id) === f.id && m.alive)
+            : f.kind === "npc"
+              ? npcsRef.current.find((n) => n.id === f.id)
+              : f.kind === "companion"
+                ? companionRef.current
+                : remoteRef.current.get(f.id);
+          if (ent) {
+            /* recentra no corpo atual, mantendo o tamanho */
+            mark = { ...mark, x: ent.x, y: ent.y - mark.h / 2 + 4 };
+          } else if (f.kind === "monster") {
+            mark = null;
+          }
+        }
+        if (mark) {
+          const calm = settingsRef.current.reduceMotion;
+          const pulse = calm ? 0 : (Math.sin(t * 5) + 1) / 2;
+          ctx.save();
+          ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, -camX * dpr * zoom, -camY * dpr * zoom);
+          ctx.strokeStyle = `rgba(255,210,62,${0.8 + pulse * 0.2})`;
+          ctx.lineWidth = 3;
+          /* borda por dentro da pegada: o quadrado abraça o alvo
+             sem sobrar nem faltar de nenhum lado */
+          ctx.strokeRect(mark.x - mark.w / 2 + 1.5, mark.y - mark.h / 2 + 1.5,
+            mark.w - 3, mark.h - 3);
+          ctx.fillStyle = "#ffd23e";
+          ctx.beginPath();
+          ctx.ellipse(mark.x, mark.y + mark.h / 2 - 2, 4.5, 2.6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          const bob = calm ? 0 : Math.sin(t * 5) * 3;
+          const tipY = mark.y - mark.h / 2 - 4 + bob;
+          ctx.fillStyle = "#e8a33d";
+          ctx.strokeStyle = "rgba(90,58,0,0.9)";
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(mark.x, tipY);
+          ctx.lineTo(mark.x - 7, tipY - 14);
+          ctx.lineTo(mark.x + 7, tipY - 14);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
       /* efeitos de golpe e números de dano subindo no mapa */
       {
         const cbt = combatRef.current;
+        /* projéteis do golpe à distância viajando até o alvo:
+           magia/sangue é esfera brilhante com rastro e um arco
+           leve */
+        cbt.projectiles = cbt.projectiles.filter(
+          (pr) => now - pr.startedAt < pr.durMs);
+        for (const pr of cbt.projectiles) {
+          const k = Math.max(0, Math.min(1, (now - pr.startedAt) / pr.durMs));
+          const arc = Math.sin(k * Math.PI) * 14;
+          const px = pr.fromX + (pr.toX - pr.fromX) * k;
+          const py = pr.fromY + (pr.toY - pr.fromY) * k - arc;
+          ctx.save();
+          {
+            for (let i = 3; i >= 1; i--) {
+              const tk = Math.max(0, k - i * 0.09);
+              const tx = pr.fromX + (pr.toX - pr.fromX) * tk;
+              const ty = pr.fromY + (pr.toY - pr.fromY) * tk
+                - Math.sin(tk * Math.PI) * 14;
+              ctx.globalAlpha = 0.32 - i * 0.07;
+              ctx.fillStyle = pr.color;
+              ctx.beginPath();
+              ctx.arc(tx, ty, 9 - i * 1.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            const g = ctx.createRadialGradient(px, py, 1, px, py, 17);
+            g.addColorStop(0, "#ffffff");
+            g.addColorStop(0.4, pr.color);
+            g.addColorStop(1, "rgba(255,255,255,0)");
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(px, py, 17, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            ctx.beginPath();
+            ctx.arc(px, py, 4.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
         cbt.bursts = cbt.bursts.filter((b) => now - b.startedAt < 420);
         for (const b of cbt.bursts) {
           const k = Math.max(0, Math.min(1, (now - b.startedAt) / 420));
@@ -11672,6 +13911,41 @@ export function App() {
           g.addColorStop(1, "rgba(255,255,255,0)");
           ctx.fillStyle = g;
           ctx.beginPath(); ctx.arc(b.x, b.y, radius, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+        /* itens caídos no chão: sombra, brilho da raridade e o
+           ícone deitado onde o monstro morreu, por ~2,8s */
+        cbt.groundDrops = cbt.groundDrops.filter((d) => now - d.startedAt < 2800);
+        for (const d of cbt.groundDrops) {
+          const age = now - d.startedAt;
+          const alpha = age < 2200 ? 1 : 1 - (age - 2200) / 600;
+          const pop = age < 160 ? 0.7 + (age / 160) * 0.3 : 1;
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = "rgba(20,12,4,0.4)";
+          ctx.beginPath();
+          ctx.ellipse(d.x, d.y + 16, 54 * pop, 11 * pop, 0, 0, Math.PI * 2);
+          ctx.fill();
+          const glow = ctx.createRadialGradient(d.x, d.y, 2, d.x, d.y, 64 * pop);
+          glow.addColorStop(0, d.color);
+          glow.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.globalAlpha = alpha * 0.4;
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.ellipse(d.x, d.y, 64 * pop, 28 * pop, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = alpha;
+          if (isEspadaNovaIcon(d.icon)) {
+            drawEspadaNovaIcon(ctx, d.icon, d.x, d.y, 128 * pop);
+          } else if (isCajadoNovoIcon(d.icon)) {
+            drawCajadoNovoIcon(ctx, d.icon, d.x, d.y, 128 * pop);
+          } else {
+            ctx.save();
+            ctx.translate(d.x - 27 * pop, d.y - 27 * pop);
+            ctx.scale(pop, pop);
+            drawItemIcon(ctx, d.icon, 54);
+            ctx.restore();
+          }
           ctx.restore();
         }
         cbt.floaters = cbt.floaters.filter((f) => now - f.startedAt < 1150);
@@ -11736,16 +14010,19 @@ export function App() {
     if (objectEditorRef.current.open && isTrailArea(areaId)) {
       const editor = objectEditorRef.current;
       const block = tileOf(worldX, worldY, areaId);
+      /* prévia sempre no centro de um bloco da grade: prender
+         nos limites e realinhar, senão o quadrado da prévia
+         ficava fora de esquadro nas bordas do mapa */
       const clampPreview = (hitR: number, hitTop: number) => ({
-        x: Math.max(Math.min(hitR, 140), Math.min(MAP_W - Math.min(hitR, 140), block.x)),
-        y: Math.max(Math.min(hitTop, 240), Math.min(MAP_H - 32, block.y)),
+        x: tileSnap(Math.max(Math.min(hitR, 140), Math.min(MAP_W - Math.min(hitR, 140), block.x)), areaId),
+        y: tileSnap(Math.max(Math.min(hitTop, 240), Math.min(MAP_H - 32, block.y)), areaId),
       });
       if (editor.mode === "terreno") {
         /* mesmo bloco do movimento: centro 48+64k (tileOf),
            preso aos centros que cobrem o mapa */
         setEditorPreview({
-          x: Math.max(TILE_OFFSET, Math.min(MAP_W - 16, block.x)),
-          y: Math.max(TILE_OFFSET, Math.min(MAP_H + 16, block.y)),
+          x: tileSnap(Math.max(TILE_OFFSET, Math.min(MAP_W - TILE_OFFSET, block.x)), areaId),
+          y: tileSnap(Math.max(TILE_OFFSET, Math.min(MAP_H - TILE_OFFSET, block.y)), areaId),
         });
         setEditorMinimized(true);
         buzz(12);
@@ -11793,33 +14070,68 @@ export function App() {
        andar até lá. A caixa é justa no corpo do boneco (nome
        fica acima, fora dela) para o clique de andar perto de
        gente continuar andando; quem estiver mais perto do
-       toque ganha. Tocar em si mesmo ou no Cauã jr anda normal. */
+       toque ganha. Tocar em si mesmo anda normal; tocar no
+       Cauã jr abre a conversa com ele (ele não acende o botão
+       de ação contextual, porque segue o herói). */
     {
       let bestMenu: PersonMenu | null = null;
+      let bestMark: MarkRect | null = null;
       let bestScore = Infinity;
+      let companionHit = false;
       const considerPerson = (
-        x: number, y: number, top: number, menu: PersonMenu,
+        x: number, y: number, top: number, menu: PersonMenu, mark: MarkRect,
       ) => {
         if (Math.abs(worldX - x) > 44) return;
         if (worldY < y - top || worldY > y + 28) return;
         const score = Math.hypot(worldX - x, worldY - (y - 36));
-        if (score < bestScore) { bestScore = score; bestMenu = menu; }
+        if (score < bestScore) { bestScore = score; bestMenu = menu; bestMark = mark; }
       };
       for (const ent of remoteRef.current.values()) {
         if (ent.data.area !== areaId || ent.data.id === selfIdRef.current) continue;
         considerPerson(ent.x, ent.y, ent.data.mounted ? 124 : 104,
-          { kind: "player", player: ent.data, view: "menu" });
+          { kind: "player", player: ent.data, view: "menu" },
+          { ...personMark(ent.x, ent.y, false, !!ent.data.mounted),
+            follow: { kind: "remote", id: ent.data.id } });
       }
       for (const npc of NPCS) {
         if ((npc.area ?? "vila") !== areaId) continue;
         if (trailObjectRemoved(`npc-${npc.id}`)) continue;
         const np = npcPos(npc.id);
         considerPerson(np.x, np.y, npc.small ? 72 : 104,
-          { kind: "npc", npc, view: "menu" });
+          { kind: "npc", npc, view: "menu" },
+          { ...personMark(np.x, np.y, !!npc.small),
+            follow: { kind: "npc", id: npc.id } });
+      }
+      if (companionHere()) {
+        const comp = companionRef.current;
+        if (Math.abs(worldX - comp.x) <= 44
+          && worldY >= comp.y - 104 && worldY <= comp.y + 28) {
+          const score = Math.hypot(worldX - comp.x, worldY - (comp.y - 36));
+          if (score < bestScore) {
+            bestScore = score;
+            companionHit = true;
+            bestMenu = null;
+            bestMark = { ...personMark(comp.x, comp.y, companionKindRef.current === "goblin"),
+              follow: { kind: "companion", id: companionKindRef.current } };
+          }
+        }
+      }
+      if (companionHit) {
+        autoRef.current = null;
+        pendingTalkRef.current = null;
+        if (bestMark) {
+          clickMarkRef.current = { mark: bestMark, until: performance.now() + 2400 };
+        }
+        talkToCompanion();
+        playSound(620); buzz(15);
+        return;
       }
       if (bestMenu) {
         autoRef.current = null;
         pendingTalkRef.current = null;
+        if (bestMark) {
+          clickMarkRef.current = { mark: bestMark, until: performance.now() + 2400 };
+        }
         setPersonMenu(bestMenu);
         playSound(620); buzz(15);
         return;
@@ -11838,6 +14150,7 @@ export function App() {
     if (areaId === "vila" && Math.abs(worldX - 800) < 78 && worldY > 424 && worldY < 604) {
       if (Math.hypot(pos.x - 800, pos.y - 560) < 130) {
         autoRef.current = null;
+        clickMarkRef.current = { mark: crystalMark(), until: performance.now() + 1600 };
         saveCheckpoint();
         return;
       }
@@ -11848,7 +14161,7 @@ export function App() {
         ? findTilePath(pos.x, pos.y, dest.x, dest.y, areaId, monsterTile)
         : findPath(pos.x, pos.y, dest.x, dest.y, areaId);
       if (path && path.length > 0) {
-        autoRef.current = { dest, path, stuckFor: 0, repaths: 0 };
+        autoRef.current = { dest, path, stuckFor: 0, repaths: 0, mark: crystalMark() };
         pendingCheckpointRef.current = true;
         buzz(18);
       }
@@ -11857,6 +14170,85 @@ export function App() {
     const clickBlocked = (x: number, y: number) => monstersRef.current.some((m) =>
       m.area === areaId && m.alive
       && Math.hypot(x - m.x, y - m.y) < monsterBodyRadius(m) + 13);
+    /* moldura amarela exatamente sobre o que foi tocado: portal/
+       escada, monstro, casa/porta, coletável — ou o bloco tocado
+       no chão. O herói anda até o bloco livre ao lado quando o
+       alvo tem colisão, mas o quadrado nunca sai do alvo. */
+    const mark: MarkRect = (() => {
+      for (const p of AREAS[areaId].portals) {
+        const m = portalMark(p);
+        if (Math.abs(worldX - m.x) <= m.w / 2 + 8
+          && worldY >= m.y - m.h / 2 - 30 && worldY <= m.y + m.h / 2 + 8) return m;
+      }
+      let bestMob: (typeof monstersRef.current)[number] | null = null;
+      let bestMobD = Infinity;
+      for (const m of monstersRef.current) {
+        if (m.area !== areaId || !m.alive) continue;
+        const r = monsterBodyRadius(m);
+        if (Math.abs(worldX - m.x) > r + 20 || worldY < m.y - 96 || worldY > m.y + 16) continue;
+        const d = Math.hypot(worldX - m.x, worldY - (m.y - 36));
+        if (d < bestMobD) { bestMobD = d; bestMob = m; }
+      }
+      if (bestMob) {
+        const size = Math.max(64, (monsterBodyRadius(bestMob) + 16) * 2);
+        return {
+          x: bestMob.x, y: bestMob.y - size / 2 + 4, w: size, h: size,
+          follow: { kind: "monster" as const, id: String(bestMob.id) },
+        };
+      }
+      const markHouses = isTrailArea(areaId)
+        ? [...editedTrailHouses(areaId), ...addedTrailHouses(areaId)]
+        : AREAS[areaId].houses;
+      for (const h of markHouses) {
+        if (worldX >= h.x && worldX <= h.x + h.w
+          && worldY >= h.y && worldY <= h.y + h.h + 10) {
+          return houseMark(h, worldX, worldY);
+        }
+      }
+      for (const n of AREAS[areaId].nodes) {
+        if (Math.hypot(worldX - n.x, worldY - n.y) <= 38) {
+          return { x: n.x, y: n.y - 10, w: 48, h: 56 };
+        }
+      }
+      return grid
+        ? tileMark(worldX, worldY, areaId)
+        : { x: worldX, y: worldY, w: 48, h: 48 };
+    })();
+    /* mago tocando num monstro: mira nele e ataca de
+       longe — já estando a até 2 blocos, fica parado atirando
+       sem encostar; estando mais longe, anda até parar num
+       bloco a exatamente 2 de distância dele (attackMobId faz
+       o loop parar ao entrar no alcance e recalcular o bloco
+       se o monstro se mexer). Sem bloco livre a 2 de distância,
+       anda até o lado do monstro como antes. Guerreiro não
+       muda: encosta para bater. */
+    const clickedMob = grid && mark.follow?.kind === "monster"
+      ? monstersRef.current.find((m) =>
+        String(m.id) === mark.follow?.id && m.alive && m.area === areaId)
+      : undefined;
+    const heroNow = heroRef.current;
+    if (clickedMob && heroNow && isRangedVocation(heroNow.vocation)
+      && !settingsRef.current.invisibleToMonsters) {
+      combatRef.current.targetId = clickedMob.id;
+      syncCombatUi();
+      if (tileDistanceBlocks(pos.x, pos.y, clickedMob.x, clickedMob.y, areaId)
+        <= RANGED_ATTACK_BLOCKS) {
+        autoRef.current = null;
+        clickMarkRef.current = { mark, until: performance.now() + 1600 };
+        buzz(18);
+        return;
+      }
+      const spot = rangedAttackSpot(clickedMob, areaId);
+      if (spot && spot.path.length > 0) {
+        pendingTalkRef.current = null;
+        autoRef.current = {
+          dest: spot.dest, path: spot.path, stuckFor: 0, repaths: 0,
+          mark, attackMobId: clickedMob.id,
+        };
+        buzz(18);
+        return;
+      }
+    }
     /* por bloco: o toque mira um bloco da grade e o caminho é
        calculado bloco a bloco; livre: ponto e caminho de antes */
     const dest = grid
@@ -11865,14 +14257,18 @@ export function App() {
     if (grid ? sameTile(dest.x, dest.y, pos.x, pos.y, areaId)
       : Math.hypot(dest.x - pos.x, dest.y - pos.y) < 10) {
       autoRef.current = null;
+      clickMarkRef.current = { mark, until: performance.now() + 1600 };
       return;
     }
     const path = grid
       ? findTilePath(pos.x, pos.y, dest.x, dest.y, areaId, monsterTile)
       : findPath(pos.x, pos.y, dest.x, dest.y, areaId, clickBlocked);
-    if (!path || path.length === 0) return;
+    if (!path || path.length === 0) {
+      clickMarkRef.current = { mark, until: performance.now() + 1600 };
+      return;
+    }
     pendingTalkRef.current = null;
-    autoRef.current = { dest, path, stuckFor: 0, repaths: 0 };
+    autoRef.current = { dest, path, stuckFor: 0, repaths: 0, mark };
     buzz(18);
   };
 
@@ -12272,7 +14668,7 @@ export function App() {
       },
       {
         label: "Montaria",
-        value: selectedSave.hero.mounted ? "Raposa de Fogo · montado" : "Raposa de Fogo · a pé",
+        value: `${MOUNT_NAMES[selectedSave.hero.mountKind ?? "raposa"]} · ${selectedSave.hero.mounted ? "montado" : "a pé"}`,
         valueClass: "text-white",
         icon: infoIcon(<path d="M12 3c1 4-4 6-4 10a4.5 4.5 0 0 0 9 0c0-2-1-3.5-2-5-.3 1.2-1 2-2 2.5C13.5 8 13 5.5 12 3z" fill="currentColor" />),
       },
@@ -12629,21 +15025,28 @@ export function App() {
 
               <p className="mt-5 text-sm font-black uppercase tracking-wide text-[#7a4a00]">Personagem</p>
               <p className="mt-2 text-sm font-semibold leading-snug text-[#7a5a30]">
-                Você nasce como o personagem principal, de cabelo branco, roupa preta e espada na mão: parado e andando nas quatro direções, só andando — sem correr. Depois, na troca de traje do Status, ficam disponíveis também o Cabeça de Abóbora e o Musculoso, se quiser vestir. Você nasce no Vilarejo da Paz e pega a primeira quest com a Lume: Mate 20 slimes.
+                {fVocation === "mago"
+                  ? "Você nasce como o Mago, de chapéu azul pontudo, manto azul e cajado de cristal na mão: parado, andando, batendo e levando dano nas quatro direções, só andando — sem correr."
+                  : "Você nasce como o personagem principal, de cabelo branco, roupa preta e espada na mão: parado e andando nas quatro direções, só andando — sem correr."}
+                {" "}Depois, na troca de traje do Status, ficam disponíveis também o Cabeça de Abóbora e o Musculoso, se quiser vestir. Você nasce no Vilarejo da Paz e pega a primeira quest com a Lume: Mate 20 slimes.
               </p>
 
               <p className="mt-5 text-sm font-black uppercase tracking-wide text-[#7a4a00]">Vocação</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 {(Object.keys(VOCATIONS) as Vocation[]).map((v) => (
                   <button key={v} type="button" onClick={() => setFVocation(v)} aria-pressed={fVocation === v}
-                    className={`flex items-start gap-2 rounded-xl border-[3px] p-3 text-left ${fVocation === v ? "border-[#7a4a00] bg-[#ffd97a]" : "border-[#c9a86a] bg-[#fff8e2]"}`}>
+                    className={`flex flex-col items-center gap-2 rounded-xl border-[3px] p-3 text-center ${fVocation === v ? "border-[#7a4a00] bg-[#ffd97a]" : "border-[#c9a86a] bg-[#fff8e2]"}`}>
+                    {/* boneco da vocação andando nas quatro
+                        direções: Guerreiro e Mago lado a lado */}
                     <span className="shrink-0 rounded-lg bg-[#2b2118] p-1">
-                      <ItemIcon kind={v === "guerreiro" ? "espada" : v === "arqueiro" ? "arco" : "cajado"} size={34} />
+                      <HeroPreviewBox width={64} height={72} size={170}>
+                        <HeroSprite app={{ ...PRINCIPAL_LPC_LOOK, vocation: v }} size={170} dir="down" cycleDirections />
+                      </HeroPreviewBox>
                     </span>
-                    <span>
+                    <span className="min-w-0">
                       <span className="block font-black text-[#4a2c10]">{VOCATIONS[v].label}</span>
                       <span className="block text-xs font-semibold leading-snug text-[#7a5a30]">{VOCATIONS[v].desc}</span>
-                      <span className="mt-0.5 block text-xs font-black text-[#7a4a00]">Habilidade: {VOCATIONS[v].skill}</span>
+                      <span className="mt-0.5 block text-xs font-black text-[#7a4a00]">Habilidades: {VOCATIONS[v].skill} · {VOCATIONS[v].skill2}</span>
                     </span>
                   </button>
                 ))}
@@ -12655,7 +15058,7 @@ export function App() {
                 Criar e jogar
               </button>
               <p className="mt-3 text-center text-xs font-semibold text-[#7a5a30]">
-                No celular: joystick e botão de ação — a pé é uma velocidade só, empurrar até o fim não acelera (só a Raposa de Fogo corre). No computador: WASD ou setas, E para interagir.
+                No celular: joystick, botão de Ataque e habilidades — o botão de ação só aparece perto de NPC ou de coisa interagível. A pé é uma velocidade só, empurrar até o fim não acelera (só a montaria corre). No computador: WASD ou setas, espaço para atacar, E para interagir.
               </p>
             </div>
           </div>
@@ -12678,10 +15081,25 @@ export function App() {
   }
 
   const v = VOCATIONS[hero.vocation];
-  /* com mob perto, o botão de ação vira a habilidade da vocação */
+  /* cluster de combate: Ataque fixo + 1ª e 2ª habilidades com
+     botão próprio, sempre visíveis; o botão de ação é só
+     contextual (interactLabel) e some longe de interação */
   const skillTarget = combatUi.targetId !== null && !settings.invisibleToMonsters;
-  const skillCdLeft = Math.max(0, combatUi.skillReadyAt - combatNow);
+  const skillCdLeft = Math.min(SKILL_COOLDOWN_MS, Math.max(0, combatUi.skillReadyAt - combatNow));
   const skillReady = skillTarget && skillCdLeft <= 0 && hero.mp >= v.skillCost && !hero.mounted;
+  /* botão de Ataque: aceso com monstro por perto, apagado sem;
+     no alcance mostra a contagem do próximo golpe básico */
+  const attackNear = combatUi.nearId !== null;
+  const attackCdLeft = skillTarget
+    ? Math.min(HERO_ATTACK_MS, Math.max(0, combatUi.heroNextAt - combatNow)) : 0;
+  const attackReady = attackNear && !hero.mounted && !settings.invisibleToMonsters;
+  /* 2ª habilidade: botão próprio sempre visível no cluster;
+     pronto = fora de recarga, com mana e a pé (o alvo é
+     conferido ao tocar, com aviso) */
+  /* teto na contagem exibida: se o relógio da tela estiver
+     defasado, nunca mostra recarga maior que a de verdade */
+  const skill2CdLeft = Math.min(v.skill2CooldownMs, Math.max(0, combatUi.skill2ReadyAt - combatNow));
+  const skill2Ready = skill2CdLeft <= 0 && hero.mp >= v.skill2Cost && !hero.mounted;
   const weaponDef = equipById(hero.equipped?.arma);
   const weaponKind = weaponDef?.icon ?? "espada";
   /* só uma setinha do joystick acende: cima, baixo, esquerda ou direita */
@@ -12801,7 +15219,7 @@ export function App() {
           ? setSelection({ kind: "equip-slot", slot })
           : showToast(`Slot de ${SLOT_LABEL[slot].toLowerCase()} vazio, cara. Equipa um item da bag de mão ou da mochila, ou compra na loja.`)}>
         <span className={def ? "" : "opacity-25 grayscale"} aria-hidden="true">
-          <ItemIcon kind={def ? def.icon : SLOT_GHOST_ICON[slot]} size={24} />
+          <ItemIcon kind={def ? def.icon : SLOT_GHOST_ICON[slot]} size={24} wide={62} fit />
         </span>
         <span className={`text-center text-[7px] font-black uppercase leading-[8px] tracking-wide ${def ? "" : "text-white/40"}`}
           style={def ? { color: rarityOf(def).color } : undefined}>
@@ -12829,7 +15247,7 @@ export function App() {
           ? setSelection({ kind: "equip-slot", slot })
           : showToast(`Slot de ${SLOT_LABEL[slot].toLowerCase()} vazio, cara. Equipa um item da bag de mão ou da mochila, ou compra na loja.`)}>
         <span className={def ? "" : "opacity-25 grayscale"} aria-hidden="true">
-          <ItemIcon kind={def ? def.icon : SLOT_GHOST_ICON[slot]} size={48} />
+          <ItemIcon kind={def ? def.icon : SLOT_GHOST_ICON[slot]} size={48} wide={108} fit />
         </span>
         <span className={`text-center text-[10px] font-black uppercase leading-tight tracking-wide ${def ? "text-[#ffe9b8]" : "text-white/40"}`}>
           {SLOT_LABEL[slot]}
@@ -12983,29 +15401,30 @@ export function App() {
   const attackTotal = attackTotalOf(hero);
   /* HP máximo de verdade na tela (base + árvore do Guerreiro) */
   const effMaxHp = effectiveMaxHpOf(hero);
-  const warriorLevels = warriorSkillsOf(hero);
-  const warriorPtsLeft = warriorPointsRemaining(warriorLevels, hero.level);
-  const warriorTreeScreen = sidePanel === "personagem" && heroPage === "habilidades"
-    && hero.vocation === "guerreiro" && warriorViewTab === "arvore";
+  const treeLevels = treeLevelsOf(hero);
+  const treePtsLeft = treePointsRemainingOf(hero);
+  const treeScreen = sidePanel === "personagem" && heroPage === "habilidades"
+    && treeViewTab === "arvore";
   /* Habilidades equipadas nos lugares das antigas caixas ATQ/DEF
      do painel inferior (pedido de Cauã em 2026-12-17, print das
      caixas "ATQ 64" / "DEF 8"): em cima a de Ataque equipada, em
      baixo a de Defesa, utilizáveis ali mesmo pelo mesmo
-     useWarriorSkill de antes — sem botão duplicado flutuando no
+     useTreeSkill de antes — sem botão duplicado flutuando no
      mapa. Barra VERDE embaixo do ícone diminuindo enquanto o
      buff dura; quando a duração acaba, barra VERMELHA carregando
      até a recarga terminar (a recarga só começa depois do buff).
      Ramo sem habilidade comprada vira slot vazio que abre a tela
-     de Habilidades. As outras vocações, que não têm a árvore,
-     mantêm as caixas ATQ/DEF como estavam. */
-  const renderWarriorSkillSlot = (branch: "ataque" | "defesa") => {
+     de Habilidades. Guerreiro e Mago têm a árvore, então os dois
+     usam os slots no lugar das caixas ATQ/DEF. */
+  const renderTreeSkillSlot = (branch: "ataque" | "defesa") => {
     const branchLabel = branch === "ataque" ? "Ataque" : "Defesa";
-    const id = equippedWarriorSkillId(warriorLevels, warriorEquippedOf(hero), branch);
+    const id = equippedTreeSkillId(hero, branch);
     if (!id) {
       return (
         <button key={branch} type="button"
           onClick={() => {
-            setWarriorViewTab("arvore");
+            setTreeViewTab("arvore");
+            setSelectedTreeSkill(hero.vocation === "mago" ? "chama-arcana" : "golpe-poderoso");
             setHeroPage("habilidades");
             openSidePanel("personagem");
           }}
@@ -13018,8 +15437,8 @@ export function App() {
         </button>
       );
     }
-    const def = warriorSkillDef(id);
-    const buff = combatUi.warriorBuffs[id];
+    const def = treeDefOf(hero.vocation, id);
+    const buff = combatUi.treeBuffs[id];
     /* limitado à duração cheia: o relógio pode estar um instante
        atrasado no clique e mostrar mais tempo do que o buff dura */
     const buffLeft = Math.min(buff?.durationMs ?? 0,
@@ -13027,17 +15446,17 @@ export function App() {
     /* recarga de verdade só depois do buff: enquanto ele dura, o
        pronta-em ainda inclui o tempo restante do buff */
     const cdLeft = buffLeft > 0 ? 0
-      : Math.max(0, (combatUi.warriorCd[id] ?? 0) - combatNow);
-    const indicator = warriorSkillIndicator(
-      def, combatNow, combatUi.warriorCd[id] ?? 0,
+      : Math.max(0, (combatUi.treeCd[id] ?? 0) - combatNow);
+    const indicator = treeSkillIndicator(
+      def, combatNow, combatUi.treeCd[id] ?? 0,
       buff?.until ?? 0, buff?.durationMs ?? 0);
     const noMana = hero.mp < def.mana;
     const ready = buffLeft <= 0 && cdLeft <= 0 && !noMana && !hero.mounted;
     return (
       <button key={branch} type="button"
-        onClick={() => useWarriorSkill(id)}
-        aria-label={`Usar habilidade de ${branchLabel} equipada: ${def.name} nível ${warriorLevels[id]} por ${warriorSkillDurationSec(def, warriorLevels[id] ?? 1)} segundos, custa ${def.mana} de mana, recarga de ${def.cooldownSec} segundos depois que acabar${buffLeft > 0 ? `, ativa por mais ${(buffLeft / 1000).toFixed(1)} segundos` : cdLeft > 0 ? `, recarregando por ${(cdLeft / 1000).toFixed(1)} segundos` : ""}${noMana && buffLeft <= 0 && cdLeft <= 0 ? ", mana insuficiente" : ""}`}
-        title={`${branchLabel}: ${def.name} · Nv. ${warriorLevels[id]}`}
+        onClick={() => useTreeSkill(id)}
+        aria-label={`Usar habilidade de ${branchLabel} equipada: ${def.name} nível ${treeLevels[id]} por ${treeSkillDurationSec(def, treeLevels[id] ?? 1)} segundos, custa ${def.mana} de mana, recarga de ${def.cooldownSec} segundos depois que acabar${buffLeft > 0 ? `, ativa por mais ${(buffLeft / 1000).toFixed(1)} segundos` : cdLeft > 0 ? `, recarregando por ${(cdLeft / 1000).toFixed(1)} segundos` : ""}${noMana && buffLeft <= 0 && cdLeft <= 0 ? ", mana insuficiente" : ""}`}
+        title={`${branchLabel}: ${def.name} · Nv. ${treeLevels[id]}`}
         /* sem o quadradão azul/vermelho atrás (pedido de Cauã em
            2026-12-17): só a moldura com o ícone dentro, direto
            sobre o painel; a barra verde/vermelha de duração e
@@ -13049,7 +15468,7 @@ export function App() {
             ? "drop-shadow(0 0 7px rgba(77,255,94,0.9))"
             : undefined,
         }}>
-        <WarriorSkillIcon id={id} size={44} />
+        <TreeSkillIcon id={id} size={44} />
         {/* barra verde da duração / vermelha da recarga, embaixo
             do ícone, no mesmo lugar nas duas fases */}
         {indicator.phase !== "ready" && (
@@ -13082,6 +15501,16 @@ export function App() {
       gain: "+2 XP de treino por habilidade que acerta", barClass: "from-[#9b5de5] to-[#c77dff]",
     },
   ];
+  const skill2Min = Math.max(3, Math.round(attackTotal * SKILL2_MULT[hero.vocation] * trainingMultiplierOf(combatTraining.skillXp)));
+  const skill2Max = Math.max(3, Math.round((attackTotal + 5) * SKILL2_MULT[hero.vocation] * trainingMultiplierOf(combatTraining.skillXp)));
+  /* exibição do acompanhante: mascote mostra nível/HP dele;
+     Cauã jr, nível do herói */
+  const activePet = companionActive && isPetKind(companionKind) ? companionKind : null;
+  const activePetProg = activePet ? petsProgress[activePet] : null;
+  const partyHp = activePetProg ? activePetProg.hp : companionHp;
+  const partyMaxHp = activePet && activePetProg
+    ? petMaxHp(activePet, activePetProg.level) : companionMaxHp(hero.level);
+  const partyLevel = activePetProg ? activePetProg.level : hero.level;
   /* linhas da tela de Atributos, igual ao print: HP, Mana, Ataque
      e Defesa com o nível de cada um e o bônus que ele dá */
   const attributeRows: { key: AttributeKey; label: string; level: number; sub: string }[] = [
@@ -13140,7 +15569,7 @@ export function App() {
           monstersRef={monstersRef}
           collectedRef={collectedRef}
           companionRef={companionRef}
-          companionVisible={companionActive && (!companionWaiting || companionWaitingArea === area)}
+          companionVisible={companionActive && (isPetKind(companionKind) || !companionWaiting || companionWaitingArea === area)}
           npcsRef={npcsRef}
           exploredRef={exploredRef}
         />
@@ -13159,6 +15588,11 @@ export function App() {
           <div className="relative">
             <img src={hudInteiroUrl} alt="" draggable={false}
               className="block w-full select-none" />
+            {/* Mago no visual padrão: retrato dele dentro da
+                moldura, por cima do retrato pintado na foto */}
+            {hero.vocation === "mago"
+              && (hero.style === "principal-lpc" || hero.style === "principal")
+              && <MagoPortrait />}
             {([
               {
                 cur: hero.hp, max: effMaxHp,
@@ -13585,18 +16019,18 @@ export function App() {
           Online: {onlineCount}
         </p>
 
-        {/* Último Suspiro (passiva de Vitalidade) recarregando:
-            aviso pequeno no mapa com a mesma barra vermelha. As
-            habilidades de Ataque e Defesa equipadas não flutuam
-            mais aqui: ficam utilizáveis no painel inferior, nos
-            lugares das antigas caixas ATQ/DEF. */}
-        {hero.vocation === "guerreiro"
-          && (warriorLevels["ultimo-suspiro"] ?? 0) > 0
+        {/* Último Suspiro (Guerreiro) / Renascimento Arcano
+            (Mago) recarregando: aviso pequeno no mapa com a mesma
+            barra vermelha. As habilidades de Ataque e Defesa
+            equipadas ficam no painel inferior, nos lugares das
+            antigas caixas ATQ/DEF. */}
+        {((treeLevels["ultimo-suspiro"] ?? 0) > 0
+          || (treeLevels["renascimento-arcano"] ?? 0) > 0)
           && combatUi.ultimoReadyAt > combatNow && (
           <p role="status"
-            aria-label={`Último Suspiro recarregando por ${Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)} segundos`}
-            className="absolute bottom-[5.6rem] right-3 z-20 flex w-12 flex-col items-center gap-1 rounded-sm border-2 border-black bg-[#0f3520]/92 px-1 py-1 text-[10px] font-black leading-none text-[#7dff8a] shadow-[0_4px_10px_rgba(0,0,0,0.55)]">
-            <span>Suspiro {Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)}s</span>
+            aria-label={`${hero.vocation === "mago" ? "Renascimento Arcano" : "Último Suspiro"} recarregando por ${Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)} segundos`}
+            className={`absolute bottom-[5.6rem] right-3 z-20 flex w-12 flex-col items-center gap-1 rounded-sm border-2 border-black px-1 py-1 text-[10px] font-black leading-none shadow-[0_4px_10px_rgba(0,0,0,0.55)] ${hero.vocation === "mago" ? "bg-[#2a1450]/92 text-[#d8a6ff]" : "bg-[#0f3520]/92 text-[#7dff8a]"}`}>
+            <span>{hero.vocation === "mago" ? "Fênix" : "Suspiro"} {Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)}s</span>
             <span aria-hidden="true" className="warrior-skill-timer warrior-skill-timer-inline">
               <span className="warrior-skill-timer-fill warrior-skill-timer-cooldown"
                 style={{ width: `${Math.round(Math.max(0, Math.min(1, 1 - (combatUi.ultimoReadyAt - combatNow) / 90_000)) * 100)}%` }} />
@@ -13604,38 +16038,103 @@ export function App() {
           </p>
         )}
 
-        {/* botão de ação: com mob perto vira a habilidade da vocação
-            (mana + recarga); sem mob, é a interação de sempre */}
+        {/* cluster de combate (pedido de Leo): botão de Ataque
+            fixo e bem visível no canto, 1ª e 2ª habilidades com
+            botão próprio ao lado/acima, sempre visíveis com custo
+            e recarga. O botão de ação NÃO é mais fixo: só aparece
+            acima do Ataque quando há NPC ou coisa interagível
+            perto, com o rótulo do caso, e some ao afastar.
+            Geometria/tamanhos (em pé, deitado e girado) no
+            theme.css, nas classes vale-*-button. */}
         <button type="button"
-          onClick={skillTarget ? useSkill : doInteract}
-          disabled={!skillTarget && !interactLabel}
-          aria-label={skillTarget
-            ? `Usar habilidade ${v.skill}, custa ${v.skillCost} de mana${skillCdLeft > 0 ? `, recarregando por ${(skillCdLeft / 1000).toFixed(1)} segundos` : ""}`
-            : interactLabel ? `Ação: ${interactLabel}` : "Botão de ação"}
-          className={`vale-action-button absolute bottom-3 right-3 z-20 flex h-[4.25rem] w-[4.25rem] flex-col items-center justify-center rounded-full border-4 shadow-2xl transition ${
-            skillTarget
-              ? skillReady
-                ? "border-[#e9d5ff] bg-[#7d3fd1] text-white active:scale-95"
-                : "border-[#e9d5ff]/60 bg-[#4a2a7a] text-white/85 active:scale-95"
-              : interactLabel
-                ? "border-[#ffe9b8] bg-[#c93a26] text-white active:scale-95"
-                : "border-white/20 bg-black/35 text-white/50"
+          onClick={useSkill2}
+          aria-label={`Usar segunda habilidade ${v.skill2}, custa ${v.skill2Cost} de mana, recarga de ${v.skill2CooldownMs / 1000} segundos${skill2CdLeft > 0 ? `, recarregando por ${(skill2CdLeft / 1000).toFixed(1)} segundos` : ""}. ${v.skill2Desc}`}
+          className={`vale-skill2-button absolute z-20 flex flex-col items-center justify-center rounded-full border-4 shadow-2xl transition active:scale-95 ${
+            skill2Ready
+              ? hero.vocation === "mago"
+                ? "border-[#bfe8ff] bg-[#1d6fb8] text-white"
+                : "border-[#ffd9a0] bg-[#c2541d] text-white"
+              : "border-white/40 bg-[#2b2118]/90 text-white/70"
           }`}>
-          {skillTarget ? (
-            <>
-              <span className="text-xl font-black leading-none" aria-hidden="true">★</span>
-              <span className="mt-0.5 px-1 text-center text-[10px] font-black leading-tight">{v.skill}</span>
-              <span className="text-[10px] font-bold leading-tight text-white/85">
-                {skillCdLeft > 0 ? `${(skillCdLeft / 1000).toFixed(1)}s` : `${v.skillCost} MP`}
-              </span>
-            </>
-          ) : (
-            <>
-              <span className="text-2xl font-black leading-none">A</span>
-              <span className="mt-1 px-1 text-[11px] font-black leading-tight">{interactLabel || "Ação"}</span>
-            </>
+          <span className="text-lg font-black leading-none" aria-hidden="true">
+            {hero.vocation === "mago" ? "❄" : "»"}
+          </span>
+          <span className="mt-0.5 px-1 text-center text-[10px] font-black leading-[1.05]">{v.skill2}</span>
+          <span className="text-[10px] font-bold leading-tight text-white/90">
+            {skill2CdLeft > 0 ? `${(skill2CdLeft / 1000).toFixed(1)}s` : `${v.skill2Cost} MP`}
+          </span>
+        </button>
+
+        {/* 1ª habilidade: botão próprio ao lado do Ataque (antes
+            morava no botão de ação); acende com monstro no
+            alcance, tocar sem alvo/mana ou recarregando avisa */}
+        <button type="button"
+          onClick={useSkill}
+          aria-label={`Usar primeira habilidade ${v.skill}, custa ${v.skillCost} de mana, recarga de ${SKILL_COOLDOWN_MS / 1000} segundos${skillCdLeft > 0 ? `, recarregando por ${(skillCdLeft / 1000).toFixed(1)} segundos` : ""}${skillTarget ? "" : ", nenhum monstro no alcance agora"}`}
+          className={`vale-skill1-button absolute z-20 flex flex-col items-center justify-center rounded-full border-4 shadow-2xl transition active:scale-95 ${
+            skillReady
+              ? "border-[#e9d5ff] bg-[#7d3fd1] text-white"
+              : skillTarget
+                ? "border-[#e9d5ff]/60 bg-[#4a2a7a] text-white/85"
+                : "border-white/40 bg-[#2b2118]/90 text-white/70"
+          }`}>
+          <span className="text-lg font-black leading-none" aria-hidden="true">★</span>
+          <span className="mt-0.5 px-1 text-center text-[10px] font-black leading-[1.05]">{v.skill}</span>
+          <span className="text-[10px] font-bold leading-tight text-white/90">
+            {skillCdLeft > 0 ? `${(skillCdLeft / 1000).toFixed(1)}s` : `${v.skillCost} MP`}
+          </span>
+        </button>
+
+        {/* botão de Ataque: fixo no canto, o maior do cluster;
+            aceso com monstro por perto (no alcance bate na hora,
+            longe anda até ele), apagado e sem efeito sem monstro */}
+        <button type="button"
+          onClick={useAttack}
+          disabled={!attackNear}
+          aria-label={attackNear
+            ? skillTarget
+              ? "Botão de ataque: atacar o monstro no alcance"
+              : "Botão de ataque: ir até o monstro mais perto e atacar"
+            : "Botão de ataque: nenhum monstro por perto"}
+          className={`vale-attack-button absolute z-20 flex flex-col items-center justify-center rounded-full border-4 shadow-2xl transition ${
+            attackReady
+              ? skillTarget
+                ? "border-[#ffe9b8] bg-[#c93a26] text-white active:scale-95"
+                : "border-[#ffd9a0] bg-[#a8321f] text-white active:scale-95"
+              : attackNear
+                ? "border-white/40 bg-[#5a2a20]/90 text-white/75 active:scale-95"
+                : "border-white/25 bg-[#2b2118]/80 text-white/45"
+          }`}>
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true"
+            fill="none" stroke="currentColor" strokeWidth="2.2"
+            strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 20 L16.5 7.5" />
+            <path d="M14 4 L20 4 L20 10" />
+            <path d="M20 20 L7.5 7.5" />
+            <path d="M10 4 L4 4 L4 10" />
+            <path d="M3 17 L7 21" />
+            <path d="M21 17 L17 21" />
+          </svg>
+          <span className="mt-0.5 px-1 text-center text-[12px] font-black leading-tight">Ataque</span>
+          {skillTarget && attackCdLeft > 0 && (
+            <span className="text-[10px] font-bold leading-tight text-white/85">
+              {(attackCdLeft / 1000).toFixed(1)}s
+            </span>
           )}
         </button>
+
+        {/* botão de ação contextual: SÓ perto de NPC ou de coisa
+            interagível, com o rótulo do caso (Falar, Descer,
+            Entrar, Loja, Coletar...); longe de tudo, não aparece */}
+        {interactLabel && (
+          <button type="button" key={interactLabel}
+            onClick={doInteract}
+            aria-label={`Ação: ${interactLabel}`}
+            className="vale-action-button toast-pop absolute z-20 flex flex-col items-center justify-center rounded-full border-4 border-[#ffe9b8] bg-[#1d7a4a] text-white shadow-2xl transition active:scale-95">
+            <span className="text-2xl font-black leading-none" aria-hidden="true">A</span>
+            <span className="mt-1 px-1 text-center text-[11px] font-black leading-tight">{interactLabel}</span>
+          </button>
+        )}
 
         {/* janela grande da mochila (exemplo de Cauã): painel
             escuro sobre o mapa, barra superior com o título no
@@ -13696,7 +16195,7 @@ export function App() {
                         style={entry.rarity ? { boxShadow: `inset 0 0 0 2px ${RARITY_BY_ID[entry.rarity].color}` } : undefined}
                         aria-label={entry.aria}
                         onClick={entry.onClick}>
-                        <ItemIcon kind={entry.icon} size={54} />
+                        <ItemIcon kind={entry.icon} size={54} wide={82} fit />
                         {entry.tag && entry.rarity && (
                           <span className="absolute left-1 top-1 rounded px-1 text-[8px] font-black leading-tight text-[#241a10]"
                             style={{ backgroundColor: RARITY_BY_ID[entry.rarity].color }}>{entry.tag}</span>
@@ -13850,20 +16349,32 @@ export function App() {
               </div>
               <div className="rounded-[3px] border-2 border-[#8a8272]/70 bg-[#24231f] px-1.5 py-0.5 shadow-[inset_0_2px_5px_rgba(0,0,0,0.7)]"
                 aria-label={companionActive
-                  ? `Party: ${COMPANION_NAME}, nível ${hero.level}, vida ${companionHp} de ${companionMaxHp(hero.level)}, ${companionWaiting ? `esperando em ${AREAS[companionWaitingArea].name}` : "seguindo você"}`
+                  ? `Party: ${companionDisplayName(companionKind)}, nível ${partyLevel}, vida ${partyHp} de ${partyMaxHp}${activePet && activePetProg ? `, experiência ${activePetProg.xp} de ${petXpNext(activePetProg.level)}, bônus ${petBonusLabel(activePet, activePetProg.level)}` : ""}, ${companionKind === "caua" && companionWaiting ? `esperando em ${AREAS[companionWaitingArea].name}` : partyHp <= 0 ? "caído, volta já" : "seguindo você"}`
                   : "Party: só você por enquanto"}>
                 {companionActive ? (
                   <>
                     <p className="flex items-baseline justify-between gap-1 text-[10px] font-black leading-tight text-[#b8fff2]">
-                      <span className="truncate">{COMPANION_NAME}</span>
-                      <span className="shrink-0 text-white/85">{companionHp}/{companionMaxHp(hero.level)}</span>
+                      <span className="truncate">{companionDisplayName(companionKind)} <span className="text-[#ffd23e]">Nv.{partyLevel}</span></span>
+                      <span className="shrink-0 text-white/85">{partyHp}/{partyMaxHp}</span>
                     </p>
                     <span className="mt-0.5 block h-1.5 overflow-hidden rounded-full border border-black/80 bg-[#3a0f0c]">
-                      <span className="block h-full bg-gradient-to-r from-[#2ea86a] to-[#7dff8a] transition-all duration-500"
-                        style={{ width: `${Math.max(0, (companionHp / companionMaxHp(hero.level)) * 100)}%` }} />
+                      <span className={`block h-full transition-all duration-500 ${partyHp / Math.max(1, partyMaxHp) > 0.35 ? "bg-gradient-to-r from-[#2ea86a] to-[#7dff8a]" : "bg-gradient-to-r from-[#c93a26] to-[#ff8a70]"}`}
+                        style={{ width: `${Math.max(0, (partyHp / Math.max(1, partyMaxHp)) * 100)}%` }} />
                     </span>
                     <p className="truncate text-[9px] font-bold leading-tight text-white/70">
-                      {companionWaiting ? `Esperando em ${AREAS[companionWaitingArea].name}` : "Seguindo você"}
+                      {companionKind === "caua" && companionWaiting
+                        ? `Esperando em ${AREAS[companionWaitingArea].name}`
+                        : activePet && activePetProg
+                          ? partyHp <= 0
+                            ? "Caído · volta já"
+                            : `${petBonusLabel(activePet, activePetProg.level)
+                                .replace(" de dano do dono", " dano")
+                                .replace(" de chance de drop", " drop")
+                                .replace(" de ouro de monstro", " ouro")
+                                .replace(" de defesa do dono", " defesa")
+                                .replace(" de XP do dono", " XP")
+                                .replace(" de vida máxima do dono", " vida máx")} · XP ${activePetProg.xp}/${petXpNext(activePetProg.level)}`
+                          : "Seguindo você"}
                     </p>
                   </>
                 ) : (
@@ -13887,11 +16398,19 @@ export function App() {
                   )}
                 </button>
                 <button type="button" onClick={() => toggleMount()}
-                  aria-label={hero.mounted ? "Desmontar da Raposa de Fogo" : "Montar na Raposa de Fogo"}
+                  aria-label={hero.mounted
+                    ? `Desmontar de ${MOUNT_NAMES[hero.mountKind ?? "raposa"]}`
+                    : mountWaitsOutside(area)
+                      ? `Montar em ${MOUNT_NAMES[hero.mountKind ?? "raposa"]} — ela espera ${mountWaitPlace(area)}`
+                      : `Montar em ${MOUNT_NAMES[hero.mountKind ?? "raposa"]}`}
                   aria-pressed={!!hero.mounted}
-                  title={hero.mounted ? "Desmontar (R)" : "Montar na Raposa de Fogo (R)"}
+                  title={hero.mounted
+                    ? "Desmontar (R)"
+                    : mountWaitsOutside(area)
+                      ? `${MOUNT_NAMES[hero.mountKind ?? "raposa"]} espera ${mountWaitPlace(area)}`
+                      : `Montar em ${MOUNT_NAMES[hero.mountKind ?? "raposa"]} (R)`}
                   className={`relative flex h-[34px] flex-col items-center justify-center rounded-md border-2 shadow-[0_4px_10px_rgba(0,0,0,0.55),inset_0_2px_4px_rgba(255,233,184,0.3)] outline outline-1 outline-black/80 active:brightness-140 ${hero.mounted ? "border-[#ffd23e] bg-gradient-to-b from-[#8a3a16] to-[#4a1c0a]" : "border-[#c98a2d] bg-gradient-to-b from-[#57452e] to-[#2e2416]"}`}>
-                  <MountIcon size={22} />
+                  <MountIcon size={22} kind={hero.mountKind ?? "raposa"} />
                   <span className="text-[8px] font-black leading-none text-[#ffe9b8]">{hero.mounted ? "Descer" : "Montar"}</span>
                 </button>
                 {/* mochila recortada no lugar dos Pedidos: abre a
@@ -13950,35 +16469,16 @@ export function App() {
               </div>
             </div>
 
-            {/* Guerreiro: as habilidades equipadas de Ataque (em
-                cima) e Defesa (embaixo) utilizáveis nos lugares
-                das antigas caixas ATQ/DEF, com a barra verde da
-                duração e a vermelha da recarga embaixo do ícone.
-                Outras vocações mantêm as caixas de ataque/defesa. */}
+            {/* Árvore (Guerreiro e Mago): as habilidades equipadas
+                de Ataque (em cima) e Defesa (embaixo) utilizáveis
+                nos lugares das antigas caixas ATQ/DEF, com a barra
+                verde da duração e a vermelha da recarga embaixo do
+                ícone. */}
             <div className="vale-bottom-stats flex w-[46px] shrink-0 flex-col gap-1.5 justify-self-center pt-9 sm:w-14"
-              role={hero.vocation === "guerreiro" ? "group" : undefined}
-              aria-label={hero.vocation === "guerreiro"
-                ? "Habilidades equipadas do Guerreiro: Ataque em cima, Defesa embaixo"
-                : undefined}>
-              {hero.vocation === "guerreiro" ? (
-                <>
-                  {renderWarriorSkillSlot("ataque")}
-                  {renderWarriorSkillSlot("defesa")}
-                </>
-              ) : (
-                <>
-                  <div className={`${slotClass} h-[53px] flex-col px-0.5`} aria-label={`Ataque total ${attackTotal}`}>
-                    <span className="text-[9px] font-black uppercase tracking-wide text-[#ffe9b8]/70">Ataque</span>
-                    <span className="text-lg font-black leading-none text-[#ff8a70]">{attackTotal}</span>
-                    <span className="text-[9px] font-bold leading-tight text-[#ffe9b8]/80">ATQ</span>
-                  </div>
-                  <div className={`${slotClass} h-[53px] flex-col px-0.5`} aria-label={`Defesa total ${defenseTotal}, reduz o dano recebido em ${Math.floor(defenseTotal / 2)}`}>
-                    <span className="text-[9px] font-black uppercase tracking-wide text-[#ffe9b8]/70">Defesa</span>
-                    <span className="text-lg font-black leading-none text-[#7ac2ff]">{defenseTotal}</span>
-                    <span className="text-[9px] font-bold leading-tight text-[#ffe9b8]/80">-{Math.floor(defenseTotal / 2)} dano</span>
-                  </div>
-                </>
-              )}
+              role="group"
+              aria-label={`Habilidades equipadas do ${v.label}: Ataque em cima, Defesa embaixo`}>
+              {renderTreeSkillSlot("ataque")}
+              {renderTreeSkillSlot("defesa")}
             </div>
 
             <div className="vale-bottom-bag w-[152px] shrink-0 justify-self-end">
@@ -14061,7 +16561,7 @@ export function App() {
                     style={entry.rarity ? { "--hand-rarity": RARITY_BY_ID[entry.rarity].color } as CSSProperties : undefined}
                     aria-label={entry.aria}
                     onClick={entry.onClick}>
-                    <ItemIcon kind={entry.icon} size={32} />
+                    <ItemIcon kind={entry.icon} size={32} wide={62} fit />
                     {entry.tag && entry.rarity && (
                       <span className="absolute left-0.5 top-0.5 rounded px-0.5 text-[7px] font-black leading-tight text-[#241a10]"
                         style={{ backgroundColor: RARITY_BY_ID[entry.rarity].color }}>{entry.tag}</span>
@@ -14088,7 +16588,7 @@ export function App() {
             className="mx-auto flex h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-[3px] border-[#17130d] bg-[#575343] shadow-2xl outline outline-1 outline-[#c98a2d]/70">
             {/* barra superior: seta dupla de voltar, nome do herói, X para o jogo
                 (a árvore do Guerreiro tem cabeçalho próprio, sem esta barra) */}
-            {!warriorTreeScreen && (
+            {!treeScreen && (
             <div className="relative flex shrink-0 items-center gap-1 border-b-[3px] border-black/70 bg-gradient-to-b from-[#4b4b4b] via-[#333333] to-[#202020] px-1.5 py-1 shadow-[inset_0_2px_0_rgba(255,255,255,0.18)]">
               <span aria-hidden="true" className="pointer-events-none absolute inset-1 rounded-lg border border-[#8a8272]/50" />
               <button type="button"
@@ -14125,7 +16625,7 @@ export function App() {
             </div>
             )}
 
-            <div className={warriorTreeScreen ? "min-h-0 flex-1 overflow-hidden" : "min-h-0 flex-1 overflow-y-auto"}>
+            <div className={treeScreen ? "min-h-0 flex-1 overflow-hidden" : "min-h-0 flex-1 overflow-y-auto"}>
               {heroPage === "lista" && (
                 <>
                   <div className="flex items-center gap-3 border-b border-black/40 bg-[#4a463c] px-4 py-2">
@@ -14183,9 +16683,9 @@ export function App() {
                       },
                       {
                         page: "habilidades" as HeroPage, label: "Habilidades",
-                        sub: hero.vocation === "guerreiro" && warriorPtsLeft > 0
-                          ? `${warriorPtsLeft} ponto(s) de habilidade para gastar!`
-                          : `${v.skill} · ${v.skillCost} MP`,
+                        sub: treePtsLeft > 0
+                          ? `${treePtsLeft} ponto(s) de habilidade para gastar!`
+                          : `${v.skill} · ${v.skill2}`,
                         icon: (
                           <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
                             <path d="M34 5 L43 14 L22 35 L13 26 Z" fill="#e8eef7" stroke="#5a3a00" strokeWidth="2.4" strokeLinejoin="round" />
@@ -14198,8 +16698,17 @@ export function App() {
                       },
                       {
                         page: "montaria" as HeroPage, label: "Montaria",
-                        sub: hero.mounted ? "Raposa de Fogo · você está montado" : "Raposa de Fogo · a pé",
-                        icon: <MountIcon size={46} />,
+                        sub: `${MOUNT_NAMES[hero.mountKind ?? "raposa"]} · ${hero.mounted ? "você está montado" : "a pé"}`,
+                        icon: <MountIcon size={46} kind={hero.mountKind ?? "raposa"} />,
+                      },
+                      {
+                        page: "mascote" as HeroPage, label: "Mascote",
+                        sub: activePet && activePetProg
+                          ? `${ACOMPANHANTE_NAMES[activePet]} Nv.${activePetProg.level} · ${petBonusLabel(activePet, activePetProg.level)}`
+                          : companionKind === "caua"
+                            ? `Cauã jr · ${companionWaiting ? `esperando em ${AREAS[companionWaitingArea].name}` : "seguindo você"}`
+                            : "Nenhum · você anda sozinho",
+                        icon: <PetPreview kind={activePet ?? "goblin"} width={46} height={52} cycle={false} />,
                       },
                       {
                         page: "conquistas" as HeroPage, label: "Conquistas",
@@ -14219,7 +16728,10 @@ export function App() {
                           playSound(700);
                           /* Habilidades sempre abre na lista; o
                              Treino é pelo botão do rodapé dela */
-                          if (item.page === "habilidades") setWarriorViewTab("arvore");
+                          if (item.page === "habilidades") {
+                            setTreeViewTab("arvore");
+                            setSelectedTreeSkill(hero.vocation === "mago" ? "chama-arcana" : "golpe-poderoso");
+                          }
                           setHeroPage(item.page);
                         }}
                         aria-label={`${item.label}: ${item.sub}`}
@@ -14367,9 +16879,9 @@ export function App() {
                       const def = equipById(hero.equipped?.[slot]);
                       return (
                         <div key={slot} className={`flex items-center gap-3 px-3 py-2 ${i % 2 === 0 ? "bg-[#4a463c]" : "bg-[#454136]"} ${i > 0 ? "border-t border-[#97907c]/50" : ""}`}>
-                          <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border-2 border-[#171008] bg-gradient-to-b from-[#5a4f3d] to-[#3d3428]"
+                          <span aria-hidden="true" className={`flex h-11 shrink-0 items-center justify-center rounded-lg border-2 border-[#171008] bg-gradient-to-b from-[#5a4f3d] to-[#3d3428] ${def && (isEspadaNovaIcon(def.icon) || isCajadoNovoIcon(def.icon)) ? "w-[68px]" : "w-11"}`}
                             style={def ? { borderColor: rarityOf(def).color } : undefined}>
-                            {def ? <ItemIcon kind={def.icon} size={32} /> : <span className="text-[9px] font-black uppercase text-[#ffe9b8]/60">Vazio</span>}
+                            {def ? <ItemIcon kind={def.icon} size={32} wide={60} /> : <span className="text-[9px] font-black uppercase text-[#ffe9b8]/60">Vazio</span>}
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">
@@ -14476,25 +16988,25 @@ export function App() {
               )}
 
               {heroPage === "habilidades" && (
-                <div className={warriorTreeScreen ? "h-full p-1.5 sm:p-2" : "px-4 py-4"}>
-                  {!warriorTreeScreen && (
+                <div className={treeScreen ? "h-full p-1.5 sm:p-2" : "px-4 py-4"}>
+                  {!treeScreen && (
                     <>
                       <h2 className="text-2xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Habilidades</h2>
                       <p className="mt-1 text-sm font-semibold text-[#e6ddc4]">O que {hero.name} já sabe fazer em batalha, como {v.label} nível {hero.level}.</p>
-                      {hero.vocation === "guerreiro" && warriorViewTab === "treino" && (
-                        <button type="button" onClick={() => { playSound(640); setWarriorViewTab("arvore"); }}
-                          aria-label="Voltar à Árvore de Habilidades do Guerreiro"
+                      {treeViewTab === "treino" && (
+                        <button type="button" onClick={() => { playSound(640); setTreeViewTab("arvore"); }}
+                          aria-label={`Voltar à Árvore de Habilidades do ${v.label}`}
                           className="mt-3 min-h-11 rounded-xl border-[3px] border-[#171008] bg-gradient-to-b from-[#4a3418] to-[#241708] px-4 text-sm font-black text-[#ffd95e] shadow-[inset_0_0_0_2px_#c98a2d] active:scale-95">
                           ‹ Árvore de Habilidades
                         </button>
                       )}
                     </>
                   )}
-                  {hero.vocation === "guerreiro" && warriorViewTab === "arvore" && (() => {
-                    const selDef = warriorSkillDef(selectedWarriorSkill);
-                    const selLvl = warriorLevels[selectedWarriorSkill] ?? 0;
-                    const selBranch = WARRIOR_BRANCHES.find((b) => b.id === selDef.branch) ?? WARRIOR_BRANCHES[0]!;
-                    const buyCheck = canBuyWarriorSkill(warriorLevels, selectedWarriorSkill, hero.level);
+                  {treeViewTab === "arvore" && (() => {
+                    const selDef = treeDefOf(hero.vocation, selectedTreeSkill);
+                    const selLvl = treeLevels[selDef.id] ?? 0;
+                    const selBranch = treeBranchesOf(hero.vocation).find((b) => b.id === selDef.branch) ?? treeBranchesOf(hero.vocation)[0]!;
+                    const buyCheck = canBuyTreeSkill(hero, selDef.id);
                     return (
                       <div className="warrior-tree warrior-tree-screen"
                         style={{ "--warrior-backdrop": `url("${new URL(backdropHabilidadesUrl, document.baseURI).href}")` } as CSSProperties}>
@@ -14505,7 +17017,7 @@ export function App() {
                             (pontos e o botão Treino ficam no rodapé) */}
                         <div className="warrior-title-row">
                           <button type="button" className="warrior-nav-btn"
-                            onClick={() => { playSound(520); setWarriorDetailOpen(false); setWarriorDetailInfoOpen(false); setHeroPage("lista"); }}
+                            onClick={() => { playSound(520); setTreeDetailOpen(false); setTreeDetailInfoOpen(false); setHeroPage("lista"); }}
                             aria-label="Voltar à lista do menu do herói" title="Voltar">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3 L6 12 L15 21" fill="none" stroke="#ffd23e" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
                           </button>
@@ -14524,9 +17036,9 @@ export function App() {
                             visual — sistema, efeitos, pré-requisitos, pontos,
                             save e reset são os mesmos de antes. */}
                         <div className="warrior-list" aria-label="Habilidades em lista">
-                          {WARRIOR_BRANCHES.map((branch) => {
-                            const branchSkills = WARRIOR_SKILLS.filter((sk) => sk.branch === branch.id);
-                            const branchPts = branchSkills.reduce((sum, sk) => sum + (warriorLevels[sk.id] ?? 0), 0);
+                          {treeBranchesOf(hero.vocation).map((branch) => {
+                            const branchSkills = treeDefsOf(hero.vocation).filter((sk) => sk.branch === branch.id);
+                            const branchPts = branchSkills.reduce((sum, sk) => sum + (treeLevels[sk.id] ?? 0), 0);
                             return (
                             <section key={branch.id} className={`warrior-section warrior-section-${branch.id}`}
                               aria-label={`Seção ${branch.label}`}>
@@ -14536,6 +17048,8 @@ export function App() {
                                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3 L17 16 L15.4 17.6 L3 6 Z" fill="#e8eef7" /><path d="M20 3 L7 16 L8.6 17.6 L21 6 Z" fill="#c7d2e0" /><rect x="3" y="16" width="5" height="3" transform="rotate(-45 5.5 17.5)" fill="#ffd23e" /><rect x="16" y="16" width="5" height="3" transform="rotate(45 18.5 17.5)" fill="#ffd23e" /></svg>
                                 ) : branch.id === "defesa" ? (
                                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L20 5 V12 C20 17 16 20 12 22 C8 20 4 17 4 12 V5 Z" fill="#7ac2ff" stroke="#0d2c66" strokeWidth="1.6" /><path d="M12 5 L17 7 V12 C17 15 15 17 12 18.6 C9 17 7 15 7 12 V7 Z" fill="#3d8bff" /></svg>
+                                ) : hero.vocation === "mago" ? (
+                                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L14.2 9.8 L22 12 L14.2 14.2 L12 22 L9.8 14.2 L2 12 L9.8 9.8 Z" fill="#d8a6ff" stroke="#2a1450" strokeWidth="1.4" strokeLinejoin="round" /><circle cx="12" cy="12" r="2.2" fill="#fff" /></svg>
                                 ) : (
                                   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="18" fill="#4dff5e" stroke="#073a17" strokeWidth="1.6" /><rect x="3" y="9" width="18" height="6" fill="#4dff5e" stroke="#073a17" strokeWidth="1.6" /></svg>
                                 )}
@@ -14543,19 +17057,19 @@ export function App() {
                                 <span className="warrior-section-pts">{branchPts} ponto{branchPts === 1 ? "" : "s"}</span>
                               </p>
                               {branchSkills.map((sk) => {
-                                const lvl = warriorLevels[sk.id] ?? 0;
-                                const locked = !!sk.prereq && (warriorLevels[sk.prereq.id] ?? 0) < sk.prereq.level;
-                                const selected = selectedWarriorSkill === sk.id;
-                                const canEvolve = !locked && lvl < 5 && warriorPtsLeft > 0;
+                                const lvl = treeLevels[sk.id] ?? 0;
+                                const locked = !!sk.prereq && (treeLevels[sk.prereq.id] ?? 0) < sk.prereq.level;
+                                const selected = selectedTreeSkill === sk.id;
+                                const canEvolve = !locked && lvl < 5 && treePtsLeft > 0;
                                 return (
                                   <button key={sk.id} type="button"
-                                    onClick={() => { playSound(640); setSelectedWarriorSkill(sk.id); setWarriorNotice(""); setWarriorDetailInfoOpen(false); setWarriorDetailOpen(true); }}
-                                    aria-label={`${sk.name}, seção ${branch.label}, nível ${lvl} de 5, ${lvl} de 5 estrelas${locked && sk.prereq ? `, bloqueada: precisa de ${warriorSkillDef(sk.prereq.id).name} nível ${sk.prereq.level}` : lvl >= 5 ? ", nível máximo" : ", disponível"}. Toque para abrir a tela da habilidade`}
+                                    onClick={() => { playSound(640); setSelectedTreeSkill(sk.id); setTreeNotice(""); setTreeDetailInfoOpen(false); setTreeDetailOpen(true); }}
+                                    aria-label={`${sk.name}, seção ${branch.label}, nível ${lvl} de 5, ${lvl} de 5 estrelas${locked && sk.prereq ? `, bloqueada: precisa de ${treeDefOf(hero.vocation, sk.prereq.id).name} nível ${sk.prereq.level}` : lvl >= 5 ? ", nível máximo" : ", disponível"}. Toque para abrir a tela da habilidade`}
                                     aria-pressed={selected}
                                     className={`warrior-row warrior-row-${branch.id} ${locked ? "warrior-row-locked" : ""} ${selected ? "warrior-row-selected" : ""}`}>
                                     <span aria-hidden="true" className={`warrior-row-icon warrior-frame ${canEvolve ? "warrior-row-icon-ready" : ""}`}>
                                       <img className="warrior-frame-img" src={molduraHabilidadeUrl} alt="" />
-                                      <img className="warrior-frame-skill" src={WARRIOR_SKILL_ICON_URLS[sk.id]} alt="" />
+                                      <img className="warrior-frame-skill" src={TREE_SKILL_ICON_URLS[sk.id]} alt="" />
                                       {locked && (
                                         <span className="warrior-lock">
                                           <svg viewBox="0 0 24 24" className="h-4 w-4"><path d="M7 11 V8 a5 5 0 0 1 10 0 v3" fill="none" stroke="#171008" strokeWidth="3" /><rect x="5" y="11" width="14" height="9" fill="#171008" /><circle cx="12" cy="15.5" r="2" fill="#ffd23e" /></svg>
@@ -14573,7 +17087,7 @@ export function App() {
                                       </span>
                                       {locked && sk.prereq && (
                                         <span className="warrior-row-prereq">
-                                          Precisa de {warriorSkillDef(sk.prereq.id).name} nível {sk.prereq.level}
+                                          Precisa de {treeDefOf(hero.vocation, sk.prereq.id).name} nível {sk.prereq.level}
                                         </span>
                                       )}
                                     </span>
@@ -14582,7 +17096,7 @@ export function App() {
                                       <span className="warrior-row-status">
                                         {locked ? "Bloqueada ›"
                                           : sk.kind === "buff" && sk.branch !== "vitalidade"
-                                            && equippedWarriorSkillId(warriorLevels, warriorEquippedOf(hero), sk.branch) === sk.id
+                                            && equippedTreeSkillId(hero, sk.branch) === sk.id
                                             ? "No mapa ›"
                                             : lvl >= 5 ? "Máximo ›" : canEvolve ? "Aumentar ›" : "Abrir ›"}
                                       </span>
@@ -14600,39 +17114,39 @@ export function App() {
                             agora é na tela da habilidade) */}
                         <div className="warrior-footer warrior-footer-list">
                           <p className="warrior-footer-total"
-                            aria-label={`Pontos restantes: ${warriorPtsLeft} de ${warriorPointsTotal(hero.level)}`}>
+                            aria-label={`Pontos restantes: ${treePtsLeft} de ${warriorPointsTotal(hero.level)}`}>
                             <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden="true"><path d="M12 2 L14.7 8.6 L21.8 9.3 L16.4 13.9 L18.1 20.8 L12 17 L5.9 20.8 L7.6 13.9 L2.2 9.3 L9.3 8.6 Z" fill="#3d8bff" stroke="#0d2c66" strokeWidth="1.4" /></svg>
-                            <span>Pontos restantes: <b>{warriorPtsLeft}</b></span>
+                            <span>Pontos restantes: <b>{treePtsLeft}</b></span>
                           </p>
                           <button type="button" className="warrior-training-footer-btn"
                             onClick={() => {
                               playSound(640);
-                              setWarriorDetailOpen(false);
-                              setWarriorDetailInfoOpen(false);
-                              setConfirmWarriorReset(false);
-                              setWarriorNotice("");
-                              setWarriorViewTab("treino");
+                              setTreeDetailOpen(false);
+                              setTreeDetailInfoOpen(false);
+                              setConfirmTreeReset(false);
+                              setTreeNotice("");
+                              setTreeViewTab("treino");
                             }}
-                            aria-label="Treino: ver o treinamento de combate do Guerreiro">
+                            aria-label={`Treino: ver o treinamento de combate do ${v.label}`}>
                             <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden="true"><path d="M4 3 L17 16 L15.4 17.6 L3 6 Z" fill="#e8eef7" /><path d="M20 3 L7 16 L8.6 17.6 L21 6 Z" fill="#c7d2e0" /><rect x="3" y="16" width="5" height="3" transform="rotate(-45 5.5 17.5)" fill="#ffd23e" /><rect x="16" y="16" width="5" height="3" transform="rotate(45 18.5 17.5)" fill="#ffd23e" /></svg>
                             Treino
                           </button>
                           <button type="button" className="warrior-reset-btn"
                             onClick={() => {
-                              if (warriorPointsSpent(warriorLevels) <= 0) {
-                                setWarriorNotice("Nenhum ponto gasto ainda na árvore.");
+                              if (treePointsSpentOf(hero) <= 0) {
+                                setTreeNotice("Nenhum ponto gasto ainda na árvore.");
                                 return;
                               }
                               playSound(520);
-                              setConfirmWarriorReset(true);
+                              setConfirmTreeReset(true);
                             }}
-                            aria-label="Redefinir árvore do Guerreiro de graça e devolver todos os pontos">
+                            aria-label={`Redefinir árvore do ${v.label} de graça e devolver todos os pontos`}>
                             <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden="true"><path d="M20 12 a8 8 0 1 1-2.3-5.6" fill="none" stroke="#ffd23e" strokeWidth="2.8" strokeLinecap="round" /><path d="M20.5 2.8 L20.4 8 L15.4 6.6 Z" fill="#ffd23e" /></svg>
                             Redefinir
                           </button>
                         </div>
-                        {warriorNotice && !warriorDetailOpen && (
-                          <p role="status" className="warrior-status-line">{warriorNotice}</p>
+                        {treeNotice && !treeDetailOpen && (
+                          <p role="status" className="warrior-status-line">{treeNotice}</p>
                         )}
                         {/* tela de detalhe da habilidade (organização
                             do vídeo): descrição, estrelas e pontos
@@ -14640,9 +17154,9 @@ export function App() {
                             Maximizar / Detalhes, com 5 estrelas só
                             Escolher / Detalhes. Arte e números são os
                             nossos, do sistema real. */}
-                        {warriorDetailOpen && (() => {
+                        {treeDetailOpen && (() => {
                           const maximizeCount = buyCheck.ok
-                            ? Math.min(5 - selLvl, warriorPtsLeft) : 0;
+                            ? Math.min(5 - selLvl, treePtsLeft) : 0;
                           const maximizeTarget = selLvl + maximizeCount;
                           const kindLabel = selDef.kind === "buff" ? "Buff por tempo" : "Passiva";
                           return (
@@ -14650,7 +17164,7 @@ export function App() {
                             aria-label={`Tela da habilidade ${selDef.name}, nível ${selLvl} de 5`}>
                             <div className="warrior-title-row">
                               <button type="button" className="warrior-nav-btn"
-                                onClick={() => { playSound(520); setWarriorDetailOpen(false); setWarriorDetailInfoOpen(false); }}
+                                onClick={() => { playSound(520); setTreeDetailOpen(false); setTreeDetailInfoOpen(false); }}
                                 aria-label="Voltar à lista de habilidades" title="Voltar">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3 L6 12 L15 21" fill="none" stroke="#ffd23e" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
                               </button>
@@ -14658,7 +17172,7 @@ export function App() {
                                 <h3>{selDef.name}</h3>
                               </div>
                               <button type="button" className="warrior-nav-btn warrior-close-btn"
-                                onClick={() => { playSound(520); setWarriorDetailOpen(false); setWarriorDetailInfoOpen(false); }}
+                                onClick={() => { playSound(520); setTreeDetailOpen(false); setTreeDetailInfoOpen(false); }}
                                 aria-label={`Fechar a tela de ${selDef.name} e voltar à lista`} title="Fechar">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 L19 19 M19 5 L5 19" stroke="#fff" strokeWidth="4.4" strokeLinecap="round" /></svg>
                               </button>
@@ -14667,7 +17181,7 @@ export function App() {
                               <div className={`warrior-skill-hero warrior-skill-hero-${selDef.branch}`}>
                                 <span className="warrior-skill-icon warrior-frame" aria-hidden="true">
                                   <img className="warrior-frame-img" src={molduraHabilidadeUrl} alt="" />
-                                  <img className="warrior-frame-skill" src={WARRIOR_SKILL_ICON_URLS[selDef.id]} alt="" />
+                                  <img className="warrior-frame-skill" src={TREE_SKILL_ICON_URLS[selDef.id]} alt="" />
                                   <span className="warrior-detail-badge">{selLvl}/5</span>
                                 </span>
                                 <span className="warrior-stars warrior-skill-stars" role="img"
@@ -14692,31 +17206,31 @@ export function App() {
                                 {selLvl >= 5 && <span className="warrior-effect-next"> · Domínio completo.</span>}
                               </p>
                               <p className="warrior-skill-points"
-                                aria-label={`Pontos restantes: ${warriorPtsLeft} de ${warriorPointsTotal(hero.level)}${selLvl < 5 ? `. Faltam ${5 - selLvl} estrela(s) para o máximo` : ". Habilidade no nível máximo"}`}>
+                                aria-label={`Pontos restantes: ${treePtsLeft} de ${warriorPointsTotal(hero.level)}${selLvl < 5 ? `. Faltam ${5 - selLvl} estrela(s) para o máximo` : ". Habilidade no nível máximo"}`}>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 L14.7 8.6 L21.8 9.3 L16.4 13.9 L18.1 20.8 L12 17 L5.9 20.8 L7.6 13.9 L2.2 9.3 L9.3 8.6 Z" fill="#3d8bff" stroke="#0d2c66" strokeWidth="1.4" /></svg>
-                                <span aria-hidden="true">Pontos restantes: <b>{warriorPtsLeft}</b>
+                                <span aria-hidden="true">Pontos restantes: <b>{treePtsLeft}</b>
                                   {selLvl < 5
                                     ? <span className="warrior-skill-points-sub"> · faltam {5 - selLvl} estrela{5 - selLvl === 1 ? "" : "s"} p/ o máximo</span>
                                     : <span className="warrior-skill-points-sub"> · nível máximo</span>}
                                 </span>
                               </p>
-                              {warriorNotice && (
-                                <p role="status" className="warrior-skill-notice">{warriorNotice}</p>
+                              {treeNotice && (
+                                <p role="status" className="warrior-skill-notice">{treeNotice}</p>
                               )}
                               {!buyCheck.ok && selLvl < 5 && (
                                 <p role="status" className="warrior-skill-blocked">{buyCheck.reason}</p>
                               )}
-                              {warriorDetailInfoOpen && (
+                              {treeDetailInfoOpen && (
                                 <div className="warrior-skill-info" aria-label={`Informações completas de ${selDef.name}`}>
                                   <p className="warrior-skill-info-title">Detalhes da habilidade</p>
                                   <p className="warrior-meta-line">
                                     Pré-requisito: {selDef.prereq
-                                      ? `${warriorSkillDef(selDef.prereq.id).name} nível ${selDef.prereq.level} (está no ${warriorLevels[selDef.prereq.id] ?? 0})`
+                                      ? `${treeDefOf(hero.vocation, selDef.prereq.id).name} nível ${selDef.prereq.level} (está no ${treeLevels[selDef.prereq.id] ?? 0})`
                                       : "nenhum"}
                                     {" · "}{kindLabel}
                                     {selDef.mana > 0 ? ` · Custo: ${selDef.mana} MP` : ""}
                                     {selDef.kind === "buff"
-                                      ? ` · Dura ${warriorSkillDurationSec(selDef, Math.max(1, selLvl))}s · Recarga: ${selDef.cooldownSec}s depois que acabar`
+                                      ? ` · Dura ${treeSkillDurationSec(selDef, Math.max(1, selLvl))}s · Recarga: ${selDef.cooldownSec}s depois que acabar`
                                       : selDef.cooldownSec > 0
                                         ? ` · Recarga: ${selDef.cooldownSec} segundos`
                                         : " · Sempre ligada"}
@@ -14743,13 +17257,13 @@ export function App() {
                             </div>
                             {selDef.kind === "buff" && selLvl > 0 && selLvl < 5 && (() => {
                               const branch = selDef.branch === "defesa" ? "defesa" : "ataque";
-                              const isEquipped = equippedWarriorSkillId(
-                                warriorLevels, warriorEquippedOf(hero), branch) === selDef.id;
+                              const isEquipped = equippedTreeSkillId(
+                                hero, branch) === selDef.id;
                               return (
                                 <button type="button"
                                   className={`warrior-skill-btn warrior-equip-btn ${isEquipped ? "warrior-skill-btn-info" : "warrior-skill-btn-choose"}`}
                                   disabled={isEquipped}
-                                  onClick={() => chooseWarriorSkill(selDef.id)}
+                                  onClick={() => chooseTreeSkill(selDef.id)}
                                   aria-label={isEquipped
                                     ? `${selDef.name} já é a habilidade de ${branch === "ataque" ? "Ataque" : "Defesa"} equipada no botão do mapa`
                                     : `Escolher ${selDef.name} como a habilidade de ${branch === "ataque" ? "Ataque" : "Defesa"} do botão do mapa`}>
@@ -14769,13 +17283,13 @@ export function App() {
                               {selLvl >= 5 ? (
                                 <button type="button" className="warrior-skill-btn warrior-skill-btn-choose"
                                   onClick={() => {
-                                    setWarriorDetailOpen(false);
-                                    setWarriorDetailInfoOpen(false);
+                                    setTreeDetailOpen(false);
+                                    setTreeDetailInfoOpen(false);
                                     if (selDef.kind === "buff") {
-                                      chooseWarriorSkill(selDef.id);
+                                      chooseTreeSkill(selDef.id);
                                     } else {
                                       playSound(760);
-                                      setWarriorNotice(`${selDef.name} escolhida — nível máximo (5/5), já vale no combate.`);
+                                      setTreeNotice(`${selDef.name} escolhida — nível máximo (5/5), já vale no combate.`);
                                     }
                                   }}
                                   aria-label={selDef.kind === "buff"
@@ -14790,9 +17304,9 @@ export function App() {
                               ) : (
                                 <>
                                   <button type="button" className="warrior-skill-btn warrior-skill-btn-up"
-                                    onClick={() => buyWarriorSkill(selectedWarriorSkill)}
+                                    onClick={() => buyTreeSkill(selDef.id)}
                                     disabled={!buyCheck.ok}
-                                    aria-label={`Aumentar ${selDef.name} para o nível ${selLvl + 1} de 5 por 1 ponto de habilidade${buyCheck.ok ? `. Restam ${warriorPtsLeft} ponto(s)` : `. ${buyCheck.reason}`}`}>
+                                    aria-label={`Aumentar ${selDef.name} para o nível ${selLvl + 1} de 5 por 1 ponto de habilidade${buyCheck.ok ? `. Restam ${treePtsLeft} ponto(s)` : `. ${buyCheck.reason}`}`}>
                                     <span className="warrior-skill-btn-main">
                                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L20 12 H15 V21 H9 V12 H4 Z" fill="#ffd23e" stroke="#5a3a00" strokeWidth="1.4" /></svg>
                                       Aumentar
@@ -14800,9 +17314,9 @@ export function App() {
                                     <span className="warrior-skill-btn-sub">+1 estrela · 1 ponto</span>
                                   </button>
                                   <button type="button" className="warrior-skill-btn warrior-skill-btn-max"
-                                    onClick={() => maximizeWarriorSkill(selectedWarriorSkill)}
+                                    onClick={() => maximizeTreeSkill(selDef.id)}
                                     disabled={!buyCheck.ok || maximizeCount < 1}
-                                    aria-label={`Maximizar ${selDef.name}${maximizeCount > 0 ? ` até o nível ${maximizeTarget} de 5 usando ${maximizeCount} ponto(s)` : ""}${buyCheck.ok ? `. Restam ${warriorPtsLeft} ponto(s)` : `. ${buyCheck.reason}`}`}>
+                                    aria-label={`Maximizar ${selDef.name}${maximizeCount > 0 ? ` até o nível ${maximizeTarget} de 5 usando ${maximizeCount} ponto(s)` : ""}${buyCheck.ok ? `. Restam ${treePtsLeft} ponto(s)` : `. ${buyCheck.reason}`}`}>
                                     <span className="warrior-skill-btn-main">
                                       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 14 L12 6 L19 14" fill="none" stroke="#ffd23e" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /><path d="M5 20 L12 12 L19 20" fill="none" stroke="#ffd23e" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
                                       Maximizar
@@ -14816,31 +17330,31 @@ export function App() {
                                 </>
                               )}
                               <button type="button" className="warrior-skill-btn warrior-skill-btn-info"
-                                onClick={() => { playSound(640); setWarriorDetailInfoOpen((open) => !open); }}
-                                aria-expanded={warriorDetailInfoOpen}
-                                aria-label={`${warriorDetailInfoOpen ? "Ocultar" : "Ver"} detalhes de ${selDef.name}: efeito em cada nível, pré-requisito, custo e recarga`}>
+                                onClick={() => { playSound(640); setTreeDetailInfoOpen((open) => !open); }}
+                                aria-expanded={treeDetailInfoOpen}
+                                aria-label={`${treeDetailInfoOpen ? "Ocultar" : "Ver"} detalhes de ${selDef.name}: efeito em cada nível, pré-requisito, custo e recarga`}>
                                 <span className="warrior-skill-btn-main">
                                   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#ffd23e" strokeWidth="2.6" /><rect x="10.8" y="10.5" width="2.4" height="6.5" fill="#ffd23e" /><circle cx="12" cy="7.2" r="1.7" fill="#ffd23e" /></svg>
                                   Detalhes
                                 </span>
-                                <span className="warrior-skill-btn-sub">{warriorDetailInfoOpen ? "Ocultar informações" : "Mais informações"}</span>
+                                <span className="warrior-skill-btn-sub">{treeDetailInfoOpen ? "Ocultar informações" : "Mais informações"}</span>
                               </button>
                             </div>
                           </div>
                           );
                         })()}
-                        {confirmWarriorReset && (
+                        {confirmTreeReset && (
                           <div className="warrior-reset-confirm" role="alertdialog" aria-label="Confirmar redefinir a árvore">
                             <p className="text-center text-[13px] font-black leading-snug text-white">
-                              Redefinir a árvore de graça? Todos os {warriorPointsSpent(warriorLevels)} ponto(s) voltam, os bônus saem na hora e seu HP fica no mínimo 1.
+                              Redefinir a árvore de graça? Todos os {treePointsSpentOf(hero)} ponto(s) voltam, os bônus saem na hora e seu HP fica no mínimo 1.
                             </p>
                             <div className="mt-2 grid grid-cols-2 gap-2">
-                              <button type="button" onClick={resetWarriorSkills}
-                                aria-label="Confirmar reset gratuito da árvore do Guerreiro"
+                              <button type="button" onClick={resetTreeSkills}
+                                aria-label={`Confirmar reset gratuito da árvore do ${v.label}`}
                                 className="min-h-[52px] rounded-md border-[3px] border-black bg-[#c93a26] px-3 py-2.5 text-[15px] font-black text-white active:scale-95">
                                 Sim, redefinir
                               </button>
-                              <button type="button" onClick={() => setConfirmWarriorReset(false)}
+                              <button type="button" onClick={() => setConfirmTreeReset(false)}
                                 aria-label="Cancelar reset da árvore"
                                 className="min-h-[52px] rounded-md border-[3px] border-black bg-[#4a463c] px-3 py-2.5 text-[15px] font-black text-white active:scale-95">
                                 Cancelar
@@ -14851,33 +17365,62 @@ export function App() {
                       </div>
                     );
                   })()}
-                  {(hero.vocation !== "guerreiro" || warriorViewTab === "treino") && (
+                  {treeViewTab === "treino" && (
                   <>
                   <div className="mt-3 space-y-2">
                     <div className="flex items-center gap-3 rounded-2xl border-2 border-[#97907c]/70 bg-[#4a463c] p-3">
-                      <span className="shrink-0 rounded-xl border-2 border-[#171008] bg-[#2b2118] p-1.5"><ItemIcon kind={weaponKind} size={44} /></span>
+                      <span className="shrink-0 rounded-xl border-2 border-[#171008] bg-[#2b2118] p-1.5"><ItemIcon kind={weaponKind} size={44} wide={72} /></span>
                       <div className="min-w-0 flex-1">
                         <p className="text-lg font-black text-white">Ataque básico</p>
-                        <p className="text-sm font-semibold text-[#e6ddc4]">Golpe com {weaponDef?.name ?? "sua arma"}. Sem custo de mana, com 12% de chance de acerto crítico.</p>
+                        <p className="text-sm font-semibold text-[#e6ddc4]">Golpe com {weaponDef?.name ?? "sua arma"}. Sem custo de mana, com 12% de chance de acerto crítico.{isRangedVocation(hero.vocation)
+                          ? ` Como ${v.label}, você ataca a até 2 blocos de distância, sem precisar encostar no monstro.`
+                          : " Corpo a corpo: encoste no monstro para bater."}</p>
                       </div>
                       <b className="shrink-0 text-right text-[#ff8a70]">{basicMin}–{basicMax}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
                     </div>
+                    {hero.vocation === "guerreiro" && (
+                      <div className="flex items-center gap-3 rounded-2xl border-2 border-[#57a0ff] bg-[#2c3a4d] p-3">
+                        <span className="flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-xl border-2 border-[#171008] bg-[#2b2118] text-2xl" aria-hidden="true">🛡</span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-lg font-black text-white">Escudo do Guerreiro</p>
+                          <p className="text-sm font-semibold text-[#e6ddc4]">Passiva: dano vindo de longe (atacante a 2 ou mais blocos, como a magia dos vampiros) é bloqueado pelo escudo e dói 40% menos, com aviso BLOQUEADO no golpe. Dano encostado continua igual. Use a Investida Brutal para fechar a distância e empurrar o monstro.</p>
+                        </div>
+                        <b className="shrink-0 text-right text-[#bfe8ff]">-40%<span className="block text-[10px] font-bold text-[#cfc7ae]">dano à distância</span></b>
+                      </div>
+                    )}
                     <div className="flex items-center gap-3 rounded-2xl border-2 border-[#9b5de5] bg-[#3d3350] p-3">
                       <span className="shrink-0 rounded-xl border-2 border-[#171008] bg-[#2b2118] p-1.5">
-                        <ItemIcon kind={hero.vocation === "mago" ? "cristal" : hero.vocation === "sacerdote" ? "anel" : weaponKind} size={44} />
+                        <ItemIcon kind={hero.vocation === "mago" ? "cristal" : weaponKind} size={44} wide={72} />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="text-lg font-black text-white">{v.skill} <span className="whitespace-nowrap text-sm font-bold text-[#c77dff]">· {v.skillCost} MP</span></p>
+                        <p className="text-lg font-black text-white">{v.skill} <span className="whitespace-nowrap text-sm font-bold text-[#c77dff]">· {v.skillCost} MP · recarga {SKILL_COOLDOWN_MS / 1000}s</span></p>
                         <p className="text-sm font-semibold text-[#e6ddc4]">
-                          {v.skillDesc}. {hero.vocation === "sacerdote"
-                            ? `Também cura ${Math.round(effMaxHp * 0.18)} de vida (18% do HP máximo).`
-                            : "Dano bem maior que o ataque básico."}
+                          {v.skillDesc}. Dano bem maior que o ataque básico.
                         </p>
                         <p className="mt-1 text-sm font-black text-[#c77dff]">
                           {hero.mp >= v.skillCost ? `Pronta para usar — você tem ${hero.mp} MP.` : `Mana insuficiente agora: ${hero.mp}/${v.skillCost} MP. Descanse na loja da Lina.`}
                         </p>
                       </div>
                       <b className="shrink-0 text-right text-[#c77dff]">{skillMin}–{skillMax}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
+                    </div>
+                    <div className="flex items-center gap-3 rounded-2xl border-2 border-[#e8a13d] bg-[#4a3820] p-3">
+                      <span className="flex h-[56px] w-[56px] shrink-0 items-center justify-center rounded-xl border-2 border-[#171008] bg-[#2b2118] text-2xl font-black text-[#ffd23e]" aria-hidden="true">
+                        {hero.vocation === "mago" ? "❄" : "»"}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-lg font-black text-white">{v.skill2} <span className="whitespace-nowrap text-sm font-bold text-[#ffb02e]">· {v.skill2Cost} MP · recarga {v.skill2CooldownMs / 1000}s</span></p>
+                        <p className="text-sm font-semibold text-[#e6ddc4]">
+                          {v.skill2Desc}. Mira o monstro mais perto em até 4 blocos.
+                        </p>
+                        <p className="mt-1 text-sm font-black text-[#ffb02e]">
+                          {skill2CdLeft > 0
+                            ? `Recarregando: faltam ${(skill2CdLeft / 1000).toFixed(1)}s.`
+                            : hero.mp >= v.skill2Cost
+                              ? `Pronta para usar — você tem ${hero.mp} MP.`
+                              : `Mana insuficiente agora: ${hero.mp}/${v.skill2Cost} MP. Descanse na loja da Lina.`}
+                        </p>
+                      </div>
+                      <b className="shrink-0 text-right text-[#ffb02e]">{skill2Min}–{skill2Max}<span className="block text-[10px] font-bold text-[#cfc7ae]">de dano</span></b>
                     </div>
                   </div>
                   <h3 className="mt-5 text-xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Treinamento de combate</h3>
@@ -14905,7 +17448,9 @@ export function App() {
                       );
                     })}
                   </div>
-                  <p className="mt-3 text-center text-sm font-semibold text-[#e6ddc4]">Chegue perto de um monstro que você ataca sozinho, no mapa mesmo. Com mob perto, o botão de ação vira sua habilidade: toque nele para usar (gasta mana e tem recarga).</p>
+                  <p className="mt-3 text-center text-sm font-semibold text-[#e6ddc4]">{isRangedVocation(hero.vocation)
+                    ? `Chegue a até 2 blocos de um monstro que você ataca sozinho de longe, no mapa mesmo — ou toque nele que você anda até parar a 2 blocos.`
+                    : "Chegue perto de um monstro que você ataca sozinho, no mapa mesmo."} O botão de Ataque bate no monstro mais perto (e anda até ele se estiver longe); as duas habilidades têm botão próprio ao lado dele, sempre visíveis (no computador, teclas 1 e 2) — a segunda gasta mais mana e recarrega mais devagar. O botão de ação só aparece perto de NPC ou de coisa interagível.</p>
                   </>
                   )}
                 </div>
@@ -14914,29 +17459,212 @@ export function App() {
               {heroPage === "montaria" && (
                 <div className="px-4 py-4">
                   <h2 className="text-2xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Montaria</h2>
+                  <div className="mt-3 grid grid-cols-2 gap-2" role="group" aria-label="Escolher montaria">
+                    {(["raposa", "leao"] as MountKind[]).map((kind) => {
+                      const chosen = (hero.mountKind ?? "raposa") === kind;
+                      return (
+                        <button key={kind} type="button" onClick={() => chooseMount(kind)}
+                          aria-pressed={chosen}
+                          aria-label={`Escolher ${MOUNT_NAMES[kind]} como montaria`}
+                          className={`flex flex-col items-center gap-1 rounded-2xl border-2 px-2 py-2.5 active:brightness-125 ${chosen ? "border-[#ffd23e] bg-[#5a4318]" : "border-[#97907c]/60 bg-[#33302a]"}`}>
+                          <MountIcon size={52} kind={kind} />
+                          <span className="text-sm font-black leading-tight text-[#ffe9b8]">{MOUNT_NAMES[kind]}</span>
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${chosen ? "bg-[#ffd23e] text-[#5a3a00]" : "bg-black/40 text-[#cfc7ae]"}`}>
+                            {chosen ? "Escolhida" : "Escolher"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                   <div className="mt-3 overflow-hidden rounded-2xl border-2 border-[#c98a2d] bg-gradient-to-b from-[#7ec8e8] via-[#b8e4c8] to-[#4fae43]">
                     <div className="flex justify-center px-2 pt-2">
-                      <MountPreview hero={hero} />
+                      <MountPreview hero={hero} kind={hero.mountKind ?? "raposa"} />
                     </div>
                     <p className="bg-black/45 px-4 py-2 text-center text-lg font-black text-[#ffe9b8]">
-                      Raposa de Fogo
+                      {MOUNT_NAMES[hero.mountKind ?? "raposa"]}
                       <span className="ml-2 rounded-full bg-[#c93a26] px-2.5 py-0.5 align-middle text-[11px] font-black uppercase tracking-wide text-white">
                         {hero.mounted ? "Montado" : "A pé"}
                       </span>
                     </p>
                   </div>
                   <p className="mt-3 text-sm font-semibold leading-relaxed text-[#e6ddc4]">
-                    A raposa de caudas de fogo com sela anda nas quatro direções e corre bem mais rápido que a pé:
-                    empurre o joystick até o fim (ou segure Shift) para ela correr. Na batalha você desmonta sozinho para lutar.
+                    {(hero.mountKind ?? "raposa") === "leao"
+                      ? "O leão de juba escura com sela azul anda nas quatro direções e corre bem mais rápido que a pé: empurre o joystick até o fim (ou segure Shift) para ele correr. Na batalha você desmonta sozinho para lutar."
+                      : "A raposa de caudas de fogo com sela anda nas quatro direções e corre bem mais rápido que a pé: empurre o joystick até o fim (ou segure Shift) para ela correr. Na batalha você desmonta sozinho para lutar."}
+                    {" "}No Calabouço e na Masmorra do Mamaco a montaria espera na entrada — lá dentro você anda a pé.
                   </p>
+                  {!hero.mounted && mountWaitsOutside(area) && (
+                    <p role="status" className="mt-3 rounded-2xl border-2 border-[#ffd23e] bg-[#5a4318] px-4 py-3 text-center text-sm font-black leading-relaxed text-[#ffe9b8]">
+                      Você está {area === "calabouco" ? "no Calabouço" : "na Masmorra do Mamaco"}: {MOUNT_NAMES[hero.mountKind ?? "raposa"]} espera {mountWaitPlace(area)}. Saia e aperte Montar para subir.
+                    </p>
+                  )}
                   <button type="button" onClick={() => toggleMount(true)}
-                    aria-label={hero.mounted ? "Desmontar da Raposa de Fogo e voltar ao jogo" : "Montar na Raposa de Fogo e voltar ao jogo"}
+                    aria-label={hero.mounted
+                      ? `Desmontar de ${MOUNT_NAMES[hero.mountKind ?? "raposa"]} e voltar ao jogo`
+                      : mountWaitsOutside(area)
+                        ? `Montar em ${MOUNT_NAMES[hero.mountKind ?? "raposa"]} — ela espera ${mountWaitPlace(area)}`
+                        : `Montar em ${MOUNT_NAMES[hero.mountKind ?? "raposa"]} e voltar ao jogo`}
                     className={`mt-4 w-full rounded-2xl border-b-8 px-5 py-4 text-xl font-black tracking-wide text-white shadow-[0_10px_24px_rgba(0,0,0,0.5)] [text-shadow:0_2px_0_rgba(0,0,0,0.4)] active:translate-y-1 active:border-b-2 ${hero.mounted ? "border-[#7a1410] bg-gradient-to-b from-[#e8452c] to-[#c93a26]" : "border-[#7a2a00] bg-gradient-to-b from-[#ff8a3c] to-[#e85d16]"}`}>
                     {hero.mounted ? "Desmontar" : "Montar"}
                   </button>
                   <p className="mt-3 text-center text-sm font-semibold text-[#cfc7ae]">
-                    No mapa, o botão Montar/Descer acima do chat (ou a tecla R) faz o mesmo sem abrir o menu.
+                    No mapa, o botão Montar/Descer acima do chat (ou a tecla R) monta na montaria escolhida sem abrir o menu.
                   </p>
+                </div>
+              )}
+
+              {heroPage === "mascote" && (
+                <div className="px-4 py-4">
+                  <h2 className="text-2xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Mascote</h2>
+                  <p className="mt-1 text-sm font-semibold leading-relaxed text-[#e6ddc4]">
+                    Escolha quem acompanha você pelo mapa — só um por vez. Cada mascote tem nível, dano, defesa e HP próprios, ganha <b>70% do XP</b> dos monstros que você derruba enquanto acompanha e dá um <b>bônus único</b> para você. Trocar não apaga o progresso de nenhum deles.
+                  </p>
+                  <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Escolher acompanhante">
+                    <button type="button" onClick={() => chooseCompanion("caua")}
+                      aria-pressed={companionKind === "caua"}
+                      aria-label={`Escolher Cauã jr como acompanhante, nível ${hero.level} igual ao seu`}
+                      className={`flex flex-col items-center gap-1 rounded-2xl border-2 px-1 py-2.5 active:brightness-125 ${companionKind === "caua" ? "border-[#ffd23e] bg-[#5a4318]" : "border-[#97907c]/60 bg-[#33302a]"}`}>
+                      <span className="flex h-[62px] items-end overflow-hidden">
+                        <HeroPreviewBox width={52} height={62} size={150}><HeroSprite app={COMPANION_APP} size={150} identity="caua-jr" /></HeroPreviewBox>
+                      </span>
+                      <span className="text-sm font-black leading-tight text-[#ffe9b8]">Cauã jr</span>
+                      <span className="text-center text-[10px] font-bold leading-tight text-[#cfc7ae]">
+                        Nv.{hero.level} · parceiro de party
+                      </span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${companionKind === "caua" ? "bg-[#ffd23e] text-[#5a3a00]" : "bg-black/40 text-[#cfc7ae]"}`}>
+                        {companionKind === "caua" ? "Acompanhando" : "Escolher"}
+                      </span>
+                    </button>
+                    {PET_KINDS.map((petKind) => {
+                      const prog = petsProgress[petKind];
+                      const selected = companionKind === petKind;
+                      return (
+                        <button key={petKind} type="button" onClick={() => chooseCompanion(petKind)}
+                          aria-pressed={selected}
+                          aria-label={`Escolher ${ACOMPANHANTE_NAMES[petKind]} como mascote, nível ${prog.level}, bônus ${petBonusLabel(petKind, prog.level)}`}
+                          className={`flex flex-col items-center gap-1 rounded-2xl border-2 px-1 py-2.5 active:brightness-125 ${selected ? "border-[#ffd23e] bg-[#5a4318]" : "border-[#97907c]/60 bg-[#33302a]"}`}>
+                          <span className="flex h-[62px] items-end overflow-hidden">
+                            <PetPreview kind={petKind} width={56} height={62} cycle={false} />
+                          </span>
+                          <span className="text-center text-sm font-black leading-tight text-[#ffe9b8]">
+                            {ACOMPANHANTE_NAMES[petKind]}
+                          </span>
+                          <span className="text-center text-[10px] font-bold leading-tight text-[#cfc7ae]">
+                            Nv.{prog.level} · {petBonusLabel(petKind, prog.level)}
+                          </span>
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${selected ? "bg-[#ffd23e] text-[#5a3a00]" : "bg-black/40 text-[#cfc7ae]"}`}>
+                            {selected ? "Acompanhando" : "Escolher"}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    <button type="button" onClick={() => chooseCompanion("nenhum")}
+                      aria-pressed={companionKind === "nenhum"}
+                      aria-label="Não ter acompanhante, andar sozinho"
+                      className={`flex flex-col items-center gap-1 rounded-2xl border-2 px-1 py-2.5 active:brightness-125 ${companionKind === "nenhum" ? "border-[#ffd23e] bg-[#5a4318]" : "border-[#97907c]/60 bg-[#33302a]"}`}>
+                      <span aria-hidden="true" className="flex h-[62px] items-center justify-center">
+                        <svg viewBox="0 0 48 48" className="h-11 w-11">
+                          <circle cx="24" cy="24" r="17" fill="none" stroke="#cfc7ae" strokeWidth="4" />
+                          <path d="M12 36 L36 12" stroke="#cfc7ae" strokeWidth="4" strokeLinecap="round" />
+                        </svg>
+                      </span>
+                      <span className="text-sm font-black leading-tight text-[#ffe9b8]">Nenhum</span>
+                      <span className="text-center text-[10px] font-bold leading-tight text-[#cfc7ae]">
+                        andar sozinho
+                      </span>
+                      <span className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${companionKind === "nenhum" ? "bg-[#ffd23e] text-[#5a3a00]" : "bg-black/40 text-[#cfc7ae]"}`}>
+                        {companionKind === "nenhum" ? "Sozinho" : "Escolher"}
+                      </span>
+                    </button>
+                  </div>
+                  <div className="mt-3 overflow-hidden rounded-2xl border-2 border-[#c98a2d] bg-gradient-to-b from-[#7ec8e8] via-[#b8e4c8] to-[#4fae43]">
+                    <div className="flex min-h-[168px] items-end justify-center px-2 pt-2">
+                      {activePet ? (
+                        <PetPreview kind={activePet} width={140} height={160} />
+                      ) : companionKind === "caua" ? (
+                        <HeroPreviewBox width={120} height={160} size={330}><div className="hero-bob"><HeroSprite app={COMPANION_APP} size={330} identity="caua-jr" cycleDirections /></div></HeroPreviewBox>
+                      ) : (
+                        <p className="self-center px-4 py-10 text-center text-base font-black text-[#2b2118]">
+                          Sem acompanhante: só você e o Vale.
+                        </p>
+                      )}
+                    </div>
+                    <p className="bg-black/45 px-4 py-2 text-center text-lg font-black text-[#ffe9b8]">
+                      {companionKind === "nenhum" ? "Nenhum acompanhante" : companionDisplayName(companionKind)}
+                      {companionKind !== "nenhum" && (
+                        <span className="ml-2 rounded-full bg-[#2ea86a] px-2.5 py-0.5 align-middle text-[11px] font-black uppercase tracking-wide text-white">
+                          Nv. {partyLevel} · HP {partyHp}/{partyMaxHp}
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                  {activePet && activePetProg && (
+                    <div className="mt-3 rounded-2xl border-2 border-[#c98a2d] bg-[#33302a] px-4 py-3"
+                      aria-label={`${ACOMPANHANTE_NAMES[activePet]} nível ${activePetProg.level}, experiência ${activePetProg.xp} de ${petXpNext(activePetProg.level)}, dano ${petDamageRange(activePet, activePetProg.level)[0]} a ${petDamageRange(activePet, activePetProg.level)[1]}, defesa ${petDefense(activePet, activePetProg.level)}, vida ${activePetProg.hp} de ${petMaxHp(activePet, activePetProg.level)}, bônus ${petBonusLabel(activePet, activePetProg.level)}`}>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="font-black text-[#ffe9b8]">
+                          {ACOMPANHANTE_NAMES[activePet]} · Nv.{activePetProg.level}
+                        </p>
+                        <p className="shrink-0 rounded-full bg-[#5a4318] px-2.5 py-0.5 text-[11px] font-black text-[#ffd23e]">
+                          {petBonusLabel(activePet, activePetProg.level)}
+                        </p>
+                      </div>
+                      <div className="mt-2 flex items-center gap-2 text-xs font-bold text-[#e6ddc4]">
+                        <span className="w-14 shrink-0">XP</span>
+                        <span className="h-3 min-w-0 flex-1 overflow-hidden rounded-full border border-black/60 bg-[#3d3428]">
+                          <span className="block h-full bg-gradient-to-r from-[#a855f7] to-[#d8a6ff] transition-all duration-500"
+                            style={{ width: `${Math.min(100, (activePetProg.xp / petXpNext(activePetProg.level)) * 100)}%` }} />
+                        </span>
+                        <span className="shrink-0">{activePetProg.xp}/{petXpNext(activePetProg.level)}</span>
+                      </div>
+                      <div className="mt-1.5 flex items-center gap-2 text-xs font-bold text-[#e6ddc4]">
+                        <span className="w-14 shrink-0">HP</span>
+                        <span className="h-3 min-w-0 flex-1 overflow-hidden rounded-full border border-black/60 bg-[#5a1610]">
+                          <span className={`block h-full transition-all duration-500 ${activePetProg.hp / Math.max(1, petMaxHp(activePet, activePetProg.level)) > 0.35 ? "bg-gradient-to-r from-[#2ea86a] to-[#7dff8a]" : "bg-gradient-to-r from-[#c93a26] to-[#ff8a70]"}`}
+                            style={{ width: `${Math.max(0, (activePetProg.hp / Math.max(1, petMaxHp(activePet, activePetProg.level))) * 100)}%` }} />
+                        </span>
+                        <span className="shrink-0">{activePetProg.hp}/{petMaxHp(activePet, activePetProg.level)}</span>
+                      </div>
+                      <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+                        <div className="rounded-xl bg-black/35 px-1 py-2">
+                          <p className="text-[10px] font-black uppercase tracking-wide text-[#cfc7ae]">Dano</p>
+                          <p className="text-base font-black text-white">
+                            {petDamageRange(activePet, activePetProg.level)[0]}–{petDamageRange(activePet, activePetProg.level)[1]}
+                          </p>
+                        </div>
+                        <div className="rounded-xl bg-black/35 px-1 py-2">
+                          <p className="text-[10px] font-black uppercase tracking-wide text-[#cfc7ae]">Defesa</p>
+                          <p className="text-base font-black text-white">{petDefense(activePet, activePetProg.level)}</p>
+                        </div>
+                        <div className="rounded-xl bg-black/35 px-1 py-2">
+                          <p className="text-[10px] font-black uppercase tracking-wide text-[#cfc7ae]">Ataque</p>
+                          <p className="text-base font-black text-white">
+                            {PET_DEFS[activePet].ranged ? "De longe" : "Encostado"}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="mt-2.5 text-sm font-semibold leading-relaxed text-[#e6ddc4]">
+                        {PET_DEFS[activePet].desc} Ele segue você em todas as áreas — inclusive no Calabouço e na Masmorra do Mamaco. Ganha 70% do XP de cada monstro morto (o seu XP não diminui), e ao subir de nível o dano, a defesa, o HP e o bônus aumentam, com a vida restaurada. <b className="text-[#ffb3a0]">Se cair em combate, perde {PET_DEATH_XP_LOSS_PCT}% do XP que já juntou neste nível</b> (sem cair de nível) e volta sozinho em alguns segundos ao seu lado, com a vida cheia e mantendo dano, defesa e bônus.
+                      </p>
+                    </div>
+                  )}
+                  {companionKind === "caua" && (
+                    <>
+                      <p className="mt-3 text-sm font-semibold leading-relaxed text-[#e6ddc4]">
+                        O Cauã jr joga junto com você como sempre: segue pelo mapa no seu nível, lança faísca do cajado a até 2 blocos na batalha e pode esperar aqui se você falar com ele no mapa. Os mascotes acima têm nível próprio e bônus para você — é só escolher um para trocar.
+                      </p>
+                      <button type="button" onClick={toggleCompanionWaiting}
+                        aria-label={companionWaiting ? `Pedir para ${COMPANION_NAME} seguir você` : `Pedir para ${COMPANION_NAME} esperar aqui`}
+                        className="mt-4 w-full rounded-2xl border-b-8 border-[#0f5f5f] bg-gradient-to-b from-[#1db3a6] to-[#148f8f] px-5 py-4 text-xl font-black tracking-wide text-white shadow-[0_10px_24px_rgba(0,0,0,0.5)] [text-shadow:0_2px_0_rgba(0,0,0,0.4)] active:translate-y-1 active:border-b-2">
+                        {companionWaiting ? "Seguir você" : "Esperar aqui"}
+                      </button>
+                    </>
+                  )}
+                  {companionKind === "nenhum" && (
+                    <p className="mt-3 text-sm font-semibold leading-relaxed text-[#e6ddc4]">
+                      Você anda sozinho, sem ninguém seguindo e sem bônus de mascote. Para chamar o Cauã jr ou um mascote de volta, é só escolher aqui em cima — o nível de cada um fica guardado.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -15201,30 +17929,37 @@ export function App() {
                 {/* controles da party que ficavam no menu antigo */}
                 <div className="mt-3 rounded-2xl border-[3px] border-[#7ac9b8] bg-[#eafaf5] p-3">
                   <div className="flex items-center gap-2.5">
-                    <span className="shrink-0 overflow-hidden rounded-xl border-2 border-[#7a4a00] bg-[#3d5a52]">
-                      <HeroPreviewBox width={56} height={64} size={160}><HeroSprite app={COMPANION_APP} size={160} identity="caua-jr" /></HeroPreviewBox>
+                    <span className="flex h-16 w-14 shrink-0 items-end justify-center overflow-hidden rounded-xl border-2 border-[#7a4a00] bg-[#3d5a52]">
+                      {activePet
+                        ? <PetPreview kind={activePet} width={52} height={60} cycle={false} />
+                        : <HeroPreviewBox width={56} height={64} size={160}><HeroSprite app={COMPANION_APP} size={160} identity="caua-jr" /></HeroPreviewBox>}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-black text-[#14453c]">{COMPANION_NAME} · parceiro de party</span>
+                      <span className="block font-black text-[#14453c]">
+                        {companionKind === "nenhum" ? "Sem acompanhante" : `${companionDisplayName(companionKind)} · ${activePet ? "mascote" : "parceiro de party"}`}
+                      </span>
                       <span className="block text-xs font-semibold text-[#3d6b60]">
-                        {companionActive
-                          ? `Nv.${hero.level} · HP ${companionHp}/${companionMaxHp(hero.level)} · ${companionWaiting ? `esperando em ${AREAS[companionWaitingArea].name}` : "seguindo você e ajudando nas batalhas"}`
-                          : "Descansando fora da party. Chame para jogar junto de novo."}
+                        {activePet && activePetProg
+                          ? `Nv.${activePetProg.level} · XP ${activePetProg.xp}/${petXpNext(activePetProg.level)} · HP ${partyHp}/${partyMaxHp} · ${petBonusLabel(activePet, activePetProg.level)}`
+                          : companionKind === "caua"
+                            ? `Nv.${hero.level} · HP ${companionHp}/${companionMaxHp(hero.level)} · ${companionWaiting ? `esperando em ${AREAS[companionWaitingArea].name}` : "seguindo você e ajudando nas batalhas"}`
+                            : "Você está andando sozinho. Escolha quem te acompanha em Herói > Mascote."}
                       </span>
                     </span>
                   </div>
                   <div className="mt-2 grid grid-cols-2 gap-2">
-                    {companionActive && (
+                    {companionKind === "caua" && (
                       <button type="button" onClick={toggleCompanionWaiting}
                         aria-label={companionWaiting ? `Pedir para ${COMPANION_NAME} seguir você` : `Pedir para ${COMPANION_NAME} esperar aqui`}
                         className="rounded-xl border-[3px] border-[#148f8f] bg-white px-3 py-2.5 text-sm font-black text-[#0f5f5f] active:scale-[0.98]">
                         {companionWaiting ? "Seguir você" : "Esperar aqui"}
                       </button>
                     )}
-                    <button type="button" onClick={toggleCompanionActive}
-                      aria-label={companionActive ? `Dispensar ${COMPANION_NAME}` : `Chamar ${COMPANION_NAME} para a party`}
-                      className={`rounded-xl border-[3px] px-3 py-2.5 text-sm font-black active:scale-[0.98] ${companionActive ? "border-[#c9a86a] bg-[#fff8e2] text-[#7a4a00]" : "col-span-2 border-[#1e5c2e] bg-[#2ea86a] text-white"}`}>
-                      {companionActive ? `Dispensar ${COMPANION_NAME}` : `Chamar ${COMPANION_NAME}`}
+                    <button type="button"
+                      onClick={() => { heroPageIntentRef.current = "mascote"; openSidePanel("personagem"); }}
+                      aria-label="Trocar acompanhante em Herói, Mascote: Cauã jr, um dos mascotes ou Nenhum"
+                      className={`rounded-xl border-[3px] border-[#1e5c2e] bg-[#2ea86a] px-3 py-2.5 text-sm font-black text-white active:scale-[0.98] ${companionKind === "caua" ? "" : "col-span-2"}`}>
+                      Trocar acompanhante
                     </button>
                   </div>
                 </div>
@@ -15859,7 +18594,7 @@ export function App() {
                     ? "Pedido de amizade enviado"
                     : "Não são amigos ainda"],
               ...(player.mounted
-                ? [["Montaria", "Raposa de Fogo"] as [string, string]]
+                ? [["Montaria", MOUNT_NAMES[player.mountKind === "leao" ? "leao" : "raposa"]] as [string, string]]
                 : []),
             ]
           : npc
@@ -15937,7 +18672,7 @@ export function App() {
                         {equippedRows.map(({ slot, def }) => (
                           <li key={slot} className="flex items-center gap-2.5 rounded-xl bg-[#fff8e2] px-3 py-1.5">
                             {def
-                              ? <span className="rounded-lg border-2 bg-[#2b2118] p-1" style={{ borderColor: rarityOf(def).color }}><ItemIcon kind={def.icon} size={28} /></span>
+                              ? <span className="rounded-lg border-2 bg-[#2b2118] p-1" style={{ borderColor: rarityOf(def).color }}><ItemIcon kind={def.icon} size={28} wide={52} /></span>
                               : <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e8d29a] font-black text-[#a88a5a]">—</span>}
                             <span className="min-w-0 flex-1 truncate font-bold"
                               style={def ? { color: rarityOf(def).text } : undefined}>{def?.name ?? "Nada equipado"}</span>
@@ -16268,8 +19003,10 @@ export function App() {
                 </span>
               )}
               {dialogue.companion && (
-                <span className="shrink-0 overflow-hidden rounded-md border border-[#148f8f] bg-[#3d5a52]">
-                  <HeroPreviewBox width={40} height={44} size={130}><HeroSprite app={COMPANION_APP} size={130} identity="caua-jr" /></HeroPreviewBox>
+                <span className="flex h-11 w-10 shrink-0 items-end justify-center overflow-hidden rounded-md border border-[#148f8f] bg-[#3d5a52]">
+                  {activePet
+                    ? <PetPreview kind={activePet} width={38} height={44} cycle={false} />
+                    : <HeroPreviewBox width={40} height={44} size={130}><HeroSprite app={COMPANION_APP} size={130} identity="caua-jr" /></HeroPreviewBox>}
                 </span>
               )}
               <div className="min-w-0 flex-1 text-center">
@@ -16308,7 +19045,7 @@ export function App() {
                   {dialogue.questLabel}
                 </button>
               )}
-              {dialogue.companion && dialogue.idx === dialogue.lines.length - 1 && (
+              {dialogue.companion && companionKind === "caua" && dialogue.idx === dialogue.lines.length - 1 && (
                 <button type="button"
                   onClick={() => { closeDialogue(); toggleCompanionWaiting(); }}
                   aria-label={companionWaiting ? `Pedir para ${COMPANION_NAME} seguir você` : `Pedir para ${COMPANION_NAME} esperar aqui`}
@@ -16381,17 +19118,16 @@ export function App() {
             </div>
             <p className="mt-5 text-xs font-black uppercase tracking-wider text-[#7a4a00]">Armas e armaduras</p>
             <div className="mt-1.5 space-y-2">
-              {/* Espada de Gelo, clava e anel roxo fora da loja:
-                  só drop (Golems de Pedra da seção 3 e slimes do
-                  Vilarejo da Paz) */}
-              {EQUIPMENT.filter((d) => d.price > 0 && d.id !== ESPADA_GELO_ID && d.id !== CLAVA_ID && d.id !== ANEL_ROXO_ID).map((def) => {
+              {/* Espada de Gelo, clava, anel roxo e as armas novas
+                  (espadas e cajados) fora da loja: só drop */}
+              {EQUIPMENT.filter((d) => d.price > 0 && !d.dropOnly && d.id !== ESPADA_GELO_ID && d.id !== CLAVA_ID && d.id !== ANEL_ROXO_ID).map((def) => {
                 const owned = Object.values(hero.equipped ?? {}).includes(def.id) || (hero.bagEquip ?? []).includes(def.id);
                 const equippedNow = hero.equipped?.[def.slot] === def.id;
                 return (
                   <button key={def.id} type="button" disabled={owned} onClick={() => buyEquip(def)}
                     aria-label={owned ? `${def.name}, raridade ${rarityOf(def).label}: você já tem` : `Comprar ${def.name}, raridade ${rarityOf(def).label}, por ${def.price} de ouro`}
                     className={`flex w-full items-center gap-3 rounded-2xl border-[3px] p-3 text-left ${owned ? "border-[#d8c28a] bg-[#e8d9ae] opacity-70" : "border-[#c9a86a] bg-[#fff8e2] active:scale-[0.99]"}`}>
-                    <span className="rounded-xl border-2 bg-[#2b2118] p-1.5" style={{ borderColor: rarityOf(def).color }}><ItemIcon kind={def.icon} size={40} /></span>
+                    <span className="rounded-xl border-2 bg-[#2b2118] p-1.5" style={{ borderColor: rarityOf(def).color }}><ItemIcon kind={def.icon} size={40} wide={68} /></span>
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-x-2 gap-y-1 font-black">
                         <span>{def.name}</span>
@@ -16430,7 +19166,7 @@ export function App() {
               </span>
             </div>
             <p className="mt-2 text-sm font-semibold text-[#7a5a30]">
-              HP {hero.hp}/{effMaxHp} · MP {hero.mp}/{hero.maxMp} · Ataque {attackTotal} (atributo +{attrs.atk * ATTRIBUTE_BONUS.atk}) · Defesa {defenseTotal} (-{Math.floor(defenseTotal / 2)} de dano) · Habilidade: {v.skill} ({v.skillCost} MP)
+              HP {hero.hp}/{effMaxHp} · MP {hero.mp}/{hero.maxMp} · Ataque {attackTotal} (atributo +{attrs.atk * ATTRIBUTE_BONUS.atk}) · Defesa {defenseTotal} (-{Math.floor(defenseTotal / 2)} de dano) · Habilidades: {v.skill} ({v.skillCost} MP) · {v.skill2} ({v.skill2Cost} MP)
             </p>
 
             <p className="mt-4 text-xs font-black uppercase tracking-wider text-[#7a4a00]">Equipado no momento</p>
@@ -16443,7 +19179,7 @@ export function App() {
                     aria-label={def ? `${SLOT_LABEL[slot]}: ${def.name}, raridade ${rarityOf(def).label}` : `${SLOT_LABEL[slot]} vazio`}
                     className="flex flex-col items-center rounded-xl border-[3px] border-[#c98a2d] bg-[#241a10] px-1 py-2 text-center shadow-inner active:scale-95 disabled:opacity-60"
                     style={def ? { borderColor: rarityOf(def).color } : undefined}>
-                    {def ? <ItemIcon kind={def.icon} size={42} /> : <span className="flex h-[42px] items-center text-[10px] font-black uppercase text-[#ffe9b8]/50">{SLOT_LABEL[slot]}</span>}
+                    {def ? <ItemIcon kind={def.icon} size={42} wide={98} fit /> : <span className="flex h-[42px] items-center text-[10px] font-black uppercase text-[#ffe9b8]/50">{SLOT_LABEL[slot]}</span>}
                     <span className="mt-1 text-[10px] font-bold leading-tight text-[#ffe9b8]"
                       style={def ? { color: rarityOf(def).color } : undefined}>{def ? def.name : "Vazio"}</span>
                     {def && <span className="text-[9px] font-black uppercase leading-tight" style={{ color: rarityOf(def).color }}>{rarityOf(def).label}</span>}
@@ -16472,7 +19208,7 @@ export function App() {
                         aria-label={entry.aria}
                         className="relative flex flex-col items-center rounded-xl border-[3px] border-[#57452e] bg-[#241a10] px-1 py-2 text-center shadow-inner active:scale-95"
                         style={entry.rarity ? { borderColor: RARITY_BY_ID[entry.rarity].color } : undefined}>
-                        <ItemIcon kind={entry.icon} size={42} />
+                        <ItemIcon kind={entry.icon} size={42} wide={section.bag === "mao" ? 98 : 74} fit />
                         {entry.count !== null && (
                           <span className="absolute right-1 top-1 rounded-full bg-[#c93a26] px-1.5 text-[11px] font-black text-white">{entry.count}</span>
                         )}
@@ -16546,8 +19282,8 @@ export function App() {
             <div className="w-full max-w-sm rounded-3xl border-4 border-[#8a5a2b] bg-[#f3dfae] p-4 text-[#3a2410] shadow-2xl" role="dialog" aria-label={title}>
               <div className="flex items-center gap-3">
                 <span className="shrink-0 rounded-2xl border-[3px] border-[#57452e] bg-[#241a10] p-2"
-                  style={def ? { borderColor: rarityOf(def).color, boxShadow: def.rarity === "epica" || def.rarity === "lendaria" || def.rarity === "mitica" ? `0 0 16px ${rarityOf(def).color}99` : undefined } : undefined}>
-                  <ItemIcon kind={icon} size={56} />
+                  style={def ? { borderColor: rarityOf(def).color, boxShadow: def.rarity === "epica" || def.rarity === "lendaria" || def.rarity === "divina" || def.rarity === "mitica" ? `0 0 16px ${rarityOf(def).color}99` : undefined } : undefined}>
+                  <ItemIcon kind={icon} size={56} wide={112} />
                 </span>
                 <div className="min-w-0">
                   <p className="text-lg font-black leading-tight"

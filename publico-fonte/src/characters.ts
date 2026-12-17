@@ -30,6 +30,7 @@ import { drawMusculoso } from "./musculoso";
 import { drawGato } from "./gato";
 import { drawPrincipalLpc } from "./principal-lpc";
 import { drawCachecol } from "./cachecol";
+import { drawMago } from "./mago";
 
 export interface PersonOpts {
   beard?: boolean;
@@ -92,6 +93,29 @@ export function drawPerson(
   app: Appearance, dir: Dir, frame: number, moving: boolean,
   opts: PersonOpts = {},
 ) {
+  /* Mago de Leo (ver mago.ts): todo personagem de vocação Mago
+     no visual padrão — herói, Cauã jr e jogador mago online —
+     usa a folha dele andando/batendo/levando dano, em vez do
+     boneco de espada do Principal. Traje opcional do Status
+     (Abóbora/Musculoso/Criador) continua vestindo por cima,
+     igual ao Guerreiro, e NPC de vocação mago (Lume, Mira,
+     Ancião, Mika) mantém a arte própria: eles não têm o estilo
+     padrão do jogador nem a identidade do Cauã jr. */
+  if (
+    app.vocation === "mago" && !opts.beard && !opts.apron && !opts.small
+    && (app.style === "principal-lpc" || app.style === "principal"
+      || opts.identity === "caua-jr")
+  ) {
+    drawMago(ctx, cx, feetY, u, dir, frame, moving, {
+      time: opts.time,
+      anim: opts.principalAnim,
+      animProgress: opts.principalProgress,
+      attack: opts.attack !== undefined && opts.attack > 0 ? opts.attack : undefined,
+      hideShadow: opts.hideShadow,
+      walkPhase: opts.walkPhase,
+    });
+    return;
+  }
   /* Personagem Principal: só recortes reais da folha de Cauã,
      nas quatro direções, com a espadinha azul sempre na mão no
      ataque — folha masculina ou feminina conforme o sexo
@@ -455,7 +479,7 @@ export function drawPerson(
   const eyeColor = ninja ? "#1e6fd9" : coat ? "#1f9e57" : companion ? "#5a3a1a" : elder ? "#5a6a8a" : lina ? "#2e7a3c" : mika ? "#8a3a5e" : "#3a2410";
 
   const robe = elder || companion || (!heroLook && !lina && !tom && !mika &&
-    (app.vocation === "mago" || app.vocation === "sacerdote"));
+    app.vocation === "mago");
   const dress = lina || mika || (female && !robe && !heroLook);
   const mageHat = (companion || (!heroLook && app.vocation === "mago")) && !elder && !lina && !tom && !mika && !opts.helmetId;
 
@@ -620,7 +644,7 @@ export function drawPerson(
      personagem — nem no mapa, nem na batalha, nem nas prévias.
      Ela fica só nos equipamentos (bags/armadura) e o dano dela
      continua contando normalmente nos números. Vale para espada,
-     arco, cajado e qualquer arma, equipada ou a inicial da
+     cajado e qualquer arma, equipada ou a inicial da
      vocação. Só os acessórios dos NPCs/Cauã jr continuam na mão
      deles (martelo do Tom, flor da Mika, cesta da Lina e cajado
      do Ancião/Cauã jr), e os efeitos de ataque dos trajes
@@ -702,17 +726,6 @@ export function drawPerson(
     R(pouchX - 3.9, pouchY, 7.8, 2, "#6e7763");
     E(pouchX, pouchY + 3.4, 1.3, 1.3, "#565f4c", false);
   }
-  if (!heroLook && app.vocation === "arqueiro" && !lina && (back || side)) {
-    /* aljava nas costas com flechas */
-    const qx = bodyX + (side ? -flip * 7.5 : 7);
-    S([[qx - 3.4, shoulderY + 2], [qx + 3.4, shoulderY + 2], [qx + 2.6, waistY + 3], [qx - 2.6, waistY + 3]], "#7a4a22");
-    R(qx - 3.4, shoulderY + 2, 6.8, 1.8, "#96602f");
-    for (const off of [-1.8, 0, 1.8]) {
-      L(qx + off, shoulderY + 2.5, qx + off * 1.5, shoulderY - 4.5, 1.1, "#c98a2d", false);
-      S([[qx + off * 1.5 - 1.5, shoulderY - 6], [qx + off * 1.5 + 1.5, shoulderY - 6], [qx + off * 1.5, shoulderY - 3.6]], "#e8452c", false);
-    }
-  }
-
   /* ---------- pernas e botas ---------- */
   interface Foot { x: number; lift: number; depth: number }
   let footNear: Foot;
@@ -1047,14 +1060,7 @@ export function drawPerson(
     /* túnica/roupa comum com gola, cinto e bolsinha */
     if (!back) {
       S([[bodyX - 4.4, torsoTop - 0.4], [bodyX + 4.4, torsoTop - 0.4], [bodyX, torsoTop + 4.8]],
-        app.vocation === "sacerdote" ? "#f5efe0" : clothD);
-      if (app.vocation === "sacerdote") {
-        R(bodyX - 0.9, torsoTop + 5.6, 1.8, 7.4, "#f2d16b");
-        R(bodyX - 2.9, torsoTop + 7.8, 5.8, 1.8, "#f2d16b");
-      }
-      if (app.vocation === "arqueiro") {
-        L(bodyX - shoulderW * 0.72, torsoTop + 2.2, bodyX + shoulderW * 0.72, waistY + 0.6, 2.8, "#7a4a22", false);
-      }
+        clothD);
     }
     if (tom) {
       /* colete de couro do ferreiro sobre camisa clara, com fivelas */
@@ -1422,13 +1428,9 @@ export function drawPerson(
     }
   }
 
-  /* faixa do arqueiro / bandana do guerreiro (genéricos) */
+  /* bandana do guerreiro (genérico) */
   if (!heroLook && !opts.helmetId && !lina && !tom && !mika && !elder && !mageHat && !companion) {
-    if (app.vocation === "arqueiro") {
-      S([[hx - headRx - 0.7, headY - 6.4], [hx + headRx + 0.7, headY - 6.4],
-        [hx + headRx + 0.3, headY - 3.4], [hx - headRx - 0.3, headY - 3.4]], "#2e7a3c");
-      if (!back) E(hx, headY - 4.9, 1.8, 1.8, "#f2d16b");
-    } else if (app.vocation === "guerreiro") {
+    if (app.vocation === "guerreiro") {
       S([[hx - headRx - 0.7, headY - 6.4], [hx + headRx + 0.7, headY - 6.4],
         [hx + headRx + 0.3, headY - 3.4], [hx - headRx - 0.3, headY - 3.4]], "#b03a2e");
       const tailX = side ? hx - flip * (headRx + 0.2) : hx + headRx + 0.1;
@@ -1561,8 +1563,7 @@ export function drawPerson(
     const topY = hy2 - 31 - atkSwing * 3;
     L(hx2 - wDir * 2.2, hy2 + 13.5, topX, topY + 3.4, 3, "#6b4423");
     L(hx2 - wDir * 2.2, hy2 + 13.5, hx2 + wDir * 0.6, hy2 - 8, 1.15, "#96602f", false);
-    const orb = weaponId === "cajado-sagrado" || app.vocation === "sacerdote" && !elder && !companion ? "#ffe27a"
-      : weaponId === "cajado-arcano" ? "#c77dff" : "#57c8ff";
+    const orb = weaponId === "cajado-arcano" ? "#c77dff" : "#57c8ff";
     /* garras segurando o orbe */
     for (const off of [-1, 0, 1]) {
       L(topX + off * 2.8, topY + 4.6, topX + off * 1.5, topY - 1.6, 1.9, "#8a5a2b");
@@ -1577,21 +1578,6 @@ export function drawPerson(
     E(topX, topY - 1.6, 4.3, 4.3, orb);
     E(topX - 1.4, topY - 3.2, 1.5, 1.5, "#ffffff", false);
     R(topX - 4.3, topY + 1.4, 8.6, 1.5, shade(orb, -58));
-  } else if (weaponKind === "bow") {
-    const bowX = hx2 + wDir * 4.4;
-    const pts: Pt[] = [];
-    for (let i = 0; i <= 10; i++) {
-      const t = i / 10;
-      pts.push([bowX + wDir * Math.sin(t * Math.PI) * 5.6, hy2 - 17 + t * 34]);
-    }
-    limb(pts, 3, weaponId === "arco-longo" ? "#6b4423" : "#8a5a2b");
-    L(bowX, hy2 - 17, bowX, hy2 + 17, 0.95, "#f5efe0", false);
-    E(bowX, hy2 - 17, 1.7, 1.7, "#c98a2d");
-    E(bowX, hy2 + 17, 1.7, 1.7, "#c98a2d");
-    if (atkSwing > 0.1) {
-      L(bowX - wDir * 3, hy2, bowX + wDir * 13, hy2 - 1.4, 1.4, "#c98a2d", false);
-      S([[bowX + wDir * 13, hy2 - 3], [bowX + wDir * 17.4, hy2 - 1.2], [bowX + wDir * 13, hy2 + 0.6]], "#e6ecf6", false);
-    }
   } else if (weaponKind === "hammer") {
     /* martelo de ferreiro do Tom */
     const topX = hx2 + wDir * (7.5 + atkSwing * 3);
