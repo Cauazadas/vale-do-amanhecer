@@ -1772,3 +1772,74 @@ html.vale-girado .vale-quest-scroll > p:nth-child(2) {
   border-radius: 0;
 }
 .warrior-tree-screen .warrior-title-plaque { clip-path: none; }
+
+/* Botão Treino no rodapé das Habilidades (2026-12-17, pedido
+   de Cauã): o Treinar saiu junto com o topo enxuto, então o
+   treinamento de combate volta como botão Treino no rodapé,
+   entre Pontos restantes e Redefinir, na mesma fileira e sem
+   roubar altura da lista. Contorno quadriculado reto e traço
+   fino como o resto da tela. Só apresentação/navegação: o
+   treinamento, os pontos e o reset são os mesmos de antes. */
+.warrior-footer-list {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.82fr) minmax(0, 1fr);
+}
+.warrior-footer-list .warrior-footer-total {
+  gap: 5px; padding: 5px 3px;
+  font-size: clamp(11px, 3.2vw, 14.5px); line-height: 1.15;
+}
+.warrior-footer-list button {
+  gap: 5px; padding: 5px 3px;
+  font-size: clamp(12.5px, 3.6vw, 17px);
+}
+.warrior-training-footer-btn {
+  background: linear-gradient(180deg, #4a3418, #2b1c0a 60%, #1d1206);
+  box-shadow: inset 0 0 0 2px #c98a2d, inset 0 2px 0 rgba(255,233,184,0.4),
+    0 4px 0 rgba(0,0,0,0.6);
+  color: #ffd95e;
+}
+@media (max-width: 360px) {
+  .warrior-footer-list .warrior-footer-total { font-size: 10.5px; gap: 4px; }
+  .warrior-footer-list button { font-size: 12px; gap: 4px; }
+}
+
+/* Indicador de duração/recarga da barra de habilidades do
+   Guerreiro (2026-12-17, pedido de Cauã): barrinha
+   pixel embaixo do ícone — VERDE diminuindo enquanto o buff
+   dura (Fúria/Defesa Implacável), VERMELHA carregando durante
+   a recarga (todas as ativas e o aviso do Último Suspiro).
+   A largura vem do relógio real a cada 200ms e a transição
+   linear costura os passos; os risquinhos são o acabamento
+   pixel art. Só visual: nenhum tempo/custo/efeito muda. */
+.warrior-skill-timer {
+  position: absolute;
+  left: 4px; right: 4px; bottom: 3px;
+  height: 6px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid rgba(0, 0, 0, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  pointer-events: none;
+}
+.warrior-skill-timer-inline {
+  position: relative;
+  left: auto; right: auto; bottom: auto;
+  width: 100%;
+}
+.warrior-skill-timer-fill {
+  display: block;
+  height: 100%;
+  transition: width 200ms linear;
+  background-image: repeating-linear-gradient(
+    90deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 5px);
+}
+.warrior-skill-timer-duration {
+  background-color: #2ee65a;
+  box-shadow: 0 0 6px rgba(77, 255, 94, 0.9), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+}
+.warrior-skill-timer-cooldown {
+  background-color: #e8452c;
+  box-shadow: 0 0 6px rgba(255, 80, 60, 0.75), inset 0 2px 0 rgba(255, 255, 255, 0.35);
+}
+@media (prefers-reduced-motion: reduce) {
+  .warrior-skill-timer-fill { transition: none; }
+}

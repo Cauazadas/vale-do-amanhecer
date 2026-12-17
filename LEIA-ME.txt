@@ -4,7 +4,9 @@ Conteudo:
 - teste-jogo-2d-rpg/: codigo-fonte completo da versao de teste (cliente, servidor e migracoes),
   com nome so com letras, casamento so com jogadores, notificacoes discretas,
   traje Guerreiro do Cachecol Vermelho, treinamento de combate, botoes dourados
-  Herói/Menu/Missoes e a Arvore de Habilidades do Guerreiro (12 habilidades).
+  Herói/Menu/Missoes, a Arvore de Habilidades do Guerreiro (12 habilidades),
+  o botao Treino no rodape das Habilidades e os indicadores verde/vermelho
+  de duracao/recarga (com circulo de buff nos pes).
   A invisibilidade para monstros existe SO no teste e nao vai para o link.
 - publico-fonte/: codigo-fonte da versao publica do link reino-de-prisma.vercel.app
   (publicacao de 2026-12-17 com as novidades acima, sem invisibilidade;

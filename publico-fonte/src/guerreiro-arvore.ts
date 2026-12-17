@@ -296,6 +296,58 @@ export function warriorBonuses(
   };
 }
 
+/* Indicadores visuais de duração/recarga (2026-12-17, pedido de
+   Cauã): a barra embaixo do ícone é VERDE enquanto o
+   buff dura (Fúria/Defesa Implacável) e diminui até acabar; aí
+   ela some e entra a barra VERMELHA da recarga, que carrega até
+   a habilidade voltar. Nas ativas instantâneas (Golpe, Corte,
+   Mortal) só existe a fase vermelha. Isto é SÓ leitura dos
+   relógios que já existiam (buffUntil e o pronto-em da recarga):
+   nenhum tempo de duração, recarga, custo ou efeito muda — a
+   recarga continua contando do clique, como sempre foi, e a
+   barra vermelha mostra o trecho dela depois que o buff acaba
+   (de vazia a cheia nesse trecho). */
+export interface WarriorSkillIndicator {
+  phase: "duration" | "cooldown" | "ready";
+  /** 0..1: na duração, quanto ainda resta; na recarga, quanto já carregou */
+  fraction: number;
+}
+
+export function warriorSkillIndicator(
+  def: WarriorSkillDef, now: number, cooldownReadyAt: number, buffUntil: number,
+): WarriorSkillIndicator {
+  if (def.durationSec && buffUntil > now) {
+    return {
+      phase: "duration",
+      fraction: Math.max(0, Math.min(1, (buffUntil - now) / (def.durationSec * 1000))),
+    };
+  }
+  if (cooldownReadyAt > now) {
+    /* janela da barra vermelha: do fim do buff (ou do clique, nas
+       instantâneas) até a habilidade ficar pronta */
+    const windowMs = def.durationSec && buffUntil > 0
+      ? Math.max(1, cooldownReadyAt - buffUntil)
+      : Math.max(1, def.cooldownSec * 1000);
+    return {
+      phase: "cooldown",
+      fraction: Math.max(0, Math.min(1, 1 - (cooldownReadyAt - now) / windowMs)),
+    };
+  }
+  return { phase: "ready", fraction: 1 };
+}
+
+/* Círculo de efeito nos pés (2026-12-17, pedido de Cauã): só
+   Fúria ativa = vermelho; só Defesa Implacável ativa = verde;
+   as duas juntas = VERDE (a defesa tem prioridade); nenhuma
+   ativa = sem círculo. */
+export function warriorBuffCircleColor(
+  now: number, furiaUntil: number, defesaUntil: number,
+): "green" | "red" | null {
+  if (now < defesaUntil) return "green";
+  if (now < furiaUntil) return "red";
+  return null;
+}
+
 /** Teto da redução de dano vinda da árvore: 75%, nunca invulnerável. */
 export const WARRIOR_REDUCTION_CAP_PCT = 75;
 

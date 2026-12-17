@@ -7,6 +7,6 @@ for(const [name,count] of Object.entries(splits)){
  const x=c.getContext('2d');let dx=0;for(const img of imgs){x.drawImage(img,dx,0);dx+=img.naturalWidth}
  window.__valeAssets[name]=await new Promise(r=>c.toBlob(b=>r(URL.createObjectURL(b)),'image/png'));
 }
-const texts=[];for(let i=0;i<13;i++){texts.push(await (await fetch(`./assets/game-part${i}-c7bf0213f6.txt`)).text())}
+const texts=[];for(let i=0;i<13;i++){texts.push(await (await fetch(`./assets/game-part${i}-f096b89cca.txt`)).text())}
 const url=URL.createObjectURL(new Blob([texts.join('')],{type:'text/javascript'}));
 await import(url);

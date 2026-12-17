@@ -37,8 +37,9 @@ import { drawPerson } from "./characters";
 import {
 WARRIOR_ACTIVE_IDS, WARRIOR_BRANCHES, WARRIOR_SKILLS, applyWarriorDamageReduction,
 canBuyWarriorSkill, emptyWarriorSkills, sanitizeWarriorSkills, warriorBonuses,
-warriorPointsRemaining, warriorPointsSpent, warriorPointsTotal, warriorSkillDef,
-warriorSkillValue, type WarriorSkillId, type WarriorSkillLevels,
+warriorBuffCircleColor, warriorPointsRemaining, warriorPointsSpent, warriorPointsTotal,
+warriorSkillDef, warriorSkillIndicator, warriorSkillValue,
+type WarriorSkillId, type WarriorSkillLevels,
 } from "./guerreiro-arvore";
 import { GOLDEN_ANIM_SECONDS, type GoldenAnim } from "./golden";
 import { COELHO_ANIM_SECONDS, drawCoelhoPortrait, type CoelhoAnim } from "./coelho";
@@ -11576,6 +11577,67 @@ export function App() {
                 hideShadow: true,
               });
             const cbtHero = combatRef.current;
+            /* círculo de efeito nos pés (2026-12-17, pedido de
+               Cauã): desenhado no chão, atrás do
+               sprite/montaria, acompanhando o herói — só Fúria
+               ativa = vermelho, só Defesa Implacável = verde,
+               as duas juntas = verde (defesa tem prioridade),
+               nenhuma = sem círculo. Pixel art: anel elíptico
+               no chão com brilho suave, risquinhos girando e
+               quadradinhos de energia na borda; não muda
+               velocidade, movimento nem colisão. */
+            const buffCircle = h.hp > 0
+              ? warriorBuffCircleColor(now, cbtHero.furiaUntil, cbtHero.defesaUntil)
+              : null;
+            if (buffCircle) {
+              const green = buffCircle === "green";
+              const calm = settingsRef.current.reduceMotion;
+              const pulse = calm ? 0.5 : 0.5 + 0.5 * Math.sin(t * 4.2);
+              const rx = (onMount ? 44 : 33) + pulse * 2.2;
+              const ry = rx * 0.34;
+              const cy = pos.y + 2;
+              ctx.save();
+              /* halo suave no chão */
+              ctx.beginPath();
+              ctx.ellipse(pos.x, cy, rx + 7, ry + 3.5, 0, 0, Math.PI * 2);
+              ctx.fillStyle = green
+                ? `rgba(46, 230, 90, ${0.10 + pulse * 0.07})`
+                : `rgba(255, 64, 48, ${0.10 + pulse * 0.07})`;
+              ctx.fill();
+              /* preenchimento leve dentro do anel */
+              ctx.beginPath();
+              ctx.ellipse(pos.x, cy, rx, ry, 0, 0, Math.PI * 2);
+              ctx.fillStyle = green ? "rgba(46, 230, 90, 0.13)" : "rgba(255, 64, 48, 0.13)";
+              ctx.fill();
+              /* anel principal com brilho */
+              ctx.beginPath();
+              ctx.ellipse(pos.x, cy, rx, ry, 0, 0, Math.PI * 2);
+              ctx.strokeStyle = green ? "#2ee65a" : "#ff4030";
+              ctx.lineWidth = 3.4;
+              ctx.shadowColor = green ? "rgba(77,255,94,0.95)" : "rgba(255,80,60,0.95)";
+              ctx.shadowBlur = 9 + pulse * 6;
+              ctx.stroke();
+              /* risquinhos de energia girando devagar no anel */
+              ctx.beginPath();
+              ctx.ellipse(pos.x, cy, rx, ry, 0, 0, Math.PI * 2);
+              ctx.strokeStyle = green ? "rgba(190,255,205,0.95)" : "rgba(255,205,190,0.95)";
+              ctx.lineWidth = 2;
+              ctx.setLineDash([7, 11]);
+              ctx.lineDashOffset = calm ? 0 : -t * 26;
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.shadowBlur = 0;
+              /* quadradinhos pixel subindo na borda */
+              ctx.fillStyle = green ? "#7dff8a" : "#ff8a70";
+              for (let i = 0; i < 8; i++) {
+                const ang = (i / 8) * Math.PI * 2 + (calm ? 0 : t * 0.9);
+                const px = pos.x + Math.cos(ang) * rx;
+                const py = cy + Math.sin(ang) * ry - (calm ? 2 : 2 + ((t * 14 + i * 3) % 7));
+                ctx.globalAlpha = 0.45 + pulse * 0.4;
+                ctx.fillRect(Math.round(px) - 2, Math.round(py) - 2, 4, 4);
+              }
+              ctx.restore();
+            }
             const principalDown = usesPrincipalAnim(h.style) && h.hp <= 0
               && now < cbtHero.heroDeathUntil + 400;
             if (principalDown) {
@@ -13582,7 +13644,13 @@ export function App() {
 
         {/* barra de habilidades ativas da árvore do Guerreiro:
             só as desbloqueadas, com mana, recarga e buff ativo;
-            Último Suspiro aparece como aviso enquanto recarrega */}
+            Último Suspiro aparece como aviso enquanto recarrega.
+            Indicador embaixo do ícone (2026-12-17, pedido de
+            Cauã): barra VERDE diminuindo enquanto o buff dura
+            (Fúria/Defesa Implacável); quando a duração acaba,
+            barra VERMELHA carregando até a recarga terminar.
+            Nas instantâneas, só a vermelha. Só visual: tempos,
+            custos e efeitos são os de sempre. */}
         {hero.vocation === "guerreiro" && WARRIOR_ACTIVE_IDS.some((id) => (warriorLevels[id] ?? 0) > 0) && (
           <div className="absolute bottom-[5.6rem] right-3 z-20 flex flex-col items-end gap-1.5"
             role="group" aria-label="Barra de habilidades ativas do Guerreiro">
@@ -13590,31 +13658,40 @@ export function App() {
               const def = warriorSkillDef(id);
               const branch = WARRIOR_BRANCHES.find((b) => b.id === def.branch) ?? WARRIOR_BRANCHES[0]!;
               const cdLeft = Math.max(0, (combatUi.warriorCd[id] ?? 0) - combatNow);
-              const buffLeft = id === "furia"
-                ? Math.max(0, combatUi.furiaUntil - combatNow)
-                : id === "defesa-implacavel"
-                  ? Math.max(0, combatUi.defesaUntil - combatNow) : 0;
+              const buffUntil = id === "furia" ? combatUi.furiaUntil
+                : id === "defesa-implacavel" ? combatUi.defesaUntil : 0;
+              const buffLeft = Math.max(0, buffUntil - combatNow);
+              const indicator = warriorSkillIndicator(
+                def, combatNow, combatUi.warriorCd[id] ?? 0, buffUntil);
               const noMana = hero.mp < def.mana;
               const ready = cdLeft <= 0 && !noMana && !hero.mounted;
               return (
                 <button key={id} type="button"
                   onClick={() => useWarriorSkill(id)}
-                  aria-label={`Usar ${def.name} nível ${warriorLevels[id]}, custa ${def.mana} de mana, recarga ${def.cooldownSec} segundos${cdLeft > 0 ? `, recarregando por ${(cdLeft / 1000).toFixed(1)} segundos` : ""}${buffLeft > 0 ? `, ativa por mais ${(buffLeft / 1000).toFixed(1)} segundos` : ""}${noMana && cdLeft <= 0 ? ", mana insuficiente" : ""}`}
-                  className="relative flex h-12 w-12 flex-col items-center justify-center rounded-md border-[3px] shadow-[0_4px_10px_rgba(0,0,0,0.55)] active:scale-95"
+                  aria-label={`Usar ${def.name} nível ${warriorLevels[id]}, custa ${def.mana} de mana, recarga ${def.cooldownSec} segundos${buffLeft > 0 ? `, ativa por mais ${(buffLeft / 1000).toFixed(1)} segundos` : cdLeft > 0 ? `, recarregando por ${(cdLeft / 1000).toFixed(1)} segundos` : ""}${noMana && cdLeft <= 0 ? ", mana insuficiente" : ""}`}
+                  className="relative flex h-12 w-12 flex-col items-center justify-start rounded-md border-[3px] pt-[3px] shadow-[0_4px_10px_rgba(0,0,0,0.55)] active:scale-95"
                   style={{
-                    borderColor: buffLeft > 0 ? "#ffd23e" : "#000",
+                    borderColor: indicator.phase === "duration" ? "#4dff5e"
+                      : indicator.phase === "cooldown" ? "#8a1f14" : "#000",
                     background: `linear-gradient(180deg, ${branch.color}, ${branch.dark})`,
-                    opacity: ready || buffLeft > 0 ? 1 : 0.62,
-                    boxShadow: buffLeft > 0
-                      ? "0 0 12px rgba(255,210,62,0.9), inset 0 2px 0 rgba(255,255,255,0.35)"
+                    opacity: ready || buffLeft > 0 ? 1 : 0.88,
+                    boxShadow: indicator.phase === "duration"
+                      ? "0 0 12px rgba(77,255,94,0.85), inset 0 2px 0 rgba(255,255,255,0.35)"
                       : "inset 0 2px 0 rgba(255,255,255,0.3), inset 0 -4px 0 rgba(0,0,0,0.5)",
                   }}>
-                  <WarriorSkillIcon id={id} size={26} />
+                  <WarriorSkillIcon id={id} size={24} />
                   <span className="text-[9px] font-black leading-none text-white drop-shadow-[0_1px_0_rgba(0,0,0,0.8)]">
-                    {cdLeft > 0 ? `${(cdLeft / 1000).toFixed(cdLeft >= 10000 ? 0 : 1)}s`
-                      : buffLeft > 0 ? `${(buffLeft / 1000).toFixed(1)}s`
+                    {buffLeft > 0 ? `${(buffLeft / 1000).toFixed(1)}s`
+                      : cdLeft > 0 ? `${(cdLeft / 1000).toFixed(cdLeft >= 10000 ? 0 : 1)}s`
                         : `${def.mana} MP`}
                   </span>
+                  {indicator.phase !== "ready" && (
+                    <span aria-hidden="true" className="warrior-skill-timer">
+                      <span
+                        className={`warrior-skill-timer-fill warrior-skill-timer-${indicator.phase}`}
+                        style={{ width: `${Math.round(indicator.fraction * 100)}%` }} />
+                    </span>
+                  )}
                   <span aria-hidden="true" className="absolute -left-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-sm border border-black bg-[#ffd23e] px-0.5 text-[9px] font-black leading-none text-[#5a3a00]">
                     {warriorLevels[id]}
                   </span>
@@ -13624,8 +13701,13 @@ export function App() {
             {(warriorLevels["ultimo-suspiro"] ?? 0) > 0 && combatUi.ultimoReadyAt > combatNow && (
               <p role="status"
                 aria-label={`Último Suspiro recarregando por ${Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)} segundos`}
-                className="rounded-sm border-2 border-black bg-[#0f3520]/92 px-1.5 py-1 text-[10px] font-black leading-none text-[#7dff8a]">
-                Suspiro {Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)}s
+                className="flex w-12 flex-col items-center gap-1 rounded-sm border-2 border-black bg-[#0f3520]/92 px-1 py-1 text-[10px] font-black leading-none text-[#7dff8a]">
+                <span>Suspiro {Math.ceil((combatUi.ultimoReadyAt - combatNow) / 1000)}s</span>
+                {/* mesma barra vermelha de recarga das ativas */}
+                <span aria-hidden="true" className="warrior-skill-timer warrior-skill-timer-inline">
+                  <span className="warrior-skill-timer-fill warrior-skill-timer-cooldown"
+                    style={{ width: `${Math.round(Math.max(0, Math.min(1, 1 - (combatUi.ultimoReadyAt - combatNow) / 90_000)) * 100)}%` }} />
+                </span>
               </p>
             )}
           </div>
@@ -14209,7 +14291,13 @@ export function App() {
                       },
                     ]).map((item, i) => (
                       <button key={item.page} type="button"
-                        onClick={() => { playSound(700); setHeroPage(item.page); }}
+                        onClick={() => {
+                          playSound(700);
+                          /* Habilidades sempre abre na lista; o
+                             Treino é pelo botão do rodapé dela */
+                          if (item.page === "habilidades") setWarriorViewTab("arvore");
+                          setHeroPage(item.page);
+                        }}
                         aria-label={`${item.label}: ${item.sub}`}
                         className={`flex min-h-[98px] w-full items-center gap-4 border-b border-[#97907c]/70 px-4 py-3 text-left active:brightness-125 ${i % 2 === 0 ? "bg-[#5d594c]" : "bg-[#555145]"}`}>
                         <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border-2 border-[#3a2c10] bg-gradient-to-b from-[#6e5a3a] to-[#45351f] shadow-[inset_0_2px_4px_rgba(255,233,184,0.4),0_4px_10px_rgba(0,0,0,0.45)]">
@@ -14488,8 +14576,8 @@ export function App() {
                         {/* tela de habilidades enxuta (2026-12-17,
                             pedido de Cauã): só placa de título com
                             voltar/fechar, a lista e o rodapé — sem
-                            retrato, nível/pontos, bônus ou Treinar
-                            no topo (pontos seguem no rodapé) */}
+                            retrato, nível/pontos ou bônus no topo
+                            (pontos e o botão Treino ficam no rodapé) */}
                         <div className="warrior-title-row">
                           <button type="button" className="warrior-nav-btn"
                             onClick={() => { playSound(520); setWarriorDetailOpen(false); setWarriorDetailInfoOpen(false); setHeroPage("lista"); }}
@@ -14576,15 +14664,29 @@ export function App() {
                             );
                           })}
                         </div>
-                        {/* rodapé da lista: pontos restantes e reset
-                            gratuito (evoluir agora é na tela da
-                            habilidade, ao tocar na linha) */}
+                        {/* rodapé da lista: pontos restantes, botão
+                            Treino (abre o treinamento de combate que
+                            saiu do topo) e reset gratuito (evoluir
+                            agora é na tela da habilidade) */}
                         <div className="warrior-footer warrior-footer-list">
                           <p className="warrior-footer-total"
                             aria-label={`Pontos restantes: ${warriorPtsLeft} de ${warriorPointsTotal(hero.level)}`}>
                             <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden="true"><path d="M12 2 L14.7 8.6 L21.8 9.3 L16.4 13.9 L18.1 20.8 L12 17 L5.9 20.8 L7.6 13.9 L2.2 9.3 L9.3 8.6 Z" fill="#3d8bff" stroke="#0d2c66" strokeWidth="1.4" /></svg>
                             <span>Pontos restantes: <b>{warriorPtsLeft}</b></span>
                           </p>
+                          <button type="button" className="warrior-training-footer-btn"
+                            onClick={() => {
+                              playSound(640);
+                              setWarriorDetailOpen(false);
+                              setWarriorDetailInfoOpen(false);
+                              setConfirmWarriorReset(false);
+                              setWarriorNotice("");
+                              setWarriorViewTab("treino");
+                            }}
+                            aria-label="Treino: ver o treinamento de combate do Guerreiro">
+                            <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden="true"><path d="M4 3 L17 16 L15.4 17.6 L3 6 Z" fill="#e8eef7" /><path d="M20 3 L7 16 L8.6 17.6 L21 6 Z" fill="#c7d2e0" /><rect x="3" y="16" width="5" height="3" transform="rotate(-45 5.5 17.5)" fill="#ffd23e" /><rect x="16" y="16" width="5" height="3" transform="rotate(45 18.5 17.5)" fill="#ffd23e" /></svg>
+                            Treino
+                          </button>
                           <button type="button" className="warrior-reset-btn"
                             onClick={() => {
                               if (warriorPointsSpent(warriorLevels) <= 0) {
