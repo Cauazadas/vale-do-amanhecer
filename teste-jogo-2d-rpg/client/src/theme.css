@@ -85,8 +85,13 @@ body { font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; }
 }
 @keyframes heroBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
 .hero-bob { animation: heroBob 1.15s ease-in-out infinite; }
-@keyframes toastPop { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
-.toast-pop { animation: toastPop 0.22s ease-out; }
+/* Aviso do jogo: faixinha lateral discreta deslizando da
+   esquerda, sem pulo nem escala chamando atenção no centro. */
+@keyframes toastPop { 0% { transform: translateX(-8px); opacity: 0; } 100% { transform: translateX(0); opacity: 1; } }
+.toast-pop { animation: toastPop 0.18s ease-out; }
+/* "Bem-vindo de volta": animação original, como estava antes. */
+@keyframes welcomePop { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+.welcome-pop { animation: welcomePop 0.22s ease-out; }
 @keyframes lungeRight { 0% { transform: translateX(0); } 40% { transform: translateX(52px) rotate(3deg); } 100% { transform: translateX(0); } }
 .lunge-right { animation: lungeRight 0.5s ease-in-out; }
 @keyframes lungeLeft { 0% { transform: translateX(0); } 40% { transform: translateX(-52px) rotate(-3deg); } 100% { transform: translateX(0); } }
@@ -113,7 +118,7 @@ body { font-family: "Trebuchet MS", Verdana, system-ui, sans-serif; }
 .burst-criador { background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(87,200,255,0.85) 38%, rgba(30,80,220,0.55) 62%, rgba(30,80,220,0) 76%); animation: burstPop 0.5s ease-out forwards; }
 .burst-sombrio { background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(192,132,252,0.9) 36%, rgba(124,58,237,0.75) 60%, rgba(76,29,149,0) 76%); animation: burstPop 0.5s ease-out forwards; }
 @media (prefers-reduced-motion: reduce) {
-  .hero-bob, .toast-pop { animation: none; }
+  .hero-bob, .toast-pop, .welcome-pop { animation: none; }
 }
 /* Menu gótico (imagem enviada por Cauã): moldura cinza ornamentada
    com gemas turquesa recortada da foto, painel roxo e botões vinho

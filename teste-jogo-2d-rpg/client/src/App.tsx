@@ -23,7 +23,7 @@ import { mensagemNome, problemaNome } from "../../server/src/nomes";
 import { actionFields } from "@hatch/space-sdk/fields" with { type: "macro" };
 import type { Actions } from "../../server/src/actions";
 import {
-AREAS, CALABOUCO_ENTRY, CALABOUCO_EXIT_FRONT, CALABOUCO_ROOM, CALABOUCO_WALL, CAVE_FLOOR, CAVE_INTERACTS, CAVE_PROPS, CRIADOR_LOOK, PRINCIPAL_LPC_LOOK, ABOBORA_LOOK, MUSCULOSO_LOOK, isHeroPackStyle, ESCADA_CALABOUCO, MAMACO_DIRT, MAMACO_PROPS, MAP_H, MASMORRA_CHEGADA, MASMORRA_FOREGROUND, MASMORRA_PORTAL_AZUL, MASMORRA_RECT, MAP_W, MONSTERS, NPCS, SPAWNS, TAVERN_DOOR, TAVERN_ENTRY, TAVERN_EXIT_FRONT, TAVERN_ROOM, FLORESTA_PAZ_TREES, FLORESTA_PAZ_TUFTS, VILAREJO_FENCE_SEGMENTS, VILAREJO_FLOWERS, VILAREJO_SPAWN, VILAREJO_TREES, VILAREJO_TUFTS, VOCATIONS,
+AREAS, CALABOUCO_ENTRY, CALABOUCO_EXIT_FRONT, CALABOUCO_ROOM, CALABOUCO_WALL, CAVE_FLOOR, CAVE_INTERACTS, CAVE_PROPS, CRIADOR_LOOK, PRINCIPAL_LPC_LOOK, ABOBORA_LOOK, MUSCULOSO_LOOK, CACHECOL_LOOK, isHeroPackStyle, ESCADA_CALABOUCO, MAMACO_DIRT, MAMACO_PROPS, MAP_H, MASMORRA_CHEGADA, MASMORRA_FOREGROUND, MASMORRA_PORTAL_AZUL, MASMORRA_RECT, MAP_W, MONSTERS, NPCS, SPAWNS, TAVERN_DOOR, TAVERN_ENTRY, TAVERN_EXIT_FRONT, TAVERN_ROOM, FLORESTA_PAZ_TREES, FLORESTA_PAZ_TUFTS, VILAREJO_FENCE_SEGMENTS, VILAREJO_FLOWERS, VILAREJO_SPAWN, VILAREJO_TREES, VILAREJO_TUFTS, VOCATIONS,
 calaboucoCollides, cavePropCollides, drawChicken, drawGothicProp, drawHouse, drawHouseSign, drawItemIcon, drawMonster, drawNode, houseCollisionRects, houseDepthY,
 drawCalaboucoRoom, drawDecor, drawMamacoProp, drawMasmorra, drawMasmorraForeground, drawNatureProp, drawPontePedra, drawPortal, drawPortalDaPraca, drawRock, drawSign, drawTavernRoom, drawTree, drawVilarejoFence, drawVilarejoFlower, drawVilarejoTree, drawVilarejoTuft, drawOesteChest, drawOesteAmbient, drawTrailProp,
 florestaPazCollides, isMasmorra, oesteCollides, oesteDirtAt, aldeiaDirtAt, camposDirtAt, trailCollides, mamacoSceneryCollides, masmorraCollides, pontePedraCollides, pontePedraSafeY, portalPracaCollides, tavernCollides, vilarejoCollides, vilarejoInsideFence,
@@ -1487,6 +1487,7 @@ function styleLabel(hero: Hero): string {
   return hero.style === "criador" ? "Traje do Criador"
     : hero.style === "abobora" ? "Cabeça de Abóbora"
     : hero.style === "musculoso" ? "Musculoso"
+    : hero.style === "cachecol-vermelho" ? "Guerreiro do Cachecol Vermelho"
     : "Personagem Principal";
 }
 
@@ -1498,7 +1499,7 @@ const usesPrincipalAnim = (style: Appearance["style"]): boolean =>
   style === "principal" || style === "cavaleiro" ||
   style === "capa-vermelha" || style === "preto" ||
   style === "capa-azul" || style === "cavaleiro-preto" ||
-  style === "leon" || style === "abobora" || style === "musculoso" || style === "gato" || style === "principal-lpc" || isHeroPackStyle(style);
+  style === "leon" || style === "abobora" || style === "musculoso" || style === "gato" || style === "principal-lpc" || style === "cachecol-vermelho" || isHeroPackStyle(style);
 
 /** Visual jogável de um jogador: Jogador Principal novo
     (principal/padrão) para todo mundo, menos quem escolheu
@@ -1508,7 +1509,7 @@ const usesPrincipalAnim = (style: Appearance["style"]): boolean =>
     antiga, com outro traje salvo, também aparece como o
     Principal novo aqui. */
 function playableAppearance<T extends Appearance>(app: T): T {
-  if (app.style === "criador" || app.style === "abobora" || app.style === "musculoso" || app.style === "principal-lpc") return app;
+  if (app.style === "criador" || app.style === "abobora" || app.style === "musculoso" || app.style === "principal-lpc" || app.style === "cachecol-vermelho") return app;
   return { ...app, ...PRINCIPAL_LPC_LOOK, gender: app.gender, vocation: app.vocation };
 }
 
@@ -1707,11 +1708,12 @@ function normalizeSave(raw: unknown): SaveData | null {
   const criadorVestido = rawHero.style === "criador" && criadorUnlocked;
   const aboboraVestido = rawHero.style === "abobora";
   const musculosoVestido = rawHero.style === "musculoso";
+  const cachecolVestido = rawHero.style === "cachecol-vermelho";
   const hero: Hero = {
     ...(rawHero as Hero),
     name: rawHero.name,
     vocation,
-    ...(criadorVestido ? CRIADOR_LOOK : aboboraVestido ? ABOBORA_LOOK : musculosoVestido ? MUSCULOSO_LOOK : PRINCIPAL_LPC_LOOK),
+    ...(criadorVestido ? CRIADOR_LOOK : aboboraVestido ? ABOBORA_LOOK : musculosoVestido ? MUSCULOSO_LOOK : cachecolVestido ? CACHECOL_LOOK : PRINCIPAL_LPC_LOOK),
     gender: savedGender,
     outfitsUnlocked: false,
     outfitChosen: true,
@@ -2934,18 +2936,18 @@ function MountPreview({ hero }: { hero: Hero }) {
       ];
       const phase = phases[Math.floor(now / 1700) % phases.length] ?? phases[0]!;
       drawMount(ctx, c.width / 2, c.height - 12, 1.62, phase.dir,
-        (now / 1000) * 8.5, phase.moving, {
-          time: now / 1000,
-          run: phase.run,
-          drawRider: (rx, ry, ru, rdir) => drawPerson(ctx, rx, ry, ru, hero, rdir, 0, false, {
-            weaponId: hero.equipped?.arma ?? undefined,
-            armorId: hero.equipped?.armadura ?? undefined,
-            helmetId: hero.equipped?.elmo ?? undefined,
-            shieldId: hero.equipped?.escudo ?? undefined,
-            bootsId: hero.equipped?.botas ?? undefined,
+          (now / 1000) * 8.5, phase.moving, {
             time: now / 1000,
-            hideShadow: true,
-          }),
+            run: phase.run,
+            drawRider: (rx, ry, ru, rdir) => drawPerson(ctx, rx, ry, ru, hero, rdir, 0, false, {
+              weaponId: hero.equipped?.arma ?? undefined,
+              armorId: hero.equipped?.armadura ?? undefined,
+              helmetId: hero.equipped?.elmo ?? undefined,
+              shieldId: hero.equipped?.escudo ?? undefined,
+              bootsId: hero.equipped?.botas ?? undefined,
+              time: now / 1000,
+              hideShadow: true,
+            }),
         });
       raf = requestAnimationFrame(tick);
     };
@@ -3955,6 +3957,10 @@ export function App() {
   const [creatorCodePromptOpen, setCreatorCodePromptOpen] = useState(false);
   const creatorNameTapsRef = useRef({ count: 0, lastAt: 0 });
   const [toast, setToast] = useState("");
+  /* "Bem-vindo de volta" fica como estava antes da melhoria
+     das notificações (correção de Cauã em 2026-12-17): faixa
+     fina centralizada própria, fora da fila lateral */
+  const [welcomeToast, setWelcomeToast] = useState("");
   const [interactLabel, setInteractLabel] = useState("");
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   /* painel inferior direito: as setinhas circulares alternam entre
@@ -4094,6 +4100,14 @@ export function App() {
   };
   const interactRef = useRef<{ kind: string; id: string; label: string } | null>(null);
   const toastTimer = useRef<number>(0);
+  /* fila dos avisos (2026-12-17, pedido de Cauã: notificação
+     poluindo a tela): um aviso por vez, no máximo dois
+     esperando, repetido igual agrupa com ×N em vez de
+     empilhar/reabrir faixa nova a cada drop igual */
+  const toastCurrentRef = useRef("");
+  const toastRepeatRef = useRef(1);
+  const toastQueueRef = useRef<{ msg: string; duration: number; count: number }[]>([]);
+  const welcomeToastTimer = useRef<number>(0);
   const floaterId = useRef(0);
   const companionRef = useRef({
     x: 728, y: 728, dir: "down" as Dir, frame: 0, moving: false, walkDist: 0,
@@ -4185,10 +4199,70 @@ export function App() {
     setSidePanel(panel);
   };
 
-  const showToast = (msg: string) => {
-    setToast(msg);
+  /* avisos do jogo (pedido de Cauã em 2026-12-17: as
+     notificações poluíam a tela — a faixa larga no centro
+     tapava personagem e mapa a cada drop). Agora todo aviso
+     é uma faixinha fina e pequena encostada na lateral
+     esquerda (ver renders), some rápido conforme o tamanho
+     do texto, nunca empilha: um por vez, fila de no máximo
+     dois esperando (o mais novo ganha o lugar do mais velho
+     da fila, sem backlog) e aviso repetido igual — drop da
+     mesma poção, por exemplo — agrupa no mesmo aviso com
+     ×N, só renovando o tempo curto. */
+  const displayToast = (msg: string, duration: number, count: number) => {
+    toastCurrentRef.current = msg;
+    toastRepeatRef.current = count;
+    setToast(count > 1 ? `${msg} ×${count}` : msg);
     window.clearTimeout(toastTimer.current);
-    toastTimer.current = window.setTimeout(() => setToast(""), 3400);
+    toastTimer.current = window.setTimeout(advanceToast, duration);
+  };
+  const advanceToast = () => {
+    const next = toastQueueRef.current.shift();
+    if (next) {
+      displayToast(next.msg, next.duration, next.count);
+    } else {
+      toastCurrentRef.current = "";
+      toastRepeatRef.current = 1;
+      setToast("");
+    }
+  };
+  const showToast = (msg: string, durationMs?: number) => {
+    const clean = msg.trim();
+    if (!clean) return;
+    /* tempo curto de leitura: aviso curtinho some em ~1,7s,
+       texto longo ganha no máximo 3,2s — nada fica 3,4s+
+       tapando o mapa como antes */
+    const duration = Math.max(1200, Math.min(
+      durationMs ?? (clean.length > 110 ? 3000 : clean.length > 55 ? 2300 : 1750),
+      3200,
+    ));
+    if (toastCurrentRef.current === clean) {
+      /* repetido igual: agrupa com ×N no aviso que já está
+         na tela, sem faixa nova nem pilha */
+      displayToast(clean, Math.min(duration, 2000), toastRepeatRef.current + 1);
+      return;
+    }
+    if (toastCurrentRef.current) {
+      const queued = toastQueueRef.current.find((q) => q.msg === clean);
+      if (queued) {
+        queued.count += 1;
+        return;
+      }
+      if (toastQueueRef.current.length >= 2) toastQueueRef.current.shift();
+      toastQueueRef.current.push({ msg: clean, duration, count: 1 });
+      return;
+    }
+    displayToast(clean, duration, 1);
+  };
+
+  /* "Bem-vindo de volta": como estava antes (correção de
+     Cauã em 2026-12-17) — faixa fina centralizada e tempo
+     original (1,5s; 2,6s com invisibilidade ligada), fora
+     da fila lateral das outras notificações */
+  const showWelcomeToast = (msg: string, durationMs: number) => {
+    setWelcomeToast(msg);
+    window.clearTimeout(welcomeToastTimer.current);
+    welcomeToastTimer.current = window.setTimeout(() => setWelcomeToast(""), durationMs);
   };
 
   /* ---------- editor completo da trilha (teste) ---------- */
@@ -5700,7 +5774,7 @@ export function App() {
     if (activeSlotRef.current === slotIndex && heroRef.current?.name === save.hero.name) {
       setSelectedSlot(slotIndex);
       setScreen("game");
-      showToast(`Bem-vindo de volta, ${save.hero.name}!${settingsRef.current.invisibleToMonsters ? " Você está invisível para os monstros — desligue no OPTION para batalhar." : ""}`);
+      showWelcomeToast(`Bem-vindo de volta, ${save.hero.name}!${settingsRef.current.invisibleToMonsters ? " Você está invisível para os monstros — desligue no OPTION para batalhar." : ""}`, settingsRef.current.invisibleToMonsters ? 2600 : 1500);
       if (companionActiveRef.current && !companionWaitingRef.current) {
         const compSpawn = nearestFreePoint(posRef.current.x - 72, posRef.current.y + 28, areaRef.current);
         companionRef.current.x = compSpawn.x;
@@ -5712,7 +5786,7 @@ export function App() {
     /* salva o personagem anterior antes de trocar, sem misturar */
     if (screenRef.current === "game") persistRef.current();
     applySaveToGame(save, slotIndex);
-    showToast(`Bem-vindo de volta, ${save.hero.name}!${settingsRef.current.invisibleToMonsters ? " Você está invisível para os monstros — desligue no OPTION para batalhar." : ""}`);
+    showWelcomeToast(`Bem-vindo de volta, ${save.hero.name}!${settingsRef.current.invisibleToMonsters ? " Você está invisível para os monstros — desligue no OPTION para batalhar." : ""}`, settingsRef.current.invisibleToMonsters ? 2600 : 1500);
   };
 
   /* ---------- criar personagem num slot vazio ---------- */
@@ -5786,7 +5860,7 @@ export function App() {
     playSound(760);
     setScreen("game");
     window.setTimeout(() => sayCompanion("A gente nasceu no Vilarejo da Paz, cara! Fala com a Lume pra pegar a primeira quest!", 4600), 600);
-    showToast(`Bem-vindo ao Vale do Amanhecer, ${heroRef.current?.name ?? "herói"}! Você nasceu no Vilarejo da Paz, com 40 de ouro e as bags vazias. Fale com a Lume e pegue a primeira quest: Mate 20 slimes. O portal para a Vila do Amanhecer só libera depois de entregar essa quest.${settingsRef.current.invisibleToMonsters ? " Você está invisível para os monstros — desligue no OPTION para batalhar." : ""}`);
+    showToast(`Bem-vindo ao Vale do Amanhecer, ${heroRef.current?.name ?? "herói"}! Fale com a Lume.${settingsRef.current.invisibleToMonsters ? " (invisível p/ monstros · OPTION)" : ""}`);
   };
 
   /* ---------- apagar um personagem (só com confirmação) ---------- */
@@ -6300,6 +6374,7 @@ export function App() {
     : h.style === "leon" ? "#c98a2d"
     : h.style === "abobora" ? "#e8761a"
     : h.style === "musculoso" ? "#d9a066"
+    : h.style === "cachecol-vermelho" ? "#e8452c"
     : h.style === "gato" ? "#e8761a"
     : h.style === "sombrio" ? "#a855f7"
     : h.style === "criador" ? "#38bdf8"
@@ -6457,19 +6532,22 @@ export function App() {
       const paiQuestNote = loboFloresta && peleDropped
         && (progressRef.current.paiQuest ?? 0) === 1
         ? peltsTotal >= PAI_PELT_GOAL
-          ? ` Peles: ${PAI_PELT_GOAL}/${PAI_PELT_GOAL}! Volta ao Pai na Floresta e entrega a quest!`
-          : ` Peles para a quest do Pai: ${peltsTotal}/${PAI_PELT_GOAL}.`
+          ? ` · peles ${PAI_PELT_GOAL}/${PAI_PELT_GOAL}, entrega ao Pai!`
+          : ` · peles ${peltsTotal}/${PAI_PELT_GOAL}`
         : "";
+      /* texto curto do drop (2026-12-17): só o que caiu, sem
+         "O Slime Verde deixou cair: ... (bag de mão)!" ocupando
+         a tela — repetido igual agrupa com ×N no showToast */
       if (got.length) {
         showToast(
-          `O ${def.name} deixou cair: ${got.map((g) => `${g.name} (${g.place === "mao" ? "bag de mão" : "mochila"})`).join(", ")}!${got.some((g) => g.equip) ? " Toque no equipamento para equipar." : ""}${missed.length ? ` ${missed.join(", ")} ficou para trás: bags cheias.` : ""}${ouroNoLugar > 0 ? ` A Espada de Gelo virou +${ouroNoLugar} de ouro, porque você já tem uma.` : ""}${paiQuestNote}`,
+          `+ ${got.map((g) => g.name).join(" · ")}${got.some((g) => g.equip) ? " · toque p/ equipar" : ""}${missed.length ? ` · ${missed.join(", ")} ficou (bags cheias)` : ""}${ouroNoLugar > 0 ? ` · +${ouroNoLugar} ouro (Espada de Gelo repetida)` : ""}${paiQuestNote}`,
         );
       } else if (missed.length) {
-        showToast(`O ${def.name} deixou cair: ${missed.join(", ")}, mas a bag de mão e a mochila estão cheias e ficou para trás. Libera um slot e volta!${ouroNoLugar > 0 ? ` A Espada de Gelo virou +${ouroNoLugar} de ouro, porque você já tem uma.` : ""}`);
+        showToast(`Bags cheias — ${missed.join(", ")} ficou para trás${ouroNoLugar > 0 ? ` · +${ouroNoLugar} ouro (Espada de Gelo repetida)` : ""}`);
       } else if (ouroNoLugar > 0) {
-        showToast(`O ${def.name} deixou cair a Espada de Gelo (Mítica), mas você já tem uma — virou +${ouroNoLugar} de ouro!`);
+        showToast(`+${ouroNoLugar} ouro — já tinha a Espada de Gelo`);
       } else if (def.boss || def.guardian) {
-        showToast(`Vitória! O ${def.name} caiu! +${def.xp} de experiência e +${def.gold} de ouro.`);
+        showToast(`Vitória! +${def.xp} XP · +${def.gold} ouro`);
       }
     }
     gainRewards(def.xp, def.gold + ouroNoLugar);
@@ -7404,8 +7482,8 @@ export function App() {
     });
     const carried = (kind === "erva" ? progressRef.current.herbs : progressRef.current.crystals) + 1;
     showToast(kind === "erva"
-      ? `Você coletou uma erva dourada! Foi para a ${place === "mao" ? "bag de mão" : "mochila"} (agora você carrega ${carried} lá).`
-      : `Você coletou um cristal roxo! Foi para a ${place === "mao" ? "bag de mão" : "mochila"} (agora você carrega ${carried} lá).`);
+      ? `+ Erva dourada (${carried})`
+      : `+ Cristal roxo (${carried})`);
   };
 
   /* pedir para o Cauã jr esperar aqui ou voltar a seguir */
@@ -9542,10 +9620,10 @@ export function App() {
             }));
             playSound(980, 0.09); buzz(22);
             if (blueNext >= MOCA_FLOWER_GOAL && yellowNext >= MOCA_FLOWER_GOAL) {
-              showToast(`Você catou a última flor! Azuis ${blueNext}/${MOCA_FLOWER_GOAL} e amarelas ${yellowNext}/${MOCA_FLOWER_GOAL} — volte à Lume no Vilarejo da Paz para entregar!`);
+              showToast(`Flores completas! Entrega pra Lume no Vilarejo da Paz`);
               sayCompanion("Juntamos todas as flores, cara! Bora entregar pra Lume!");
             } else {
-              showToast(`Você catou uma flor ${flower.color}! Azuis ${blueNext}/${MOCA_FLOWER_GOAL}, amarelas ${yellowNext}/${MOCA_FLOWER_GOAL}.`);
+              showToast(`+ Flor ${flower.color} · azuis ${blueNext}/${MOCA_FLOWER_GOAL} · amarelas ${yellowNext}/${MOCA_FLOWER_GOAL}`);
             }
             break;
           }
@@ -11393,7 +11471,7 @@ export function App() {
           </div>
         </div>
         {toast && (
-          <p role="status" className="toast-pop absolute inset-x-3 top-3 z-30 mx-auto w-fit max-w-full rounded-2xl border-[3px] border-[#c98a2d] bg-[#2b1c10]/95 px-4 py-2.5 text-center text-sm font-bold text-[#ffe9b8] shadow-2xl">
+          <p role="status" className="toast-pop pointer-events-none absolute left-2 top-3 z-30 w-fit max-w-[72%] rounded-lg border border-[#c98a2d]/45 bg-[#1d1408]/78 px-2.5 py-1 text-left text-[12px] font-semibold leading-snug text-[#ffe9b8] shadow-md backdrop-blur-[2px]">
             {toast}
           </p>
         )}
@@ -11654,7 +11732,7 @@ export function App() {
           )}
 
           {toast && (
-            <p role="status" className="toast-pop mx-auto mb-2 w-fit max-w-full shrink-0 rounded-2xl border-[3px] border-[#c98a2d] bg-[#2b1c10]/95 px-4 py-2.5 text-center text-sm font-bold text-[#ffe9b8] shadow-2xl">
+            <p role="status" className="toast-pop pointer-events-none mb-2 ml-2 w-fit max-w-[72%] shrink-0 self-start rounded-lg border border-[#c98a2d]/45 bg-[#1d1408]/78 px-2.5 py-1 text-left text-[12px] font-semibold leading-snug text-[#ffe9b8] shadow-md backdrop-blur-[2px]">
               {toast}
             </p>
           )}
@@ -12300,10 +12378,24 @@ export function App() {
           )}
         </div>
 
-        {/* aviso */}
+        {/* "Bem-vindo de volta": faixa fina e leve centralizada,
+            só a largura do texto, como estava antes — Cauã
+            pediu para manter este aviso assim (2026-12-17);
+            só as outras notificações foram para a lateral */}
+        {welcomeToast && (
+          <div role="status" className="pointer-events-none absolute inset-x-0 top-32 z-[26] flex justify-center px-4">
+            <p className="welcome-pop w-fit max-w-full rounded-xl border border-[#c98a2d]/70 bg-[#2b1c10]/78 px-3 py-1 text-center text-[13px] font-semibold leading-snug text-[#ffe9b8] shadow-md backdrop-blur-[2px]">{welcomeToast}</p>
+          </div>
+        )}
+
+        {/* aviso: faixinha fina e pequena encostada na lateral
+            esquerda, logo abaixo das barrinhas — longe do
+            personagem no centro e do minimapa, sem tapar o
+            mapa (pedido de Cauã em 2026-12-17). Um por vez,
+            fila curta e repetido agrupado no showToast. */}
         {toast && (
-          <div role="status" className="pointer-events-none absolute left-1/2 top-32 z-[25] w-[92%] max-w-md -translate-x-1/2">
-            <p className="toast-pop rounded-2xl border-[3px] border-[#c98a2d] bg-[#2b1c10]/95 px-4 py-3 text-center text-sm font-bold text-[#ffe9b8] shadow-2xl">{toast}</p>
+          <div role="status" className="pointer-events-none absolute left-2 top-[8.4rem] z-[25] max-w-[62%] sm:max-w-[46%]">
+            <p className="toast-pop w-fit rounded-lg border border-[#c98a2d]/45 bg-[#1d1408]/72 px-2.5 py-1 text-left text-[12px] font-semibold leading-snug text-[#ffe9b8] shadow-md backdrop-blur-[2px]">{toast}</p>
           </div>
         )}
 
@@ -13360,6 +13452,7 @@ export function App() {
                       { look: PRINCIPAL_LPC_LOOK, name: "Personagem Principal", sub: "Jogador principal: cabelo branco, roupa preta e espada na mão, parado e andando nas 4 direções, corte de espada na luta" },
                       { look: ABOBORA_LOOK, name: "Cabeça de Abóbora", sub: "Traje opcional: cabeça de abóbora e cardigã azul, parado e caminhando nas 4 direções" },
                       { look: MUSCULOSO_LOOK, name: "Musculoso", sub: "Traje opcional: careca musculoso de barba cinza, parado e caminhando nas 4 direções, machado na mão ao andar" },
+                      { look: CACHECOL_LOOK, name: "Guerreiro do Cachecol Vermelho", sub: "Traje opcional: cabelo castanho, cachecol vermelho e espada na mão, parado e caminhando nas 4 direções, corte de espada na luta" },
                       ...(hero.criadorUnlocked
                         ? [{ look: CRIADOR_LOOK, name: "Traje do Criador", sub: "Exclusivo do criador: manto de chamas e vórtice azul" }]
                         : []),

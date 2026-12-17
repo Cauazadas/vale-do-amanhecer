@@ -154,7 +154,7 @@ export interface Appearance {
       criador), "sombrio", "prateado", "coelho" e "dourado"
       (recortes das folhas), "ninja" (laranja, corre) ou
       "casaco" (branco) */
-  style?: "padrao" | "principal" | "base" | "ninja" | "casaco" | "dourado" | "coelho" | "prateado" | "criador" | "sombrio" | "cavaleiro" | "capa-vermelha" | "preto" | "capa-azul" | "cavaleiro-preto" | "leon" | "abobora" | "musculoso" | "gato" | "principal-lpc" | HeroPackStyle;
+  style?: "padrao" | "principal" | "base" | "ninja" | "casaco" | "dourado" | "coelho" | "prateado" | "criador" | "sombrio" | "cavaleiro" | "capa-vermelha" | "preto" | "capa-azul" | "cavaleiro-preto" | "leon" | "abobora" | "musculoso" | "gato" | "principal-lpc" | "cachecol-vermelho" | HeroPackStyle;
 }
 
 /** Traje Ninja Laranja: cabelo loiro espetado, bandana azul-marinho com
@@ -452,6 +452,26 @@ export const PRINCIPAL_LPC_LOOK = {
   hair: "#e8e8f0",
   outfit: "#23232b",
   style: "principal-lpc" as const,
+};
+
+/** Guerreiro do Cachecol Vermelho: cabelo castanho
+    espetado, cachecol/capa vermelha, armadura
+    verde-dourada e espada na mão, das folhas que Cauã
+    mandou em 2026-12-17 (ver client/src/cachecol.ts) —
+    parado (idle, 2 quadros) e caminhando (walk, 8
+    quadros) nas 4 direções retas, sem correr, e o corte
+    de espada com arco azul da folha na luta (6 quadros
+    por direção). Traje opcional da lista Herói > Status,
+    só na versão de teste: o Personagem Principal continua
+    o principal/padrão e ninguém nasce nem migra para ele;
+    só veste quem escolher na troca de traje, e a escolha
+    fica salva. Arma/armadura equipadas não mudam a imagem
+    dele. */
+export const CACHECOL_LOOK = {
+  gender: "masculino" as Gender,
+  hair: "#5a3421",
+  outfit: "#a4133c",
+  style: "cachecol-vermelho" as const,
 };
 
 /** Os 16 trajes do 64x64 Hero Pack (ZIP de Cauã, só teste),
