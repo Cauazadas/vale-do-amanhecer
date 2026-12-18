@@ -121,6 +121,40 @@ import backdropHabilidadesUrl from "./assets/fundo-habilidades-pedra-carvao.jpg"
 import inventarioQuadroParadoUrl from "./assets/inventario-quadro-parado.jpg";
 import inventarioQuadroClicadoUrl from "./assets/inventario-quadro-clicado.jpg";
 
+/* Kit Eldoria_UI_Kit.zip que Cauã mandou (2026-12-17): PNGs
+   reais recortados como estão para o menu do personagem —
+   cabeçalho da janela, cartão HP/MP, painel de cada linha, os
+   6 ícones, alerta, seta, divisória e textura interna. Só os
+   textos/retrato de exemplo foram apagados com a textura do
+   próprio kit; dados reais entram por cima. */
+/* botões e ícones recortados do próprio kit (cabeçalho/cartão)
+   para o redesign fino de 2026-12-17: desenho original, só
+   menores, com o fundo de pedra removido para transparência */
+import kitBtnVoltarUrl from "./assets/kit-btn-voltar.png";
+import kitBtnFecharUrl from "./assets/kit-btn-fechar.png";
+import kitIconeCoracaoUrl from "./assets/kit-icone-coracao.png";
+import kitIconeManaUrl from "./assets/kit-icone-mana.png";
+import kitLinhaUrl from "./assets/kit-linha.png";
+import kitFundoUrl from "./assets/kit-fundo.png";
+import kitSetaUrl from "./assets/kit-seta-livre.png";
+import kitAlertaUrl from "./assets/kit-alerta.png";
+import kitDivisorUrl from "./assets/kit-divisor.png";
+import kitIconeStatusUrl from "./assets/kit-icone-status-livre.png";
+import kitIconeAtributosUrl from "./assets/kit-icone-atributos-livre.png";
+import kitIconeHabilidadesUrl from "./assets/kit-icone-habilidades-livre.png";
+import kitIconeMontariaUrl from "./assets/kit-icone-montaria-livre.png";
+import kitIconeMascoteUrl from "./assets/kit-icone-mascote-livre.png";
+import kitIconeConquistasUrl from "./assets/kit-icone-conquistas-livre.png";
+/* Ícones dos Atributos recortados como estão da folha que Cauã
+   mandou e aprovou (2026-12-17): coração dourado (HP),
+   cristal azul (Mana), espada dourada (Ataque) e escudo do
+   leão (Defesa), fundo branco removido (transparência), todos
+   no mesmo quadro 192x192 sem moldura quadrada. */
+import atributoHpUrl from "./assets/atributo-hp.png";
+import atributoManaUrl from "./assets/atributo-mana.png";
+import atributoAtaqueUrl from "./assets/atributo-ataque.png";
+import atributoDefesaUrl from "./assets/atributo-defesa.png";
+
 const FIELDS = actionFields<typeof Actions>();
 /* Mochila marrom pixel art que Cauã mandou, recortada como está
    (fundo transparente), no botão do inventário grande. */
@@ -1391,6 +1425,21 @@ const attributeDefenseBonus = (hero: Hero | null | undefined) =>
 const defenseTotalOf = (hero: Hero | null | undefined) =>
   equipBonuses(hero).def + attributeDefenseBonus(hero);
 
+/* Ícones da tela de Atributos (folha de Cauã, 2026-12-17):
+   coração, cristal azul, espada dourada e escudo do leão
+   recortados como estão, transparentes e no mesmo tamanho —
+   só visual, nenhum número muda. */
+const ATTRIBUTE_ICON_URL: Record<AttributeKey, string> = {
+  hp: atributoHpUrl, mana: atributoManaUrl,
+  atk: atributoAtaqueUrl, def: atributoDefesaUrl,
+};
+function AttributeIcon({ kind }: { kind: AttributeKey }) {
+  return (
+    <img src={ATTRIBUTE_ICON_URL[kind]} alt="" draggable={false}
+      aria-hidden="true" />
+  );
+}
+
 /* Treinamento de combate (teste, sistema do primo): bater treina.
    Golpe básico que acerta +1 XP de treino, habilidade que acerta
    +2 XP, separados um do outro. A cada 25 XP o grau sobe 1, até
@@ -2553,6 +2602,56 @@ const writeLocal = (key: string, value: string | null) => {
     else localStorage.setItem(key, value);
   } catch { /* ignore */ }
 };
+/* Janela de novidades (quest log da atualização, pedido de
+   Cauã em 2026-12-17): NÃO aparece na tela inicial — aparece
+   uma vez ao clicar no personagem e entrar no jogo, se a
+   versão guardada neste aparelho for diferente da atual;
+   fechar grava a versão e ela só volta na próxima
+   atualização, de novo ao entrar com o personagem. Para
+   anunciar uma atualização nova, trocar a versão e os itens
+   abaixo — nada mais. */
+const UPDATE_NOTES_SEEN_KEY = "vale-novidades-vista";
+const UPDATE_NOTES = {
+  version: "2026-12-17-tela-de-carregamento",
+  dateLabel: "17 de dezembro de 2026",
+  items: [
+    {
+      iconUrl: kitSetaUrl,
+      title: "Tela de carregamento ao jogar",
+      desc: "Ao entrar com seu personagem, aparece a tela de carregamento do Vale com barra dourada, porcentagem e uma dica da aventura, antes de abrir o mapa.",
+    },
+    {
+      iconUrl: kitIconeStatusUrl,
+      title: "Menu do Personagem de cara nova",
+      desc: "Janela em tela cheia com cartão do herói, nível, ATQ, DEF, ouro e barras de HP/MP — e Status, Atributos, Habilidades, Montaria, Mascote e Conquistas organizados na lista.",
+    },
+    {
+      iconUrl: kitIconeAtributosUrl,
+      title: "Atributos refeitos",
+      desc: "Tela nova com os pontos disponíveis no topo, botões de diminuir e aumentar em cada atributo e rodapé com Resetar e Confirmar. A distribuição de sempre, sem mudar nenhum valor.",
+    },
+    {
+      iconUrl: atributoHpUrl,
+      title: "Ícones novos dos atributos",
+      desc: "Coração vermelho de borda dourada para HP, gota azul para Mana, espada dourada para Ataque e escudo do leão para Defesa, todos no mesmo tamanho e estilo.",
+    },
+    {
+      iconUrl: kitAlertaUrl,
+      title: "Esta janela de novidades",
+      desc: "Toda atualização nova aparece aqui ao entrar no jogo com seu personagem, contando o que mudou. Fechou, ela só volta quando tiver novidade de novo.",
+    },
+  ],
+};
+/* Dicas da tela de carregamento (pedido de Cauã em
+   2026-12-17): só coisa verdadeira do jogo, uma por vez,
+   embaixo da barra dourada enquanto o Vale abre. */
+const LOADING_TIPS = [
+  "Depois da primeira quest, toque no cristal da praça para salvar seu checkpoint e renascer lá se cair em batalha.",
+  "Subiu de nível? Distribua os pontos em Herói > Atributos e escolha suas habilidades em Herói > Habilidades.",
+  "A bag de mão fica no painel de baixo da tela: poção rápida sem precisar abrir a mochila no meio da luta.",
+  "Fale com os moradores do Vilarejo da Paz para pegar as primeiras missões da aventura.",
+  "Seu progresso salva sozinho no personagem: pode fechar e voltar que a jornada continua de onde parou.",
+];
 const serializeCollection = (
   slots: (SaveData | null)[], activeSlot: number, owner: string, savedAt = Date.now(),
 ): string => JSON.stringify({ v: 2, slots, activeSlot, savedAt, owner } satisfies SaveCollection);
@@ -4606,6 +4705,71 @@ export function App() {
   const [selectedSlot, setSelectedSlot] = useState(0);
   const [creatingSlot, setCreatingSlot] = useState<number | null>(null);
   const [titleOptionsOpen, setTitleOptionsOpen] = useState(false);
+  /* novidades da atualização: fechada na tela inicial e na
+     seleção; abre sozinha só ao entrar no jogo com o
+     personagem (enterCharacter/finishStory), se esta versão
+     ainda não foi vista neste aparelho */
+  const [updateNotesOpen, setUpdateNotesOpen] = useState(false);
+  const openUpdateNotesIfUnseen = () => {
+    if (readLocal(UPDATE_NOTES_SEEN_KEY) !== UPDATE_NOTES.version) {
+      setUpdateNotesOpen(true);
+    }
+  };
+  useEffect(() => {
+    if (!updateNotesOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        writeLocal(UPDATE_NOTES_SEEN_KEY, UPDATE_NOTES.version);
+        setUpdateNotesOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [updateNotesOpen]);
+  /* tela de carregamento só ao entrar com o personagem
+     (pedido de Cauã em 2026-12-17): apertar JOGAR na tela
+     inicial abre a seleção direto, sem carregamento; apertar
+     JOGAR com o personagem na seleção (ou Começar no fim da
+     história) mostra a tela do Vale com barra dourada,
+     porcentagem e dica; quando a barra fecha, a ação guardada
+     roda — entrar no mapa, e aí sim a janela de novidades
+     aparece por cima do jogo. */
+  const [playLoading, setPlayLoading] = useState<{
+    heading: string; detail: string; steps: string[];
+    tip: string; durationMs: number;
+  } | null>(null);
+  const [playLoadingProgress, setPlayLoadingProgress] = useState(0);
+  const playLoadingActionRef = useRef<(() => void) | null>(null);
+  const startPlayLoading = (
+    info: { heading: string; detail: string; steps: string[]; durationMs: number },
+    action: () => void,
+  ) => {
+    if (playLoadingActionRef.current) return;
+    playLoadingActionRef.current = action;
+    setPlayLoadingProgress(0);
+    setPlayLoading({
+      ...info,
+      tip: LOADING_TIPS[Math.floor(Math.random() * LOADING_TIPS.length)] ?? LOADING_TIPS[0] ?? "",
+    });
+  };
+  useEffect(() => {
+    if (!playLoading) return;
+    const startedAt = performance.now();
+    const tick = window.setInterval(() => {
+      const raw = Math.min(1, (performance.now() - startedAt) / playLoading.durationMs);
+      /* barra desacelera no fim, igual carregamento de jogo */
+      setPlayLoadingProgress(Math.round((1 - Math.pow(1 - raw, 2)) * 100));
+      if (raw >= 1) {
+        window.clearInterval(tick);
+        const action = playLoadingActionRef.current;
+        playLoadingActionRef.current = null;
+        setPlayLoading(null);
+        setPlayLoadingProgress(0);
+        action?.();
+      }
+    }, 40);
+    return () => window.clearInterval(tick);
+  }, [playLoading]);
   /* conta do jogador (fase teste): conta é opcional. Na tela
      inicial, JOGAR entra direto na seleção e dá para criar o
      boneco e jogar normalmente sem conta nenhuma; embaixo do
@@ -4679,9 +4843,18 @@ export function App() {
      do mapa fica atrás do menu) e confirmação do Resetar */
   const [attributeNotice, setAttributeNotice] = useState("");
   const [confirmAttributeReset, setConfirmAttributeReset] = useState(false);
+  /* distribuição ainda não confirmada da tela de Atributos
+     (referência de Cauã, 2026-12-17): +/− mexem só neste
+     rascunho, o Confirmar grava no personagem e salva igual ao
+     gasto de antes, e sair da tela sem confirmar descarta. O −
+     nunca desce abaixo do já salvo — ponto confirmado só volta
+     pelo Resetar de sempre, que zera tudo de graça. */
+  const [attributeDraft, setAttributeDraft] = useState<HeroAttributes | null>(null);
   useEffect(() => {
-    if (heroPage !== "atributos") { setAttributeNotice(""); setConfirmAttributeReset(false); }
-  }, [heroPage]);
+    if (heroPage !== "atributos" || sidePanel !== "personagem") {
+      setAttributeNotice(""); setConfirmAttributeReset(false); setAttributeDraft(null);
+    }
+  }, [heroPage, sidePanel]);
   const [settings, setSettings] = useState<GameSettings>(loadSettings);
   /* editor completo da trilha (teste, Oeste/Aldeia/Campos):
      selecionar qualquer objeto tocando nele (árvore, pedra,
@@ -7039,7 +7212,25 @@ export function App() {
     }
   };
 
+  /* JOGAR com o personagem: primeiro a tela de carregamento,
+     depois o mapa abre (e a janela de novidades, se tiver) */
   const enterCharacter = (slotIndex: number) => {
+    const save = slotsRef.current[slotIndex];
+    if (!save) { startCreate(slotIndex); return; }
+    playSound(620);
+    startPlayLoading({
+      heading: "Entrando no Vale...",
+      detail: `${save.hero.name} · Nível ${save.hero.level} · ${VOCATIONS[save.hero.vocation].label} · ${AREAS[save.area].name}`,
+      steps: [
+        `Preparando ${save.hero.name}...`,
+        `Carregando ${AREAS[save.area].name}...`,
+        "Abrindo o portal da aventura...",
+      ],
+      durationMs: settingsRef.current.reduceMotion ? 450 : 1500,
+    }, () => enterCharacterNow(slotIndex));
+  };
+
+  const enterCharacterNow = (slotIndex: number) => {
     const save = slotsRef.current[slotIndex];
     if (!save) { startCreate(slotIndex); return; }
     playSound(700);
@@ -7048,6 +7239,7 @@ export function App() {
     if (activeSlotRef.current === slotIndex && heroRef.current?.name === save.hero.name) {
       setSelectedSlot(slotIndex);
       setScreen("game");
+      openUpdateNotesIfUnseen();
       showWelcomeToast(`Bem-vindo de volta, ${save.hero.name}!${settingsRef.current.invisibleToMonsters ? " Você está invisível para os monstros — desligue no OPTION para batalhar." : ""}`, settingsRef.current.invisibleToMonsters ? 2600 : 1500);
       if (companionActiveRef.current && !companionWaitingRef.current) {
         const compSpawn = nearestFreePoint(posRef.current.x - 72, posRef.current.y + 28, areaRef.current);
@@ -7064,6 +7256,7 @@ export function App() {
     /* salva o personagem anterior antes de trocar, sem misturar */
     if (screenRef.current === "game") persistRef.current();
     applySaveToGame(save, slotIndex);
+    openUpdateNotesIfUnseen();
     showWelcomeToast(`Bem-vindo de volta, ${save.hero.name}!${mountLoadNoteRef.current}${settingsRef.current.invisibleToMonsters ? " Você está invisível para os monstros — desligue no OPTION para batalhar." : ""}`,
       mountLoadNoteRef.current ? 5600 : settingsRef.current.invisibleToMonsters ? 2600 : 1500);
     mountLoadNoteRef.current = "";
@@ -7144,8 +7337,26 @@ export function App() {
   /* fim das telinhas (Começar na última ou Pular em qualquer
      uma): aí sim o personagem novo nasce no Vilarejo da Paz */
   const finishStory = () => {
+    playSound(620);
+    const heroNow = heroRef.current;
+    startPlayLoading({
+      heading: "Entrando no Vale...",
+      detail: heroNow
+        ? `${heroNow.name} · Nível ${heroNow.level} · ${VOCATIONS[heroNow.vocation].label} · Vilarejo da Paz`
+        : "Vilarejo da Paz",
+      steps: [
+        "Preparando seu personagem...",
+        "Carregando o Vilarejo da Paz...",
+        "Abrindo o portal da aventura...",
+      ],
+      durationMs: settingsRef.current.reduceMotion ? 450 : 1500,
+    }, finishStoryNow);
+  };
+
+  const finishStoryNow = () => {
     playSound(760);
     setScreen("game");
+    openUpdateNotesIfUnseen();
     window.setTimeout(() => sayCompanion("A gente nasceu no Vilarejo da Paz, cara! Fala com a Lume pra pegar a primeira quest!", 4600), 600);
     showToast(`Bem-vindo ao Vale do Amanhecer, ${heroRef.current?.name ?? "herói"}! Fale com a Lume.${settingsRef.current.invisibleToMonsters ? " (invisível p/ monstros · OPTION)" : ""}`);
   };
@@ -7624,30 +7835,86 @@ export function App() {
   const ATTRIBUTE_LABEL: Record<AttributeKey, string> = {
     hp: "HP", mana: "Mana", atk: "Ataque", def: "Defesa",
   };
-  const spendAttributePoint = (key: AttributeKey) => {
+  /* +/− da tela nova mexem só no rascunho (attributeDraft): o
+     personagem e o save só mudam no Confirmar, com a mesma
+     conta de antes (+10 HP máx., +5 MP máx., +2 Ataque, +2
+     Defesa por ponto). O − tira ponto ainda não confirmado e
+     nunca desce abaixo do já salvo. */
+  const adjustAttributeDraft = (key: AttributeKey, delta: 1 | -1) => {
     const h = heroRef.current;
     if (!h) return;
-    const remaining = attributePointsRemaining(h);
-    if (remaining <= 0) {
-      playSound(220, 0.12);
-      setAttributeNotice("Sem pontos para distribuir. Suba de nível para ganhar +3 pontos.");
+    const saved = heroAttributesOf(h);
+    const draft = attributeDraft ?? saved;
+    setConfirmAttributeReset(false);
+    if (delta > 0) {
+      const remaining = attributePointsTotal(h.level) - attributePointsSpent(draft);
+      if (remaining <= 0) {
+        playSound(220, 0.12);
+        setAttributeNotice("Sem pontos para distribuir. Suba de nível para ganhar +3 pontos.");
+        return;
+      }
+      const nextDraft = { ...draft, [key]: draft[key] + 1 };
+      setAttributeDraft(nextDraft);
+      playSound(880, 0.1);
+      setAttributeNotice(
+        `${ATTRIBUTE_LABEL[key]} vai para ${nextDraft[key]}. Toque em Confirmar para salvar.`,
+      );
       return;
     }
-    const attrs = heroAttributesOf(h);
-    const nextAttrs = { ...attrs, [key]: attrs[key] + 1 };
+    if (draft[key] <= saved[key]) {
+      playSound(220, 0.12);
+      setAttributeNotice(
+        `${ATTRIBUTE_LABEL[key]} já está salvo em ${saved[key]}. Para devolver os pontos salvos, use Resetar.`,
+      );
+      return;
+    }
+    const nextDraft = { ...draft, [key]: draft[key] - 1 };
+    const backToSaved = (Object.keys(saved) as AttributeKey[])
+      .every((k) => nextDraft[k] === saved[k]);
+    setAttributeDraft(backToSaved ? null : nextDraft);
+    playSound(520, 0.1);
+    setAttributeNotice(backToSaved
+      ? "Voltou à distribuição salva."
+      : `${ATTRIBUTE_LABEL[key]} vai para ${nextDraft[key]}. Toque em Confirmar para salvar.`);
+  };
+
+  const confirmAttributeDraft = () => {
+    const h = heroRef.current;
+    if (!h) return;
+    const saved = heroAttributesOf(h);
+    const draft = attributeDraft;
+    const pending = draft !== null
+      && (Object.keys(saved) as AttributeKey[]).some((k) => draft[k] !== saved[k]);
+    if (!draft || !pending) {
+      playSound(520, 0.1);
+      setAttributeNotice("A distribuição já está salva.");
+      return;
+    }
+    /* mesma validação de sempre: nunca distribuir ponto que não
+       existe, nem abaixo do já salvo */
+    const belowSaved = (Object.keys(saved) as AttributeKey[])
+      .some((k) => draft[k] < saved[k]);
+    if (belowSaved
+      || attributePointsSpent(draft) > attributePointsTotal(h.level)) {
+      playSound(220, 0.12);
+      setAttributeDraft(null);
+      setAttributeNotice("Pontos insuficientes para essa distribuição. Voltou à distribuição salva.");
+      return;
+    }
     const next: Hero = {
       ...h,
-      attributes: nextAttrs,
-      maxHp: h.maxHp + (key === "hp" ? ATTRIBUTE_BONUS.hp : 0),
-      maxMp: h.maxMp + (key === "mana" ? ATTRIBUTE_BONUS.mana : 0),
+      attributes: draft,
+      maxHp: h.maxHp + (draft.hp - saved.hp) * ATTRIBUTE_BONUS.hp,
+      maxMp: h.maxMp + (draft.mana - saved.mana) * ATTRIBUTE_BONUS.mana,
     };
     setHero(next);
     heroRef.current = next;
     persistRef.current();
-    playSound(880, 0.1);
+    playSound(880, 0.12);
+    setAttributeDraft(null);
     setConfirmAttributeReset(false);
     setAttributeNotice(
-      `${ATTRIBUTE_LABEL[key]} subiu para ${nextAttrs[key]}! Restam ${remaining - 1} ponto(s).`,
+      `Atributos salvos! Restam ${attributePointsRemaining(next)} ponto(s).`,
     );
   };
 
@@ -7677,6 +7944,7 @@ export function App() {
     heroRef.current = next;
     persistRef.current();
     playSound(660, 0.14);
+    setAttributeDraft(null);
     setConfirmAttributeReset(false);
     setAttributeNotice(
       `Atributos resetados! ${attributePointsTotal(h.level)} ponto(s) para distribuir de novo.`,
@@ -10423,8 +10691,8 @@ export function App() {
     });
     setSelection(null);
     showToast(previous
-      ? `${def.name} equipado! ${previous.name} voltou para a ${bag === "mao" ? "bag de mão" : "mochila"}.`
-      : `${def.name} equipado!`);
+        ? `${def.name} equipado! ${previous.name} voltou para a ${bag === "mao" ? "bag de mão" : "mochila"}.`
+        : `${def.name} equipado!`);
   };
   /* desequipar vai para a bag de mão; mão cheia, para a
      mochila; as duas cheias, continua equipado e avisa */
@@ -13142,7 +13410,7 @@ export function App() {
               const linoStage = progressRef.current.linoQuest ?? 0;
               const linoDone = (progressRef.current.linoSkeletons ?? 0) >= LINO_SKELETON_GOAL && !!progressRef.current.camposChest;
               const marker =
-                npc.id === "ravi" && raviStage === 0 ? "?" :
+                                npc.id === "ravi" && raviStage === 0 ? "?" :
                 npc.id === "ravi" && raviStage === 1 && raviDone ? "!" :
                 npc.id === "mira" && miraStage === 0 ? "?" :
                 npc.id === "mira" && miraStage === 1 && miraDone ? "!" :
@@ -14325,6 +14593,61 @@ export function App() {
     );
   }
 
+  /* tela de carregamento depois do play: arte do amanhecer do
+     próprio jogo ao fundo, logo recortado no topo e painel
+     escuro do kit com barra dourada, porcentagem, passo atual
+     e dica (sem boneco, pedido de Cauã em 2026-12-17) */
+  if (playLoading) {
+    const stepIndex = Math.min(
+      playLoading.steps.length - 1,
+      Math.floor((playLoadingProgress / 100) * playLoading.steps.length),
+    );
+    return (
+      <div role="status" aria-live="polite"
+        aria-label={`${playLoading.heading} ${playLoadingProgress}%`}
+        className={`relative h-dvh overflow-hidden bg-[#241547] text-[#fff7e0] ${settings.reduceMotion ? "reduce-motion" : ""}`}>
+        <img src={historiaPrimeiroQuadroUrl} alt="" aria-hidden="true" draggable={false}
+          className="pointer-events-none absolute inset-0 h-full w-full select-none object-cover object-center" />
+        <div aria-hidden="true" className="absolute inset-0 bg-[linear-gradient(rgba(20,10,40,0.25),rgba(20,10,40,0)_38%,rgba(16,8,28,0.55)_72%,rgba(10,5,18,0.88))]" />
+        <div className="relative z-10 mx-auto flex h-full w-full max-w-[560px] flex-col items-center px-4 pb-safe pt-safe">
+          <img src={selecaoLogoUrl} alt="Vale do Amanhecer" draggable={false}
+            className="sun-glow mt-4 w-[62vw] max-w-[320px] select-none drop-shadow-[0_12px_24px_rgba(0,0,0,0.7)]" />
+          <div aria-hidden="true" className="min-h-0 flex-1" />
+          <div className="mb-4 w-full shrink-0 border border-[#9a7a35]/70 px-4 pb-4 pt-3 shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+            style={{ backgroundImage: `url(${kitFundoUrl})`, backgroundSize: "cover", backgroundPosition: "center" }}>
+            <h1 className="text-center text-[22px] font-black leading-tight tracking-wide text-[#f0e6cc] drop-shadow-[0_2px_0_rgba(0,0,0,0.85)]">
+              {playLoading.heading}
+            </h1>
+            <p className="mt-0.5 text-center text-[13px] font-bold leading-snug text-[#e8c65a] drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]">
+              {playLoading.detail}
+            </p>
+            <div role="progressbar" aria-label="Progresso do carregamento"
+              aria-valuemin={0} aria-valuemax={100} aria-valuenow={playLoadingProgress}
+              className="relative mt-3 h-[22px] overflow-hidden border-2 border-[#9a7a35] bg-black/70 shadow-[inset_0_2px_6px_rgba(0,0,0,0.85),0_2px_8px_rgba(0,0,0,0.5)]">
+              <div aria-hidden="true"
+                className="play-loading-fill h-full transition-[width] duration-100 ease-linear"
+                style={{ width: `${playLoadingProgress}%` }} />
+              <span aria-hidden="true"
+                className="absolute inset-0 flex items-center justify-center text-[13px] font-black leading-none text-white [text-shadow:0_1px_0_rgba(0,0,0,0.9),0_0_6px_rgba(0,0,0,0.8)]">
+                {playLoadingProgress}%
+              </span>
+            </div>
+            <p className="mt-2 text-center text-[13px] font-semibold leading-snug text-[#d8c9a3] drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]">
+              {playLoading.steps[stepIndex]}
+            </p>
+            <img src={kitDivisorUrl} alt="" aria-hidden="true" draggable={false}
+              className="mx-auto mb-2 mt-2.5 block w-1/2 max-w-[220px] select-none" />
+            <p className="flex items-start gap-2 text-[13px] font-semibold leading-snug text-[#cfc7ae]">
+              <img src={kitAlertaUrl} alt="" aria-hidden="true" draggable={false}
+                className="mt-0.5 h-5 w-5 shrink-0 select-none object-contain" />
+              <span><span className="font-black text-[#ffd23e]">Dica: </span>{playLoading.tip}</span>
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   /* fundo próprio do Vale para a seleção de personagem:
      amanhecer sobre a vila e a Taverna do Tom. Os slots visíveis
      são só do dono atual: boneco local sem login ou conta
@@ -14347,6 +14670,77 @@ export function App() {
      login e senha, ou sair da conta já logado. Conta nova não
      nasce na tela inicial e JOGAR nunca exige conta. Dentro
      do jogo não tem Entrar/Minha conta */
+  /* fechar grava a versão vista: a janela só reaparece sozinha
+     quando uma atualização nova trocar a versão das novidades */
+  const closeUpdateNotes = () => {
+    playSound(520);
+    writeLocal(UPDATE_NOTES_SEEN_KEY, UPDATE_NOTES.version);
+    setUpdateNotesOpen(false);
+  };
+  const updateNotesModal = updateNotesOpen && (
+    <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/65 p-3 pb-safe pt-safe"
+      onClick={(e) => { if (e.target === e.currentTarget) closeUpdateNotes(); }}>
+      <div role="dialog" aria-modal="true" aria-label={`Novidades da atualização de ${UPDATE_NOTES.dateLabel}`}
+        className="welcome-pop flex max-h-full w-full max-w-[440px] flex-col overflow-hidden border border-[#9a7a35]/70 shadow-[0_24px_60px_rgba(0,0,0,0.75)]"
+        style={{ backgroundImage: `url(${kitFundoUrl})`, backgroundSize: "cover", backgroundPosition: "center" }}>
+        <div className="mx-2 mt-2 flex shrink-0 items-center gap-1 border border-[#9a7a35]/60 px-1.5 py-1 shadow-[inset_0_1px_0_rgba(255,233,184,0.08),0_2px_6px_rgba(0,0,0,0.45)]"
+          style={{ backgroundImage: `url(${kitFundoUrl})`, backgroundSize: "cover", backgroundPosition: "center" }}>
+          <img src={kitIconeStatusUrl} alt="" aria-hidden="true" draggable={false}
+            className="h-10 w-10 shrink-0 select-none object-contain" />
+          <div className="min-w-0 flex-1 text-center">
+            <h2 className="truncate text-[21px] font-black leading-tight tracking-wide text-[#f0e6cc] drop-shadow-[0_2px_0_rgba(0,0,0,0.85)]">
+              Novidades
+            </h2>
+            <p className="text-[10px] font-black uppercase leading-tight tracking-wide text-[#e8c65a] drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]">
+              Atualização · {UPDATE_NOTES.dateLabel}
+            </p>
+          </div>
+          <button type="button" onClick={closeUpdateNotes} autoFocus
+            aria-label="Fechar novidades" title="Fechar"
+            className="flex h-11 w-11 shrink-0 items-center justify-center active:brightness-125">
+            <img src={kitBtnFecharUrl} alt="" aria-hidden="true" draggable={false}
+              className="h-[30px] w-auto select-none" />
+          </button>
+        </div>
+        <p className="shrink-0 px-4 pb-1 pt-2.5 text-center text-[13px] font-semibold leading-snug text-[#d8c9a3] drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]">
+          Registro da aventura: o que mudou no Vale nesta atualização.
+        </p>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-1.5">
+          <ul className="flex flex-col gap-1.5">
+            {UPDATE_NOTES.items.map((item) => (
+              <li key={item.title}
+                className="border-[10px] border-solid border-transparent"
+                style={{ borderImageSource: `url(${kitLinhaUrl})`, borderImageSlice: "26 fill", borderImageRepeat: "stretch" }}>
+                <div className="flex items-start gap-2 px-0.5 py-1">
+                  <img src={item.iconUrl} alt="" aria-hidden="true" draggable={false}
+                    className="h-11 w-11 shrink-0 select-none object-contain" />
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 text-[16px] font-black leading-tight text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.7)]">{item.title}</span>
+                      <span aria-hidden="true" className="shrink-0 border border-[#9a7a35]/70 bg-black/40 px-1.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-[#ffd23e]">Novo</span>
+                    </p>
+                    <p className="mt-0.5 text-[13px] font-semibold leading-snug text-[#d8c9a3]">{item.desc}</p>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="shrink-0 px-3 pb-3 pt-1">
+          <img src={kitDivisorUrl} alt="" aria-hidden="true" draggable={false}
+            className="mx-auto mb-2 block w-1/2 max-w-[220px] select-none" />
+          <button type="button" onClick={closeUpdateNotes}
+            aria-label="Entendi as novidades, fechar e jogar"
+            className="w-full border border-[#c98a2d]/80 bg-gradient-to-b from-[#a86f24] via-[#8a5a1e] to-[#6e4513] px-5 py-3.5 text-[17px] font-black text-[#ffe9b8] shadow-[inset_0_1px_0_rgba(255,233,184,0.35),0_6px_16px_rgba(0,0,0,0.55)] [text-shadow:0_2px_0_rgba(0,0,0,0.55)] active:brightness-125">
+            Entendi, bora jogar!
+          </button>
+          <p className="pt-2 text-center text-[11px] font-semibold leading-tight text-[#cfc7ae]">
+            Ela só volta a aparecer sozinha quando tiver atualização nova.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
   const accountModal = accountOpen && (
     <div className="absolute inset-0 z-40 flex items-end justify-center bg-black/60 p-3 pb-safe sm:items-center"
       onClick={(e) => { if (e.target === e.currentTarget && !accountBusy) setAccountOpen(false); }}>
@@ -14565,8 +14959,13 @@ export function App() {
             </button>
             <button type="button"
               onClick={() => {
+                /* sem tela de carregamento aqui (pedido de Cauã em
+                   2026-12-17): JOGAR abre a seleção direto; o
+                   carregamento fica só ao entrar com o personagem */
                 playSound(700);
-                setSelectedSlot(activeSlot >= 0 && slots[activeSlot] ? activeSlot : Math.max(0, slots.findIndex(Boolean)));
+                const targetSlot = activeSlot >= 0 && slots[activeSlot]
+                  ? activeSlot : Math.max(0, slots.findIndex(Boolean));
+                setSelectedSlot(targetSlot);
                 setScreen("select");
               }}
               aria-label={hasCharacters
@@ -15511,24 +15910,48 @@ export function App() {
   const partyMaxHp = activePet && activePetProg
     ? petMaxHp(activePet, activePetProg.level) : companionMaxHp(hero.level);
   const partyLevel = activePetProg ? activePetProg.level : hero.level;
-  /* linhas da tela de Atributos, igual ao print: HP, Mana, Ataque
-     e Defesa com o nível de cada um e o bônus que ele dá */
-  const attributeRows: { key: AttributeKey; label: string; level: number; sub: string }[] = [
+  /* linhas da tela de Atributos, igual à referência de Cauã
+     (2026-12-17): HP, Mana, Ataque e Defesa com ícone, nível à
+     direita e o bônus. O nível mostrado é o do rascunho quando
+     há ponto ainda não confirmado (pending), para a prévia
+     bater com o que o Confirmar vai salvar. */
+  const displayAttrs = attributeDraft ?? attrs;
+  const attrPointsAvailable = Math.max(0,
+    attributePointsTotal(hero.level) - attributePointsSpent(displayAttrs));
+  const attrDraftPending = attributeDraft !== null
+    && (Object.keys(attrs) as AttributeKey[])
+      .some((k) => displayAttrs[k] !== attrs[k]);
+  const attributeRows: {
+    key: AttributeKey; label: string; level: number; savedLevel: number;
+    pending: number; bonusLine: string; perPointLine: string; detail: string;
+  }[] = [
     {
-      key: "hp", label: "HP", level: attrs.hp,
-      sub: `+${attrs.hp * ATTRIBUTE_BONUS.hp} de HP máximo · cada ponto +${ATTRIBUTE_BONUS.hp} · agora ${hero.hp}/${effMaxHp}`,
+      key: "hp", label: "HP", level: displayAttrs.hp, savedLevel: attrs.hp,
+      pending: displayAttrs.hp - attrs.hp,
+      bonusLine: `+${displayAttrs.hp * ATTRIBUTE_BONUS.hp} de HP máximo`,
+      perPointLine: `+${ATTRIBUTE_BONUS.hp} por ponto`,
+      detail: `agora ${hero.hp}/${effMaxHp + (displayAttrs.hp - attrs.hp) * ATTRIBUTE_BONUS.hp} de HP`,
     },
     {
-      key: "mana", label: "Mana", level: attrs.mana,
-      sub: `+${attrs.mana * ATTRIBUTE_BONUS.mana} de MP máximo · cada ponto +${ATTRIBUTE_BONUS.mana} · agora ${hero.mp}/${hero.maxMp}`,
+      key: "mana", label: "Mana", level: displayAttrs.mana, savedLevel: attrs.mana,
+      pending: displayAttrs.mana - attrs.mana,
+      bonusLine: `+${displayAttrs.mana * ATTRIBUTE_BONUS.mana} de MP máximo`,
+      perPointLine: `+${ATTRIBUTE_BONUS.mana} por ponto`,
+      detail: `agora ${hero.mp}/${hero.maxMp + (displayAttrs.mana - attrs.mana) * ATTRIBUTE_BONUS.mana} de MP`,
     },
     {
-      key: "atk", label: "Ataque", level: attrs.atk,
-      sub: `+${attrs.atk * ATTRIBUTE_BONUS.atk} de ataque · cada ponto +${ATTRIBUTE_BONUS.atk} · ataque total ${attackTotal}`,
+      key: "atk", label: "Ataque", level: displayAttrs.atk, savedLevel: attrs.atk,
+      pending: displayAttrs.atk - attrs.atk,
+      bonusLine: `+${displayAttrs.atk * ATTRIBUTE_BONUS.atk} de ataque`,
+      perPointLine: `+${ATTRIBUTE_BONUS.atk} por ponto`,
+      detail: `ataque total ${attackTotal + (displayAttrs.atk - attrs.atk) * ATTRIBUTE_BONUS.atk}`,
     },
     {
-      key: "def", label: "Defesa", level: attrs.def,
-      sub: `+${attrs.def * ATTRIBUTE_BONUS.def} de defesa · cada ponto +${ATTRIBUTE_BONUS.def} · defesa total ${defenseTotal}`,
+      key: "def", label: "Defesa", level: displayAttrs.def, savedLevel: attrs.def,
+      pending: displayAttrs.def - attrs.def,
+      bonusLine: `+${displayAttrs.def * ATTRIBUTE_BONUS.def} de defesa`,
+      perPointLine: `+${ATTRIBUTE_BONUS.def} por ponto`,
+      detail: `defesa total ${defenseTotal + (displayAttrs.def - attrs.def) * ATTRIBUTE_BONUS.def}`,
     },
   ];
   // Conquistas reais, lidas do progresso salvo — nada marcado sem ter feito.
@@ -16584,33 +17007,73 @@ export function App() {
       {/* ---------- menu do herói em tela cheia (Status, Atributos, Habilidades, Montaria, Conquistas) ---------- */}
       {sidePanel === "personagem" && (
         <div className="absolute inset-0 z-30 bg-black/60 p-2 pb-safe pt-safe sm:p-4">
-          <div role="dialog" aria-modal="true" aria-label={`Menu do herói ${hero.name}`}
-            className="mx-auto flex h-full w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-[3px] border-[#17130d] bg-[#575343] shadow-2xl outline outline-1 outline-[#c98a2d]/70">
+          <div role="dialog" aria-modal="true"
+            aria-label={heroPage === "atributos" ? `Atributos de ${hero.name}` : `Menu do herói ${hero.name}`}
+            className={`mx-auto flex w-full flex-col overflow-hidden bg-[#575343] shadow-2xl ${heroPage === "lista" ? "h-full max-w-[440px] rounded-none border-0 outline-none" : "h-full max-w-2xl rounded-2xl border-[3px] border-[#17130d] outline outline-1 outline-[#c98a2d]/70"} ${heroPage === "atributos" ? "attr-panel" : ""}`}
+            style={heroPage === "lista" ? { backgroundImage: `url(${kitFundoUrl})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}>
+            {/* cabeçalho dos Atributos igual à referência de Cauã
+                (2026-12-17): voltar marrom à esquerda, título no
+                centro, fechar vermelho à direita — mesmos destinos
+                de sempre, só o visual muda */}
+            {!treeScreen && heroPage === "atributos" && (
+            <div className="attr-header">
+              <button type="button" className="attr-nav-btn"
+                onClick={() => { playSound(520); setHeroPage("lista"); }}
+                aria-label="Voltar à lista do menu do herói" title="Voltar">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3 L6 12 L15 21" fill="none" stroke="#ffe9b8" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              </button>
+              <h2 className="attr-title">Atributos</h2>
+              <button type="button" className="attr-nav-btn attr-close-btn"
+                onClick={() => { playSound(520); setSidePanel(null); }}
+                aria-label="Fechar Atributos e voltar ao jogo" title="Voltar ao jogo">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 L19 19 M19 5 L5 19" stroke="#fff" strokeWidth="4.4" strokeLinecap="round" /></svg>
+              </button>
+            </div>
+            )}
             {/* barra superior: seta dupla de voltar, nome do herói, X para o jogo
                 (a árvore do Guerreiro tem cabeçalho próprio, sem esta barra) */}
-            {!treeScreen && (
+            {!treeScreen && heroPage === "lista" && (
+            /* cabeçalho fino (redesign 2026-12-17): pedra escura do
+               kit, contorno dourado de 1px só como acabamento,
+               botões recortados do kit menores e alinhados */
+            <div className="mx-2 mt-2 flex h-[52px] shrink-0 items-center border border-[#9a7a35]/60 px-1.5 shadow-[inset_0_1px_0_rgba(255,233,184,0.08),0_2px_6px_rgba(0,0,0,0.45)]"
+              style={{ backgroundImage: `url(${kitFundoUrl})`, backgroundSize: "cover", backgroundPosition: "center" }}>
+              <button type="button"
+                onClick={() => { playSound(520); setSidePanel(null); }}
+                aria-label="Voltar ao jogo" title="Voltar ao jogo"
+                className="flex h-11 w-11 shrink-0 items-center justify-center active:brightness-125">
+                <img src={kitBtnVoltarUrl} alt="" aria-hidden="true" draggable={false}
+                  className="h-[30px] w-auto select-none" />
+              </button>
+              <h2 className="min-w-0 flex-1 select-none truncate text-center text-[20px] font-black leading-tight tracking-wide text-[#f0e6cc] drop-shadow-[0_2px_0_rgba(0,0,0,0.85)]">
+                Personagem
+              </h2>
+              <button type="button"
+                onClick={() => { playSound(520); setSidePanel(null); }}
+                aria-label="Fechar menu do herói e voltar ao jogo" title="Voltar ao jogo"
+                className="flex h-11 w-11 shrink-0 items-center justify-center active:brightness-125">
+                <img src={kitBtnFecharUrl} alt="" aria-hidden="true" draggable={false}
+                  className="h-[30px] w-auto select-none" />
+              </button>
+            </div>
+            )}
+            {!treeScreen && heroPage !== "atributos" && heroPage !== "lista" && (
             <div className="relative flex shrink-0 items-center gap-1 border-b-[3px] border-black/70 bg-gradient-to-b from-[#4b4b4b] via-[#333333] to-[#202020] px-1.5 py-1 shadow-[inset_0_2px_0_rgba(255,255,255,0.18)]">
               <span aria-hidden="true" className="pointer-events-none absolute inset-1 rounded-lg border border-[#8a8272]/50" />
               <button type="button"
-                onClick={() => { playSound(520); if (heroPage === "lista") setSidePanel(null); else setHeroPage("lista"); }}
-                aria-label={heroPage === "lista" ? "Voltar ao jogo" : "Voltar à lista do menu do herói"}
-                title={heroPage === "lista" ? "Voltar ao jogo" : "Voltar"}
+                onClick={() => { playSound(520); setHeroPage("lista"); }}
+                aria-label="Voltar à lista do menu do herói"
+                title="Voltar"
                 className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-lg active:scale-95 active:bg-white/10">
                 <svg viewBox="0 0 48 40" className="h-10 w-12" aria-hidden="true" style={{ filter: "drop-shadow(0 2px 1px rgba(0,0,0,0.8))" }}>
                   <path d="M24 4 L8 20 L24 36 L24 27 L15 20 L24 13 Z" fill="#e8b93e" stroke="#5a3a00" strokeWidth="2" strokeLinejoin="round" />
                   <path d="M42 4 L26 20 L42 36 L42 27 L33 20 L42 13 Z" fill="#ffd23e" stroke="#5a3a00" strokeWidth="2" strokeLinejoin="round" />
                 </svg>
               </button>
-              {heroPage === "atributos" ? (
-                <p className="min-w-0 flex-1 select-none truncate py-3 text-center text-[22px] font-black leading-tight text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.8)]">
-                  Atributos
-                </p>
-              ) : (
-                <button type="button" onClick={tapHeroNameForCreatorCode} aria-label={hero.name}
-                  className="min-w-0 flex-1 cursor-default select-none truncate border-0 bg-transparent py-3 text-center text-[22px] font-black leading-tight text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.8)] [touch-action:manipulation]">
-                  {hero.name}
-                </button>
-              )}
+              <button type="button" onClick={tapHeroNameForCreatorCode} aria-label={hero.name}
+                className="min-w-0 flex-1 cursor-default select-none truncate border-0 bg-transparent py-3 text-center text-[22px] font-black leading-tight text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.8)] [touch-action:manipulation]">
+                {hero.name}
+              </button>
               <button type="button"
                 onClick={() => { playSound(520); setSidePanel(null); }}
                 aria-label="Fechar menu do herói e voltar ao jogo"
@@ -16625,81 +17088,93 @@ export function App() {
             </div>
             )}
 
-            <div className={treeScreen ? "min-h-0 flex-1 overflow-hidden" : "min-h-0 flex-1 overflow-y-auto"}>
+            <div className={treeScreen
+              ? "min-h-0 flex-1 overflow-hidden"
+              : heroPage === "atributos" || heroPage === "lista"
+                ? "flex min-h-0 flex-1 flex-col overflow-hidden"
+                : "min-h-0 flex-1 overflow-y-auto"}>
               {heroPage === "lista" && (
                 <>
-                  <div className="flex items-center gap-3 border-b border-black/40 bg-[#4a463c] px-4 py-2">
-                    <span className="shrink-0 overflow-hidden rounded-xl border-2 border-[#8a8272] bg-gradient-to-b from-[#8d929c] to-[#5d6878] px-1">
-                      <HeroPreviewBox width={84} height={96} size={240}><HeroSprite app={hero} size={240} equipped={hero.equipped} /></HeroPreviewBox>
+                  {/* cartão do personagem (redesign 2026-12-17):
+                      pedra escura do kit, molduras finas com o
+                      dourado só no acabamento e o sprite como
+                      protagonista; ícones de coração/mana
+                      recortados do kit, dados reais do herói */}
+                  <div className="mx-2 mt-2 flex shrink-0 gap-3 border border-[#9a7a35]/55 p-2.5 shadow-[inset_0_1px_0_rgba(255,233,184,0.07),0_2px_6px_rgba(0,0,0,0.45)]"
+                    style={{ backgroundImage: `url(${kitFundoUrl})`, backgroundSize: "cover", backgroundPosition: "center" }}>
+                    <span className="flex w-[29%] max-w-[118px] shrink-0 items-end justify-center self-stretch overflow-hidden border border-[#9a7a35]/45 bg-black/35">
+                      <HeroPreviewBox width={104} height={130} size={352}><HeroSprite app={hero} size={352} equipped={hero.equipped} /></HeroPreviewBox>
                     </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-lg font-black leading-tight text-white">{hero.name} <span className="text-sm font-bold text-[#e6ddc4]">· {v.label} · Nv. {hero.level}</span></p>
-                      <div className="mt-1.5 space-y-1 text-[11px] font-black text-white">
-                        <div className="flex items-center gap-2">
-                          <span className="w-7 shrink-0 text-red-200">HP</span>
-                          <span className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full border border-black/60 bg-[#5a1610]"><span className="block h-full bg-gradient-to-r from-[#e8452c] to-[#ff8a70]" style={{ width: `${Math.max(0, (hero.hp / effMaxHp) * 100)}%` }} /></span>
-                          <span className="shrink-0">{hero.hp}/{effMaxHp}</span>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="w-7 shrink-0 text-blue-200">MP</span>
-                          <span className="h-2.5 min-w-0 flex-1 overflow-hidden rounded-full border border-black/60 bg-[#0c1e3a]"><span className="block h-full bg-gradient-to-r from-[#2e7ad8] to-[#7ac2ff]" style={{ width: `${Math.max(0, (hero.mp / hero.maxMp) * 100)}%` }} /></span>
-                          <span className="shrink-0">{hero.mp}/{hero.maxMp}</span>
-                        </div>
+                    <div className="flex min-w-0 flex-1 flex-col justify-center gap-1">
+                      <div className="flex items-center gap-2">
+                        <button type="button" onClick={tapHeroNameForCreatorCode} aria-label={hero.name}
+                          className="min-w-0 flex-1 cursor-default select-none truncate border-0 bg-transparent p-0 text-left text-[21px] font-black leading-tight text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.85)] [touch-action:manipulation]">{hero.name}</button>
+                        <p className="shrink-0 border border-[#9a7a35]/50 bg-black/30 px-2 py-1 leading-none">
+                          <span className="text-[10px] font-black uppercase tracking-wider text-[#cbbd93]">Nível</span>
+                          <span className="ml-1.5 text-[17px] font-black text-[#ffd23e] drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]">{hero.level}</span>
+                        </p>
+                      </div>
+                      <p className="text-[15px] font-black leading-tight text-[#e8c65a] drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]">{v.label}</p>
+                      <p className="flex flex-wrap gap-x-3.5 gap-y-0.5 text-[12.5px] leading-tight drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]">
+                        <span><span className="font-bold text-[#a99c7d]">ATQ</span> <b className="text-white">{attackTotal}</b></span>
+                        <span><span className="font-bold text-[#a99c7d]">DEF</span> <b className="text-white">{defenseTotal}</b></span>
+                        <span><span className="font-bold text-[#a99c7d]">Ouro</span> <b className="text-[#ffd23e]">{hero.gold}</b></span>
+                      </p>
+                      <div className="mt-1.5 flex flex-col gap-1.5 border-t border-white/10 pt-2">
+                        {([
+                          { rotulo: "HP", icone: kitIconeCoracaoUrl, atual: hero.hp, maximo: effMaxHp, fundo: "bg-[#2a0a08]", preenchimento: "bg-gradient-to-b from-[#f0563c] via-[#d92b1c] to-[#a8160c]" },
+                          { rotulo: "MP", icone: kitIconeManaUrl, atual: hero.mp, maximo: hero.maxMp, fundo: "bg-[#081426]", preenchimento: "bg-gradient-to-b from-[#4db2ff] via-[#1e7fe0] to-[#0f4f9e]" },
+                        ]).map((barra) => (
+                          <div key={barra.rotulo} className="flex items-center gap-1.5"
+                            role="img" aria-label={`${barra.rotulo}: ${barra.atual} de ${barra.maximo}`}>
+                            <img src={barra.icone} alt="" aria-hidden="true" draggable={false}
+                              className="h-[18px] w-[18px] shrink-0 select-none object-contain" />
+                            <span aria-hidden="true" className="w-6 shrink-0 text-[12px] font-black text-white drop-shadow-[0_1px_0_rgba(0,0,0,0.85)]">{barra.rotulo}</span>
+                            <span aria-hidden="true" className={`relative h-[17px] min-w-0 flex-1 overflow-hidden border border-black/80 outline outline-1 outline-[#9a7a35]/40 ${barra.fundo}`}>
+                              <span className={`absolute inset-y-0 left-0 ${barra.preenchimento}`}
+                                style={{ width: `${Math.max(0, Math.min(100, (barra.atual / barra.maximo) * 100))}%` }} />
+                              <span className="absolute inset-0 flex items-center justify-center text-[11px] font-black leading-none text-white drop-shadow-[0_1px_0_rgba(0,0,0,0.9)]">
+                                {barra.atual} / {barra.maximo}
+                              </span>
+                            </span>
+                          </div>
+                        ))}
                       </div>
                     </div>
-                    <div className="hidden shrink-0 text-right text-xs font-black leading-relaxed text-[#e6ddc4] min-[420px]:block">
-                      <p>ATQ <span className="text-base text-[#ffd23e]">{attackTotal}</span></p>
-                      <p>DEF <span className="text-base text-[#7ac2ff]">{defenseTotal}</span></p>
-                      <p>Ouro <span className="text-base text-[#ffd23e]">{hero.gold}</span></p>
-                    </div>
                   </div>
-                  <nav aria-label="Opções do menu do herói">
+                  {/* lista ocupa o espaço vertical que sobra entre o
+                      cartão e o rodapé: as seis opções dividem a
+                      altura por igual (flex-1) e, em tela baixa, a
+                      lista rola sem espremer nem cortar as molduras
+                      (min-h-full + altura mínima de cada linha); o
+                      respiro interno afasta os cantos dourados dos
+                      limites da área de rolagem */}
+                  <nav aria-label="Opções do menu do herói" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-2.5">
+                    <div className="flex min-h-full flex-col gap-1.5">
                     {([
                       {
                         page: "status" as HeroPage, label: "Status",
                         sub: `${v.label} · Nv. ${hero.level} · HP ${hero.hp}/${effMaxHp}`,
-                        icon: (
-                          <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
-                            <path d="M14 5 H34 a4 4 0 0 1 4 4 V39 a4 4 0 0 1-4 4 H14 a4 4 0 0 1-4-4 V9 a4 4 0 0 1 4-4 Z" fill="#f3dfae" stroke="#5a3a00" strokeWidth="2.6" />
-                            <path d="M17 15 H31 M17 22 H31 M17 29 H25" stroke="#7a4a00" strokeWidth="3.2" strokeLinecap="round" />
-                            <path d="M31 31 l2.2 4.4 4.8.7-3.5 3.4.8 4.8-4.3-2.3-4.3 2.3.8-4.8-3.5-3.4 4.8-.7 Z" fill="#ffd23e" stroke="#5a3a00" strokeWidth="1.8" strokeLinejoin="round" transform="translate(-3 -5) scale(0.92)" />
-                          </svg>
-                        ),
+                        iconUrl: kitIconeStatusUrl, alerta: false,
                       },
                       {
                         page: "atributos" as HeroPage, label: "Atributos",
                         sub: attrPointsRemaining > 0
-                          ? `${attrPointsRemaining} ponto(s) para distribuir!`
+                          ? `${attrPointsRemaining} ${attrPointsRemaining === 1 ? "ponto" : "pontos"} para distribuir!`
                           : `HP ${attrs.hp} · Mana ${attrs.mana} · Ataque ${attrs.atk} · Defesa ${attrs.def}`,
-                        icon: (
-                          <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
-                            <path d="M8 42 H42" stroke="#5a3a00" strokeWidth="3" strokeLinecap="round" />
-                            <rect x="10" y="27" width="7" height="14" rx="1.5" fill="#7ac2ff" stroke="#5a3a00" strokeWidth="2.2" />
-                            <rect x="20.5" y="19" width="7" height="22" rx="1.5" fill="#7dff8a" stroke="#5a3a00" strokeWidth="2.2" />
-                            <rect x="31" y="11" width="7" height="30" rx="1.5" fill="#ffd23e" stroke="#5a3a00" strokeWidth="2.2" />
-                            <path d="M38 4 v10 M33 9 h10" stroke="#fff3b0" strokeWidth="4" strokeLinecap="round" />
-                          </svg>
-                        ),
+                        iconUrl: kitIconeAtributosUrl, alerta: attrPointsRemaining > 0,
                       },
                       {
                         page: "habilidades" as HeroPage, label: "Habilidades",
                         sub: treePtsLeft > 0
-                          ? `${treePtsLeft} ponto(s) de habilidade para gastar!`
+                          ? `${treePtsLeft} ${treePtsLeft === 1 ? "ponto" : "pontos"} de habilidade!`
                           : `${v.skill} · ${v.skill2}`,
-                        icon: (
-                          <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
-                            <path d="M34 5 L43 14 L22 35 L13 26 Z" fill="#e8eef7" stroke="#5a3a00" strokeWidth="2.4" strokeLinejoin="round" />
-                            <path d="M13 26 L8 36 L12 40 L22 35" fill="#c98a2d" stroke="#5a3a00" strokeWidth="2.4" strokeLinejoin="round" />
-                            <path d="M8 42 l-2.5 2.5 M13 37 l-5 5" stroke="#5a3a00" strokeWidth="3.4" strokeLinecap="round" />
-                            <path d="M14 6 l1.8 4.2 L20 12 l-4.2 1.8 L14 18 l-1.8-4.2 L8 12 l4.2-1.8 Z" fill="#ffd23e" stroke="#5a3a00" strokeWidth="1.8" strokeLinejoin="round" />
-                            <path d="M40 27 l1.3 3 3 1.3-3 1.3-1.3 3-1.3-3-3-1.3 3-1.3 Z" fill="#c77dff" stroke="#5a3a00" strokeWidth="1.6" strokeLinejoin="round" />
-                          </svg>
-                        ),
+                        iconUrl: kitIconeHabilidadesUrl, alerta: treePtsLeft > 0,
                       },
                       {
                         page: "montaria" as HeroPage, label: "Montaria",
                         sub: `${MOUNT_NAMES[hero.mountKind ?? "raposa"]} · ${hero.mounted ? "você está montado" : "a pé"}`,
-                        icon: <MountIcon size={46} kind={hero.mountKind ?? "raposa"} />,
+                        iconUrl: kitIconeMontariaUrl, alerta: false,
                       },
                       {
                         page: "mascote" as HeroPage, label: "Mascote",
@@ -16708,21 +17183,14 @@ export function App() {
                           : companionKind === "caua"
                             ? `Cauã jr · ${companionWaiting ? `esperando em ${AREAS[companionWaitingArea].name}` : "seguindo você"}`
                             : "Nenhum · você anda sozinho",
-                        icon: <PetPreview kind={activePet ?? "goblin"} width={46} height={52} cycle={false} />,
+                        iconUrl: kitIconeMascoteUrl, alerta: false,
                       },
                       {
                         page: "conquistas" as HeroPage, label: "Conquistas",
                         sub: `${achievementsDone} de ${heroAchievements.length} conquistadas`,
-                        icon: (
-                          <svg viewBox="0 0 48 48" className="h-11 w-11" aria-hidden="true">
-                            <path d="M14 6 H34 V18 a10 10 0 0 1-20 0 Z" fill="#ffd23e" stroke="#5a3a00" strokeWidth="2.6" strokeLinejoin="round" />
-                            <path d="M14 10 H7 a7 7 0 0 0 8 7 M34 10 h7 a7 7 0 0 1-8 7" fill="none" stroke="#e8b93e" strokeWidth="4" strokeLinecap="round" />
-                            <path d="M24 28 v6 M15 42 h18 M18 34 h12 l2 8 H16 Z" fill="#c98a2d" stroke="#5a3a00" strokeWidth="2.4" strokeLinejoin="round" />
-                            <path d="M24 10 l2 4 4.4.6-3.2 3.1.8 4.4-4-2.1-4 2.1.8-4.4-3.2-3.1 4.4-.6 Z" fill="#fff3b0" stroke="#5a3a00" strokeWidth="1.6" strokeLinejoin="round" />
-                          </svg>
-                        ),
+                        iconUrl: kitIconeConquistasUrl, alerta: false,
                       },
-                    ]).map((item, i) => (
+                    ]).map((item) => (
                       <button key={item.page} type="button"
                         onClick={() => {
                           playSound(700);
@@ -16735,23 +17203,33 @@ export function App() {
                           setHeroPage(item.page);
                         }}
                         aria-label={`${item.label}: ${item.sub}`}
-                        className={`flex min-h-[98px] w-full items-center gap-4 border-b border-[#97907c]/70 px-4 py-3 text-left active:brightness-125 ${i % 2 === 0 ? "bg-[#5d594c]" : "bg-[#555145]"}`}>
-                        <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border-2 border-[#3a2c10] bg-gradient-to-b from-[#6e5a3a] to-[#45351f] shadow-[inset_0_2px_4px_rgba(255,233,184,0.4),0_4px_10px_rgba(0,0,0,0.45)]">
-                          {item.icon}
+                        className="block w-full flex-1 border-[10px] border-solid border-transparent bg-transparent text-left active:brightness-125"
+                        style={{ borderImageSource: `url(${kitLinhaUrl})`, borderImageSlice: "26 fill", borderImageRepeat: "stretch" }}>
+                        <span className="flex h-full min-h-[46px] items-center gap-2 px-0.5 py-0">
+                          <img src={item.iconUrl} alt="" aria-hidden="true" draggable={false}
+                            className="h-11 w-11 shrink-0 select-none object-contain" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[17px] font-black leading-tight text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.7)]">{item.label}</span>
+                            <span className="mt-0.5 block text-[12px] font-semibold leading-snug text-[#d8c9a3]">{item.sub}</span>
+                          </span>
+                          {item.alerta && (
+                            <img src={kitAlertaUrl} alt="" aria-hidden="true" draggable={false}
+                              className="h-6 w-auto shrink-0 select-none" />
+                          )}
+                          <img src={kitSetaUrl} alt="" aria-hidden="true" draggable={false}
+                            className="h-7 w-auto shrink-0 select-none" />
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[22px] font-black leading-tight text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">{item.label}</span>
-                          <span className="mt-0.5 block truncate text-sm font-semibold text-[#e6ddc4]">{item.sub}</span>
-                        </span>
-                        <svg viewBox="0 0 24 24" className="h-8 w-8 shrink-0" aria-hidden="true">
-                          <path d="M8 4 L17 12 L8 20" fill="none" stroke="#ffd23e" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
                       </button>
                     ))}
+                    </div>
                   </nav>
-                  <p className="px-6 py-5 text-center text-sm font-semibold text-[#cfc7ae]">
-                    Toque em uma opção para ver os detalhes do seu herói. A seta volta e o X dourado retorna direto ao jogo.
-                  </p>
+                  <div className="shrink-0 px-4 pb-2 pt-0.5">
+                    <img src={kitDivisorUrl} alt="" aria-hidden="true" draggable={false}
+                      className="mx-auto block w-1/2 max-w-[220px] select-none" />
+                    <p className="pt-1 text-center text-[11px] font-semibold leading-tight text-[#cfc7ae]">
+                      Toque em uma opção para ver os detalhes do seu herói.
+                    </p>
+                  </div>
                 </>
               )}
 
@@ -16900,73 +17378,102 @@ export function App() {
               )}
 
               {heroPage === "atributos" && (
-                /* tela igual ao print de Cauã: faixa marrom
-                   Atributo/Nível, linhas HP/Mana/Ataque/Defesa com
-                   o nível à direita, faixa marrom com os pontos
-                   que restam e o botão Resetar (sem trocar/comprar
-                   pontos por enquanto) */
-                <div className="flex min-h-full flex-col">
-                  <div className="flex items-center justify-between gap-3 border-b-[3px] border-black/60 bg-gradient-to-b from-[#c8a468] via-[#a67c44] to-[#7a5527] px-4 py-3 shadow-[inset_0_2px_0_rgba(255,233,184,0.45)]">
-                    <p className="text-xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Atributo</p>
-                    <p className="text-xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Nível</p>
-                  </div>
-                  <div>
-                    {attributeRows.map((row, i) => (
-                      <button key={row.key} type="button"
-                        onClick={() => spendAttributePoint(row.key)}
-                        aria-label={attrPointsRemaining > 0
-                          ? `Distribuir 1 ponto em ${row.label}, nível atual ${row.level}. ${row.sub}`
-                          : `${row.label}, nível ${row.level}. ${row.sub}. Sem pontos para distribuir`}
-                        className={`flex min-h-[72px] w-full items-center gap-3 px-4 py-2.5 text-left active:brightness-125 ${i % 2 === 0 ? "bg-[#625d4e]" : "bg-[#5a5546]"} ${i > 0 ? "border-t-2 border-[#97907c]/60" : ""}`}>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[22px] font-black leading-tight text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">{row.label}</span>
-                          <span className="mt-0.5 block text-[13px] font-semibold leading-snug text-[#e6ddc4]">{row.sub}</span>
+                /* tela igual à referência de Cauã (2026-12-17):
+                   pontos disponíveis, linhas HP/Mana/Ataque/Defesa
+                   com ícone, nível à direita e −/+, aviso e rodapé
+                   Resetar/Confirmar. Cabeçalho e rodapé fixos, só
+                   a lista rola. A lógica é a de sempre: +/− mexem
+                   no rascunho, Confirmar grava e salva, Resetar
+                   devolve tudo de graça (com ponto não confirmado,
+                   primeiro volta à distribuição salva). */
+                <div className="attr-screen">
+                  <p className="attr-points" role="status"
+                    aria-label={`Pontos disponíveis: ${attrPointsAvailable}`}>
+                    Pontos disponíveis: <b>{attrPointsAvailable}</b>
+                  </p>
+                  <div className="attr-list" aria-label="Atributos">
+                    {attributeRows.map((row) => (
+                      <div key={row.key} className="attr-row">
+                        <span className="attr-icon" aria-hidden="true">
+                          <AttributeIcon kind={row.key} />
                         </span>
-                        <span className={`shrink-0 text-2xl font-black leading-none ${attrPointsRemaining > 0 ? "text-[#ffd23e]" : "text-white"}`}>
-                          {row.level}
+                        <span className="attr-main">
+                          <span className="attr-name">{row.label}</span>
+                          <span className="attr-bonus">{row.bonusLine}</span>
+                          <span className="attr-bonus">{row.perPointLine}</span>
                         </span>
-                        <svg viewBox="0 0 24 24" className="h-6 w-6 shrink-0" aria-hidden="true">
-                          <path d="M8 4 L17 12 L8 20" fill="none" stroke={attrPointsRemaining > 0 ? "#ffd23e" : "#a89f88"} strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
-                        </svg>
-                      </button>
+                        <span className="attr-side">
+                          <span className="attr-level">
+                            Nível: <b>{row.level}</b>
+                            {row.pending > 0 && (
+                              <span className="attr-pending"> (+{row.pending})</span>
+                            )}
+                          </span>
+                          <span className="attr-steps">
+                            <button type="button"
+                              className={`attr-step-btn${row.pending <= 0 ? " attr-step-off" : ""}`}
+                              onClick={() => adjustAttributeDraft(row.key, -1)}
+                              aria-label={row.pending > 0
+                                ? `Tirar 1 ponto ainda não confirmado de ${row.label}, nível vai para ${row.level - 1}. ${row.bonusLine}, ${row.perPointLine}, ${row.detail}`
+                                : `${row.label} já está salvo em ${row.savedLevel}; o menos só tira ponto ainda não confirmado. Para devolver os pontos salvos, use Resetar`}
+                              title={`Diminuir ${row.label}`}>
+                              <span aria-hidden="true">−</span>
+                            </button>
+                            <button type="button"
+                              className={`attr-step-btn${attrPointsAvailable <= 0 ? " attr-step-off" : ""}`}
+                              onClick={() => adjustAttributeDraft(row.key, 1)}
+                              aria-label={attrPointsAvailable > 0
+                                ? `Distribuir 1 ponto em ${row.label}, nível vai para ${row.level + 1}. ${row.bonusLine}, ${row.perPointLine}, ${row.detail}. Toque em Confirmar para salvar`
+                                : `${row.label}, nível ${row.level}. ${row.bonusLine}, ${row.perPointLine}, ${row.detail}. Sem pontos para distribuir`}
+                              title={`Aumentar ${row.label}`}>
+                              <span aria-hidden="true">+</span>
+                            </button>
+                          </span>
+                        </span>
+                      </div>
                     ))}
                   </div>
-                  <div className="flex min-h-[76px] flex-1 items-center justify-center bg-black/25 px-6 py-4">
-                    <p role="status" className="text-center text-sm font-bold leading-snug text-[#e6ddc4]">
-                      {attributeNotice || (attrPointsRemaining > 0
-                        ? "Toque num atributo para gastar 1 ponto nele, do seu jeito."
-                        : "Todo jogador começa com 0 de atributo. Suba de nível para ganhar +3 pontos e distribuir como quiser.")}
+                  <div className="attr-info">
+                    <span className="attr-info-icon" aria-hidden="true">i</span>
+                    <p role="status">
+                      {attributeNotice || (attrDraftPending
+                        ? "Distribuição ainda não salva. Toque em Confirmar para gravar, ou em Resetar para voltar à salva."
+                        : attrPointsAvailable > 0
+                          ? "Use + para distribuir os pontos e Confirmar para salvar."
+                          : "Todo jogador começa com 0 de atributo. Suba de nível para ganhar +3 pontos.")}
                     </p>
                   </div>
-                  <div className="border-y-[3px] border-black/60 bg-gradient-to-b from-[#c8a468] via-[#a67c44] to-[#7a5527] px-4 py-3 text-center shadow-[inset_0_2px_0_rgba(255,233,184,0.45)]">
-                    <p className="text-xl font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">
-                      {attrPointsRemaining} ponto(s) restam
-                    </p>
-                  </div>
-                  {confirmAttributeReset ? (
-                    <div className="bg-[#4a463c] px-4 py-3">
-                      <p className="text-center text-base font-black leading-snug text-white">
-                        Resetar todos os atributos?
+                  {confirmAttributeReset && (
+                    <div className="attr-reset-confirm" role="alertdialog"
+                      aria-label="Confirmar resetar atributos">
+                      <p>
+                        Resetar todos os atributos? Os {attrPointsSpent} ponto(s)
+                        distribuídos voltam para você distribuir de novo, de graça.
                       </p>
-                      <p className="mt-1 text-center text-sm font-semibold leading-snug text-[#e6ddc4]">
-                        Os {attrPointsSpent} ponto(s) distribuídos voltam para você distribuir de novo, de graça.
-                      </p>
-                      <div className="mt-3 grid grid-cols-2 gap-2">
-                        <button type="button" onClick={() => setConfirmAttributeReset(false)}
-                          aria-label="Cancelar o resetar atributos"
-                          className="rounded-xl border-2 border-[#97907c] bg-[#5a5546] px-4 py-3 text-base font-black text-white active:brightness-125">
+                      <div className="attr-reset-actions">
+                        <button type="button" className="attr-reset-cancel"
+                          onClick={() => setConfirmAttributeReset(false)}
+                          aria-label="Cancelar o resetar atributos">
                           Cancelar
                         </button>
-                        <button type="button" onClick={resetAttributes}
-                          aria-label="Confirmar resetar atributos e devolver os pontos"
-                          className="rounded-xl border-b-4 border-[#7a1410] bg-[#c93a26] px-4 py-3 text-base font-black text-white active:translate-y-0.5 active:border-b-2">
+                        <button type="button" className="attr-reset-go"
+                          onClick={resetAttributes}
+                          aria-label="Confirmar resetar atributos e devolver os pontos">
                           Resetar
                         </button>
                       </div>
                     </div>
-                  ) : (
-                    <button type="button"
+                  )}
+                  <div className="attr-footer">
+                    <button type="button" className="attr-footer-btn"
                       onClick={() => {
+                        if (attrDraftPending) {
+                          playSound(520);
+                          setAttributeDraft(null);
+                          setConfirmAttributeReset(false);
+                          setAttributeNotice("Voltou à distribuição salva.");
+                          return;
+                        }
                         if (attrPointsSpent <= 0) {
                           playSound(220, 0.12);
                           setAttributeNotice("Nenhum ponto distribuído ainda.");
@@ -16976,14 +17483,29 @@ export function App() {
                         setAttributeNotice("");
                         setConfirmAttributeReset(true);
                       }}
-                      aria-label="Resetar atributos e devolver os pontos distribuídos"
-                      className="relative flex min-h-[68px] w-full items-center justify-center bg-[#625d4e] px-4 py-3 active:brightness-125">
-                      <span className="text-[22px] font-black text-white drop-shadow-[0_2px_0_rgba(0,0,0,0.55)]">Resetar</span>
-                      <svg viewBox="0 0 24 24" className="absolute right-4 h-6 w-6" aria-hidden="true">
-                        <path d="M8 4 L17 12 L8 20" fill="none" stroke="#ffd23e" strokeWidth="3.6" strokeLinecap="round" strokeLinejoin="round" />
+                      aria-label={attrDraftPending
+                        ? "Resetar a distribuição não confirmada e voltar à distribuição salva"
+                        : "Resetar atributos e devolver os pontos distribuídos"}
+                      title="Resetar">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M19 12 a7 7 0 1 1 -2.2 -5.1" fill="none" stroke="#ffd23e" strokeWidth="3" strokeLinecap="round" />
+                        <path d="M17.5 2.5 L17.2 8 L11.8 7.2 Z" fill="#ffd23e" />
                       </svg>
+                      Resetar
                     </button>
-                  )}
+                    <button type="button"
+                      className={`attr-footer-btn attr-confirm-btn${attrDraftPending ? " attr-confirm-ready" : ""}`}
+                      onClick={confirmAttributeDraft}
+                      aria-label={attrDraftPending
+                        ? "Confirmar e salvar a distribuição de atributos"
+                        : "Confirmar atributos: a distribuição já está salva"}
+                      title="Confirmar">
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 13 L9 19 L21 5" fill="none" stroke="#4dff5e" strokeWidth="4.4" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      Confirmar
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -19372,6 +19894,9 @@ export function App() {
           mapa e do Menu; ao salvar, ela fecha e o Menu atrás já
           está normal, sem a opção de conta e com o Fórum */}
       {accountModal}
+      {/* novidades da atualização: só aqui dentro do jogo, ao
+          entrar com o personagem — nunca na tela inicial */}
+      {updateNotesModal}
     </OneScreen>
   );
 }
