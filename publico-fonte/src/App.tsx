@@ -5740,7 +5740,7 @@ export function App() {
     if (wasMounted) {
       mountTransitionRef.current = null;
       if (heroRef.current) heroRef.current = { ...heroRef.current, mounted: false };
-      setHero((cur) => (cur ? { ...cur, mounted: false } : cur));
+      updateHero((cur) => ({ ...cur, mounted: false }));
     }
     if (companionActiveRef.current && !companionWaitingRef.current) {
       const compSpawn = nearestFreePoint(pos.x - 72, pos.y + 28, "calabouco");
@@ -5904,7 +5904,7 @@ export function App() {
       if (await isCreatorCode(creatorCode)) {
         closeCreatorCodePrompt();
         setCriadorTransformAt(Date.now());
-        setHero((cur) => (cur ? { ...cur, ...CRIADOR_LOOK, gender: cur.gender, outfitChosen: true, goldenChosen: true, rabbitChosen: true, prateadoChosen: true, criadorChosen: true, principalChosen: true, cavaleiroChosen: true, principalLpcChosen: true, criadorUnlocked: true } : cur));
+        updateHero((cur) => ({ ...cur, ...CRIADOR_LOOK, gender: cur.gender, outfitChosen: true, goldenChosen: true, rabbitChosen: true, prateadoChosen: true, criadorChosen: true, principalChosen: true, cavaleiroChosen: true, principalLpcChosen: true, criadorUnlocked: true }));
         setHeroPage("status");
         showToast("Traje do Criador desbloqueado e vestido!");
         playSound(880);
@@ -5957,7 +5957,7 @@ export function App() {
     posRef.current.state = "idle";
     posRef.current.run = 0;
     heroRef.current = { ...h, mounted: next };
-    setHero((cur) => (cur ? { ...cur, mounted: next } : cur));
+    updateHero((cur) => ({ ...cur, mounted: next }));
     playSound(next ? 760 : 520);
     buzz(30);
     if (closeMenu) setSidePanel(null);
@@ -5976,7 +5976,7 @@ export function App() {
     const h = heroRef.current;
     if (!h || (h.mountKind ?? "raposa") === kind) return;
     heroRef.current = { ...h, mountKind: kind };
-    setHero((cur) => (cur ? { ...cur, mountKind: kind } : cur));
+    updateHero((cur) => ({ ...cur, mountKind: kind }));
     playSound(700);
     buzz(25);
     showToast(h.mounted
@@ -6014,7 +6014,7 @@ export function App() {
     const maxAfter = Math.round(h.maxHp * (1 + dragonPct(kind) / 100));
     const nextHp = Math.max(1, Math.min(maxAfter, h.hp + (maxAfter - maxBefore)));
     heroRef.current = { ...h, companionKind: kind, hp: nextHp };
-    setHero((cur) => (cur ? { ...cur, companionKind: kind, hp: nextHp } : cur));
+    updateHero((cur) => ({ ...cur, companionKind: kind, hp: nextHp }));
     companionRef.current.speech = "";
     companionRef.current.speechUntil = 0;
     companionRef.current.step = null;
@@ -7793,9 +7793,14 @@ export function App() {
       }
     }
     const vidaPct = petBonusPctNow("vida");
-    setHero((h) => {
-      if (!h) return h;
-      let { level, xp: cur, maxHp, maxMp } = h;
+    if (hNow) {
+      /* Recompensa síncrona no heroRef e no estado: no golpe
+         que mata, o treinamento de combate grava logo depois
+         a partir do heroRef. Se o XP/ouro ficasse só numa
+         atualização funcional enfileirada, essa gravação
+         seguinte sobrescrevia a recompensa e o mob parecia
+         não dar XP nem ouro. */
+      let { level, xp: cur, maxHp, maxMp } = hNow;
       cur += xp;
       let levelsGained = 0;
       while (cur >= xpNext(level)) {
@@ -7808,17 +7813,19 @@ export function App() {
           `Subiu para o nível ${level}! Vida e mana restauradas. +${points} ponto(s) de atributo em Herói > Atributos${skillPoints > 0 ? ` e +${skillPoints} ponto(s) de habilidade em Herói > Habilidades` : ""}.`,
         ), 60);
       }
-      return {
-        ...h, level, xp: cur, maxHp, maxMp, gold: h.gold + gold,
+      const next: Hero = {
+        ...hNow, level, xp: cur, maxHp, maxMp, gold: hNow.gold + gold,
         /* vida cheia é o máximo efetivo (base novo + árvore,
            com o % do Dragãozinho por cima), sem gravar bônus
            nenhum no maxHp salvo */
         hp: levelsGained > 0
-          ? Math.round((maxHp + treeBonusesOf(h).maxHp) * (1 + vidaPct / 100))
-          : h.hp,
-        mp: levelsGained > 0 ? maxMp : Math.min(maxMp, h.mp + 4),
+          ? Math.round((maxHp + treeBonusesOf(hNow).maxHp) * (1 + vidaPct / 100))
+          : hNow.hp,
+        mp: levelsGained > 0 ? maxMp : Math.min(maxMp, hNow.mp + 4),
       };
-    });
+      heroRef.current = next;
+      setHero(next);
+    }
     /* XP do mascote: 70% do XP do monstro, só acompanhando e vivo */
     const petKind = activePetKindNow();
     if (monsterXp !== undefined && monsterXp > 0 && petKind) {
@@ -10191,7 +10198,7 @@ export function App() {
           const place = potionRewardPlace();
           if (!place) { bagsFullToast(); return; }
           setProgress((q) => ({ ...q, tobeGift: true }));
-          setHero((cur) => (cur ? { ...cur, potions: cur.potions + 2, potionBag: place } : cur));
+          updateHero((cur) => ({ ...cur, potions: cur.potions + 2, potionBag: place }));
           showToast(`Tobé te deu 2 poções de vida! Foram para a ${place === "mao" ? "bag de mão" : "mochila"}.`);
         }, "Aceitar as 2 poções do Tobé");
       } else {
@@ -10225,7 +10232,7 @@ export function App() {
           "Tome 30 de ouro pelo seu trabalho. Boa sorte, herói!",
         ], () => {
           setProgress((q) => ({ ...q, quest: 3, herbs: Math.max(0, q.herbs - 3) }));
-          setHero((cur) => (cur ? { ...cur, gold: cur.gold + 30 } : cur));
+          updateHero((cur) => ({ ...cur, gold: cur.gold + 30 }));
           showToast(`Você entregou as 3 ervas — elas saíram da ${stackBagOf(h, "erva") === "mao" ? "bag de mão" : "mochila"}. Nova missão: derrote 3 monstros na Floresta Verde. +30 de ouro`);
           sayCompanion("Agora é com a gente: bora enfrentar os monstros!");
         }, "Entregar as 3 ervas e aceitar a próxima missão");
@@ -10246,7 +10253,7 @@ export function App() {
             return;
           }
           setProgress((q) => ({ ...q, quest: 5 }));
-          setHero((cur) => (cur ? { ...cur, gold: cur.gold + 40, potions: cur.potions + 2, potionBag: place } : cur));
+          updateHero((cur) => ({ ...cur, gold: cur.gold + 40, potions: cur.potions + 2, potionBag: place }));
           showToast(`Recompensa recebida: +2 poções na ${place === "mao" ? "bag de mão" : "mochila"} e +40 de ouro. Nova missão: colete 3 cristais na Caverna do Cristal.`);
           sayCompanion("Caverna do Cristal... tô contigo, rapaz!");
         }, "Entregar a missão e aceitar a próxima: cristais da caverna");
@@ -10276,7 +10283,7 @@ export function App() {
             return;
           }
           setProgress((q) => ({ ...q, quest: 8, crystals: Math.max(0, q.crystals - 3) }));
-          setHero((cur) => (cur ? { ...cur, gold: cur.gold + 150, potions: cur.potions + 3, potionBag: place, hp: effectiveMaxHpOf(cur), mp: cur.maxMp } : cur));
+          updateHero((cur) => ({ ...cur, gold: cur.gold + 150, potions: cur.potions + 3, potionBag: place, hp: effectiveMaxHpOf(cur), mp: cur.maxMp }));
           showToast(`Você entregou os 3 cristais — eles saíram da ${stackBagOf(h, "cristal") === "mao" ? "bag de mão" : "mochila"}. Missão final cumprida! +150 de ouro e +3 poções na ${place === "mao" ? "bag de mão" : "mochila"}.`);
           sayCompanion("A gente salvou o Vale, cara!");
         }, "Entregar os cristais e concluir a missão");
@@ -10320,9 +10327,9 @@ export function App() {
     playSound(880, 0.1); buzz(25);
     collectedRef.current.set(id, performance.now());
     if (carriedNow === 0) {
-      setHero((cur) => (cur
-        ? { ...cur, ...(kind === "erva" ? { herbBag: place } : { crystalBag: place }) }
-        : cur));
+      updateHero((cur) => ({
+        ...cur, ...(kind === "erva" ? { herbBag: place } : { crystalBag: place }),
+      }));
     }
     setProgress((p) => {
       const np = { ...p };
@@ -10757,7 +10764,7 @@ export function App() {
       return;
     }
     if (h.gold < 15) { showToast("Ouro insuficiente. Derrote monstros para ganhar ouro."); return; }
-    setHero({ ...h, gold: h.gold - 15, potions: h.potions + 1, potionBag: place });
+    updateHero((cur) => ({ ...cur, gold: cur.gold - 15, potions: cur.potions + 1, potionBag: place }));
     showToast(`Você comprou uma poção de vida! Foi para a ${place === "mao" ? "bag de mão" : "mochila"} (agora você tem ${h.potions + 1} lá).`);
   };
   const rest = () => {
@@ -10766,7 +10773,7 @@ export function App() {
       && companionHpNow() < companionMaxHpNow(h.level);
     if (h.hp >= effectiveMaxHpOf(h) && h.mp >= h.maxMp && !compHurt) { showToast("Vocês já estão totalmente descansados."); return; }
     if (h.gold < 10) { showToast("Ouro insuficiente para descansar (10 de ouro)."); return; }
-    setHero({ ...h, gold: h.gold - 10, hp: effectiveMaxHpOf(h), mp: h.maxMp });
+    updateHero((cur) => ({ ...cur, gold: cur.gold - 10, hp: effectiveMaxHpOf(cur), mp: cur.maxMp }));
     if (companionActiveRef.current) {
       setCompanionHpNow(companionMaxHpNow(h.level));
       const petKind = activePetKindNow();
@@ -10788,7 +10795,7 @@ export function App() {
         return;
       }
       setProgress({ ...p, herbs: p.herbs - 1 });
-      setHero({ ...h, gold: h.gold + 6 });
+      updateHero((cur) => ({ ...cur, gold: cur.gold + 6 }));
       showToast(p.herbs - 1 > 0
         ? `Erva vendida por 6 de ouro. Restam ${p.herbs - 1} na ${stackBagOf(h, "erva") === "mao" ? "bag de mão" : "mochila"}.`
         : `Erva vendida por 6 de ouro. Não restou nenhuma na ${stackBagOf(h, "erva") === "mao" ? "bag de mão" : "mochila"}.`);
@@ -10799,7 +10806,7 @@ export function App() {
         return;
       }
       setProgress({ ...p, crystals: p.crystals - 1 });
-      setHero({ ...h, gold: h.gold + 25 });
+      updateHero((cur) => ({ ...cur, gold: cur.gold + 25 }));
       showToast(p.crystals - 1 > 0
         ? `Cristal vendido por 25 de ouro. Restam ${p.crystals - 1} na ${stackBagOf(h, "cristal") === "mao" ? "bag de mão" : "mochila"}.`
         : `Cristal vendido por 25 de ouro. Não restou nenhum na ${stackBagOf(h, "cristal") === "mao" ? "bag de mão" : "mochila"}.`);
@@ -10814,7 +10821,7 @@ export function App() {
     if (h.hp >= effectiveMaxHpOf(h)) { showToast("Sua vida já está cheia."); return; }
     const heal = Math.round(effectiveMaxHpOf(h) * 0.45);
     const where = stackBagOf(h, "pocao") === "mao" ? "bag de mão" : "mochila";
-    setHero({ ...h, potions: h.potions - 1, hp: Math.min(effectiveMaxHpOf(h), h.hp + heal) });
+    updateHero((cur) => ({ ...cur, potions: cur.potions - 1, hp: Math.min(effectiveMaxHpOf(cur), cur.hp + heal) }));
     showToast(h.potions - 1 > 0
       ? `Poção usada: +${heal} de vida. Restam ${h.potions - 1} na ${where}.`
       : `Poção usada: +${heal} de vida. Era a última — saiu da ${where}.`);
@@ -10828,7 +10835,7 @@ export function App() {
     if (h.mp >= h.maxMp) { showToast("Sua mana já está cheia."); return; }
     const restore = Math.round(h.maxMp * 0.45);
     const where = stackBagOf(h, "pocao-mana") === "mao" ? "bag de mão" : "mochila";
-    setHero({ ...h, manaPotions: count - 1, mp: Math.min(h.maxMp, h.mp + restore) });
+    updateHero((cur) => ({ ...cur, manaPotions: (cur.manaPotions ?? 0) - 1, mp: Math.min(cur.maxMp, cur.mp + restore) }));
     showToast(count - 1 > 0
       ? `Poção de mana usada: +${restore} de mana. Restam ${count - 1} na ${where}.`
       : `Poção de mana usada: +${restore} de mana. Era a última — saiu da ${where}.`);
@@ -10854,13 +10861,13 @@ export function App() {
       showToast(`${BAG_LABEL[dest]} cheia (${BAG_CAPACITY[dest]}/${BAG_CAPACITY[dest]}), cara. Libera um slot lá primeiro — ${STACK_NAME[stack].toLowerCase()} continuam na ${from === "mao" ? "bag de mão" : "mochila"}.`);
       return;
     }
-    setHero({
-      ...h,
+    updateHero((cur) => ({
+      ...cur,
       ...(stack === "pocao" ? { potionBag: dest }
         : stack === "pocao-mana" ? { manaPotionBag: dest }
         : stack === "erva" ? { herbBag: dest }
         : stack === "pele-lobo" ? { peltBag: dest } : { crystalBag: dest }),
-    });
+    }));
     showToast(dest === "mochila"
       ? `${STACK_NAME[stack]} (${count}) guardadas na mochila — saíram da bag de mão.`
       : `${STACK_NAME[stack]} (${count}) pegas pra bag de mão — saíram da mochila.`);
@@ -10875,8 +10882,7 @@ export function App() {
       showToast(`${BAG_LABEL[dest]} cheia (${BAG_CAPACITY[dest]}/${BAG_CAPACITY[dest]}), cara. Libera um slot lá primeiro — ${def.name} continua na ${from === "mao" ? "bag de mão" : "mochila"}.`);
       return;
     }
-    setHero((cur) => {
-      if (!cur) return cur;
+    updateHero((cur) => {
       const hand = equipListOf(cur, "mao");
       const backpack = equipListOf(cur, "mochila");
       const origin = from === "mao" ? hand : backpack;
@@ -10924,9 +10930,9 @@ export function App() {
       return;
     }
     if (h.gold < def.price) { showToast(`Ouro insuficiente para ${def.name} (${def.price} de ouro).`); return; }
-    setHero((cur) => (cur
-      ? { ...cur, gold: cur.gold - def.price, ...withEquipAdded(cur, place, def.id) }
-      : cur));
+    updateHero((cur) => ({
+      ...cur, gold: cur.gold - def.price, ...withEquipAdded(cur, place, def.id),
+    }));
     showToast(`Você comprou ${def.name}! Foi para a ${place === "mao" ? "bag de mão" : "mochila"} — toque nela lá para equipar.`);
   };
   /* equipar vale dos dois lugares; o item que estava vestido
@@ -10937,8 +10943,7 @@ export function App() {
     const id = equipListOf(h, bag)[index];
     const def = equipById(id); if (!def) return;
     const previous = equipById(h.equipped?.[def.slot]);
-    setHero((cur) => {
-      if (!cur) return cur;
+    updateHero((cur) => {
       const hand = equipListOf(cur, "mao");
       const backpack = equipListOf(cur, "mochila");
       const list = bag === "mao" ? hand : backpack;
@@ -10968,11 +10973,11 @@ export function App() {
       showToast(`Bag de mão (${HAND_CAPACITY}/${HAND_CAPACITY}) e mochila (${BACKPACK_CAPACITY}/${BACKPACK_CAPACITY}) cheias, cara. Libera um slot para guardar ${def.name} — ele continua equipado.`);
       return;
     }
-    setHero((cur) => (cur ? {
+    updateHero((cur) => ({
       ...cur,
       ...withEquipAdded(cur, place, def.id),
       equipped: { ...cur.equipped, [slot]: null },
-    } : cur));
+    }));
     showToast(place === "mao"
       ? `${def.name} foi para a bag de mão.`
       : `Bag de mão cheia: ${def.name} foi para a mochila.`);
@@ -10981,8 +10986,7 @@ export function App() {
     const h = heroRef.current; if (!h) return;
     const def = equipById(equipListOf(h, bag)[index]); if (!def) return;
     const value = Math.max(5, Math.floor(def.price / 2));
-    setHero((cur) => {
-      if (!cur) return cur;
+    updateHero((cur) => {
       const hand = equipListOf(cur, "mao");
       const backpack = equipListOf(cur, "mochila");
       const list = bag === "mao" ? hand : backpack;
@@ -12952,7 +12956,7 @@ export function App() {
           if (wasMounted) {
             mountTransitionRef.current = null;
             if (heroRef.current) heroRef.current = { ...heroRef.current, mounted: false };
-            setHero((cur) => (cur ? { ...cur, mounted: false } : cur));
+            updateHero((cur) => ({ ...cur, mounted: false }));
           }
           if (companionActiveRef.current && !companionWaitingRef.current) {
             const compSpawn = nearestFreePoint(pos.x - 48, pos.y + 36, "masmorra");
@@ -13050,7 +13054,7 @@ export function App() {
               if (wasMountedPortal && heroRef.current) {
                 mountTransitionRef.current = null;
                 heroRef.current = { ...heroRef.current, mounted: false };
-                setHero((cur) => (cur ? { ...cur, mounted: false } : cur));
+                updateHero((cur) => ({ ...cur, mounted: false }));
               }
               if (companionActiveRef.current && !companionWaitingRef.current) {
                 const compSpawn = nearestFreePoint(pos.x - 48, pos.y + 36, proxima);
@@ -17647,7 +17651,7 @@ export function App() {
                             playSound(760);
                             if (opt.look.style === "criador") setCriadorTransformAt(Date.now());
                             if (usesPrincipalAnim(opt.look.style)) setPrincipalTransformAt(Date.now());
-                            setHero((cur) => (cur ? { ...cur, ...opt.look, gender: cur.gender, outfitChosen: true, goldenChosen: true, rabbitChosen: true, prateadoChosen: true, criadorChosen: true, principalChosen: true, cavaleiroChosen: true, principalLpcChosen: true } : cur));
+                            updateHero((cur) => ({ ...cur, ...opt.look, gender: cur.gender, outfitChosen: true, goldenChosen: true, rabbitChosen: true, prateadoChosen: true, criadorChosen: true, principalChosen: true, cavaleiroChosen: true, principalLpcChosen: true }));
                             showToast(`${opt.name} equipado!`);
                           }}
                           className={`flex flex-col items-center rounded-2xl border-[3px] px-1.5 pb-2.5 pt-1 text-center active:brightness-125 ${active ? "border-[#ffd23e] bg-[#5d4a22]" : "border-[#97907c]/70 bg-[#4a463c]"}`}>
